@@ -1,0 +1,43 @@
+{
+  "id": "level-1",
+  "name": "Surface Shallows 1",
+  "difficulty": "easy",
+  "durationSeconds": 60,
+  "spawnRate": 0.6,
+  "fishQuota": 15,
+  "baseSpeed": 60,
+  "maxActive": 4,
+  "words": [
+    "sea", "fin", "oar", "bay", "rod",
+    "eel", "net", "bow", "ray", "koi",
+    "jet", "ore", "ink", "woe", "tug",
+    "pod", "rip", "sag", "rut", "wren",
+    "coral", "ocean", "beach", "brine", "shell",
+    "pearl", "drift", "algae", "crest", "depth",
+    "tidal", "stern", "blaze", "swell", "coast",
+    "current", "dolphin", "compass", "seaweed", "channel",
+    "harpoon", "anchors", "seabird", "flounder"
+  ],
+  "wordsByLength": {
+    "short": [
+      "sea", "fin", "oar", "bay", "rod",
+      "eel", "net", "bow", "ray", "koi",
+      "jet", "ore", "ink", "woe", "tug",
+      "pod", "rip", "sag", "rut", "wren"
+    ],
+    "medium": [
+      "coral", "ocean", "beach", "brine", "shell",
+      "pearl", "drift", "algae", "crest", "depth"
+    ],
+    "long": [
+      "current", "dolphin", "compass", "seaweed"
+    ]
+  },
+  "variantWeights": {
+    "blueShark": 0.45,
+    "orangeShark": 0.10,
+    "greenShark": 0.20,
+    "jelly": 0.05,
+    "piranha": 0.20
+  }
+}

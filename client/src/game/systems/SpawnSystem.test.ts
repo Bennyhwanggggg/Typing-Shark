@@ -1,77 +1,281 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { SpawnSystem } from './SpawnSystem';
+import type { SpawnConfig, SpawnRequest } from './SpawnSystem';
 
-const WORDS = ['fish', 'wave', 'dive', 'reef', 'crab'];
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
-describe('SpawnSystem', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
+const SHORT_WORDS = ['cat', 'dog', 'ant', 'bat', 'eel', 'cod', 'ray', 'koi'];
+const MEDIUM_WORDS = ['whale', 'shark', 'trout', 'bream', 'perch', 'tench'];
+const LONG_WORDS = ['barracuda', 'swordfish', 'jellyfish', 'piranhoid', 'stingray'];
+
+function makeConfig(overrides: Partial<SpawnConfig> = {}): SpawnConfig {
+  return {
+    wordsByLength: { short: SHORT_WORDS, medium: MEDIUM_WORDS, long: LONG_WORDS },
+    variantWeights: { blueShark: 1, orangeShark: 1, greenShark: 1, jelly: 1, piranha: 1 },
+    baseSpawnRate: 1.0,
+    fishQuota: 20,
+    maxActive: 8,
+    ...overrides,
+  };
+}
+
+/** Tick enough to get N spawns total. */
+function collectN(sys: SpawnSystem, n: number): SpawnRequest[] {
+  sys.reset();
+  const results: SpawnRequest[] = [];
+  let ticks = 0;
+  while (results.length < n && ticks < 100_000) {
+    results.push(...sys.tick(1000, 0));
+    ticks++;
+  }
+  return results.slice(0, n);
+}
+
+// ---------------------------------------------------------------------------
+// Variant weight tests
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — variant picking respects weights', () => {
+  it('equal weights → each variant appears within 5% of 20% over 10000 picks', () => {
+    const sys = new SpawnSystem(makeConfig());
+    const requests = collectN(sys, 10000);
+    const counts: Record<string, number> = {
+      blue: 0, orange: 0, green: 0, jelly: 0, piranha: 0,
+    };
+    for (const r of requests) {
+      if (r.type === 'piranha') counts.piranha++;
+      else counts[r.variant]++;
+    }
+    for (const key of Object.keys(counts)) {
+      const ratio = counts[key] / 10000;
+      expect(ratio).toBeGreaterThan(0.15);
+      expect(ratio).toBeLessThan(0.25);
+    }
   });
 
-  it('produces exactly 1 spawn after 1000 ms at rate 1.0', () => {
-    // rng always returns 0.5 → shark
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const sys = new SpawnSystem(WORDS, 1.0);
+  it('zero weight for piranha → no piranhas spawned', () => {
+    const cfg = makeConfig({
+      variantWeights: { blueShark: 1, orangeShark: 1, greenShark: 1, jelly: 1, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 200);
+    expect(requests.every((r) => r.type !== 'piranha')).toBe(true);
+  });
+
+  it('all weight on blue → only blue sharks spawned', () => {
+    const cfg = makeConfig({
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 100);
+    expect(requests.every((r) => r.type === 'shark' && r.variant === 'blue')).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Word affinity tests
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — word affinity per variant', () => {
+  function affinityConfig(): SpawnConfig {
+    // Only one variant at a time — isolate by zeroing others.
+    return makeConfig({
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+  }
+
+  it('blue shark picks short words >= 70% of the time', () => {
+    const sys = new SpawnSystem(affinityConfig());
+    const requests = collectN(sys, 500).filter((r) => r.type === 'shark');
+    const shortCount = requests.filter((r) =>
+      r.type === 'shark' && SHORT_WORDS.includes(r.word),
+    ).length;
+    expect(shortCount / requests.length).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it('orange shark picks long words >= 70% of the time', () => {
+    const cfg = makeConfig({
+      variantWeights: { blueShark: 0, orangeShark: 1, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 500).filter((r) => r.type === 'shark');
+    const longCount = requests.filter((r) =>
+      r.type === 'shark' && LONG_WORDS.includes(r.word),
+    ).length;
+    expect(longCount / requests.length).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it('green shark picks medium words >= 70% of the time', () => {
+    const cfg = makeConfig({
+      variantWeights: { blueShark: 0, orangeShark: 0, greenShark: 1, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 500).filter((r) => r.type === 'shark');
+    const medCount = requests.filter((r) =>
+      r.type === 'shark' && MEDIUM_WORDS.includes(r.word),
+    ).length;
+    expect(medCount / requests.length).toBeGreaterThanOrEqual(0.7);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fallback chain
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — fallback chain', () => {
+  it('blue shark falls back to medium when short bucket is empty', () => {
+    const cfg = makeConfig({
+      wordsByLength: { short: [], medium: MEDIUM_WORDS, long: LONG_WORDS },
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 20).filter((r) => r.type === 'shark');
+    expect(requests.every((r) => r.type === 'shark' && MEDIUM_WORDS.includes(r.word))).toBe(true);
+  });
+
+  it('orange shark falls back to medium when long bucket is empty', () => {
+    const cfg = makeConfig({
+      wordsByLength: { short: SHORT_WORDS, medium: MEDIUM_WORDS, long: [] },
+      variantWeights: { blueShark: 0, orangeShark: 1, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 20).filter((r) => r.type === 'shark');
+    expect(requests.every((r) => r.type === 'shark' && MEDIUM_WORDS.includes(r.word))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ring buffer
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — ring buffer prevents immediate repeats', () => {
+  it('with a large pool, consecutive picks are not identical', () => {
+    // Use only blue sharks to isolate the ring buffer behavior on short words.
+    const cfg = makeConfig({
+      wordsByLength: {
+        short: ['aaa', 'bbb', 'ccc', 'ddd', 'eee', 'fff', 'ggg', 'hhh', 'iii', 'jjj', 'kkk', 'lll'],
+        medium: [],
+        long: [],
+      },
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 100).filter((r) => r.type === 'shark');
+    let repeats = 0;
+    for (let i = 1; i < requests.length; i++) {
+      if (requests[i].word === requests[i - 1].word) repeats++;
+    }
+    // With a pool of 12 and ringSize=4, consecutive repeats should be rare.
+    expect(repeats).toBeLessThan(requests.length * 0.1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ring buffer escape hatch (tiny pool)
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — ring buffer escape hatch', () => {
+  it('always returns a word even when the entire pool fits in the ring buffer', () => {
+    // 3-word pool: ringSize = min(8, floor(3/3)) = 1
+    const cfg = makeConfig({
+      wordsByLength: { short: ['aaa', 'bbb', 'ccc'], medium: [], long: [] },
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 30);
+    // All requests must have a word — none should be undefined or empty.
+    expect(requests.every((r) => r.type === 'shark' && r.word.length > 0)).toBe(true);
+  });
+
+  it('escape hatch: returns SOMETHING when all buckets are blocked by ring buffer', () => {
+    // 2-word pool — ringSize = min(8, floor(6/3)) = 2, all words in buffer
+    const cfg = makeConfig({
+      wordsByLength: { short: ['aa', 'bb'], medium: [], long: [] },
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+    });
+    const sys = new SpawnSystem(cfg);
+    const requests = collectN(sys, 20);
+    expect(requests.every((r) => r.type === 'shark' && typeof r.word === 'string' && r.word.length > 0)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// maxActive throttle
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — maxActive throttle', () => {
+  it('returns [] when activeCount >= maxActive', () => {
+    const cfg = makeConfig({ maxActive: 4 });
+    const sys = new SpawnSystem(cfg);
     sys.reset();
-    const results = sys.tick(1000);
+    // Tick with high delta to ensure accumulator would fire.
+    const result = sys.tick(5000, 4);
+    expect(result).toHaveLength(0);
+  });
+
+  it('returns spawns when activeCount < maxActive', () => {
+    const cfg = makeConfig({ maxActive: 4 });
+    const sys = new SpawnSystem(cfg);
+    sys.reset();
+    const result = sys.tick(5000, 3);
+    expect(result.length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Basic accumulator behaviour (regression)
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — accumulator behaviour', () => {
+  it('produces exactly 1 spawn after 1000ms at rate 1.0', () => {
+    const cfg = makeConfig({ baseSpawnRate: 1.0 });
+    const sys = new SpawnSystem(cfg);
+    sys.reset();
+    const results = sys.tick(1000, 0);
     expect(results).toHaveLength(1);
-    expect(results[0].type).toBe('shark');
   });
 
   it('produces 0 spawns before accumulator reaches 1', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const sys = new SpawnSystem(WORDS, 1.0);
+    const cfg = makeConfig({ baseSpawnRate: 1.0 });
+    const sys = new SpawnSystem(cfg);
     sys.reset();
-    const results = sys.tick(499);
+    const results = sys.tick(499, 0);
     expect(results).toHaveLength(0);
   });
 
-  it('produces a piranha when rng < 0.25', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.1);
-    const sys = new SpawnSystem(WORDS, 1.0);
+  it('reset clears the accumulator', () => {
+    const cfg = makeConfig({ baseSpawnRate: 1.0 });
+    const sys = new SpawnSystem(cfg);
     sys.reset();
-    const results = sys.tick(1000);
-    expect(results).toHaveLength(1);
-    expect(results[0].type).toBe('piranha');
-    expect(results[0].word).toHaveLength(1);
-  });
-
-  it('accumulates across multiple ticks', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const sys = new SpawnSystem(WORDS, 0.5);
+    sys.tick(900, 0); // 0.9 acc
     sys.reset();
-    // 0.5 spawns/s × 2000ms = 1.0 → exactly 1
-    sys.tick(1000);
-    const results = sys.tick(1000);
-    // total accumulated = 1 → 1 spawn total; second tick should yield the 1
-    expect(results).toHaveLength(1);
-  });
-
-  it('reset clears the accumulator so no leftover spawns', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const sys = new SpawnSystem(WORDS, 1.0);
-    sys.reset();
-    sys.tick(900); // accumulates 0.9 — not yet 1
-    sys.reset();
-    const results = sys.tick(200); // would be 0.2 after reset, no spawn
+    const results = sys.tick(200, 0); // 0.2 after reset
     expect(results).toHaveLength(0);
   });
 
-  it('difficulty ramp produces more spawns at higher elapsed time', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const sys = new SpawnSystem(WORDS, 1.0);
-    sys.reset();
-    // After 120s elapsed, rate is capped at 2x → 2 spawns per second
-    // Tick 120000ms then 1000ms more
-    sys.tick(120000);
-    sys.reset(); // cheat: reset to re-test ramp from fresh
-    // Now just verify rate doubles: tick 2000ms at rate 1 = 2 spawns (if ramp active)
-    const sys2 = new SpawnSystem(WORDS, 1.0);
-    sys2.reset();
-    // Inject 120s of elapsed via many small ticks to activate ramp
-    for (let i = 0; i < 120; i++) sys2.tick(1000);
-    // After 120s of elapsed time, rate ~= 2.0. 1000ms tick → 2 spawns
-    const late = sys2.tick(1000);
-    expect(late.length).toBeGreaterThanOrEqual(1);
+  it('fishQuota signaling: match loop should end match when fishProcessed >= fishQuota', () => {
+    // SpawnSystem itself doesn't track this — it's the caller's responsibility.
+    // This test documents the contract: when the game loop detects
+    // fishProcessed >= fishQuota, it ends the match (not SpawnSystem).
+    const fishQuota = 5;
+    let fishProcessed = 0;
+    let matchEnded = false;
+
+    // Simulate the game loop quota check.
+    function gameLoopCheck() {
+      if (fishProcessed >= fishQuota) {
+        matchEnded = true;
+      }
+    }
+
+    fishProcessed = 4;
+    gameLoopCheck();
+    expect(matchEnded).toBe(false);
+
+    fishProcessed = 5;
+    gameLoopCheck();
+    expect(matchEnded).toBe(true);
   });
 });

@@ -35,8 +35,10 @@ export function createShark(
   y: number,
   speed: number,
   spawnX: number = DEFAULT_SPAWN_X,
+  spriteKeyOverride?: string,
+  tint?: number,
 ): Enemy {
-  const key = pickEnemyVisualKind(id, 'shark');
+  const key = spriteKeyOverride ?? pickEnemyVisualKind(id, 'shark');
   const sizeKey: keyof typeof SPRITE_SIZES = KEY_TO_SIZE[key] ?? 'greatWhite';
   const size = SPRITE_SIZES[sizeKey];
 
@@ -49,6 +51,10 @@ export function createShark(
   // Sprites are drawn facing right; creatures swim right→left, so flip
   // horizontally so the head leads and the tail trails the swim direction.
   image.setFlipX(true);
+  // Apply optional variant tint (blue/orange/green sharks).
+  if (tint !== undefined) {
+    image.setTint(tint);
+  }
 
   // ── Word pill container (above the sprite) ────────────────────────────────
   const pillY = -(size.h / 2) - 18;

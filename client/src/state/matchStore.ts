@@ -11,6 +11,8 @@ interface MatchState {
   paused: boolean;
   status: 'idle' | 'playing' | 'ended';
   winner: boolean;
+  /** Counts ONLY enemies whose word was fully and correctly typed. */
+  fishProcessed: number;
 
   reset: () => void;
   setStats: (stats: {
@@ -24,6 +26,7 @@ interface MatchState {
   setZapper: (pct: number) => void;
   setPaused: (b: boolean) => void;
   end: (winner: boolean) => void;
+  setFishProcessed: (n: number) => void;
 }
 
 const initialState = {
@@ -37,6 +40,7 @@ const initialState = {
   paused: false,
   status: 'idle' as const,
   winner: false,
+  fishProcessed: 0,
 };
 
 export const useMatchStore = create<MatchState>((set) => ({
@@ -48,4 +52,5 @@ export const useMatchStore = create<MatchState>((set) => ({
   setZapper: (pct) => set({ zapperPct: pct }),
   setPaused: (b) => set({ paused: b }),
   end: (winner) => set({ status: 'ended', winner }),
+  setFishProcessed: (n) => set({ fishProcessed: n }),
 }));

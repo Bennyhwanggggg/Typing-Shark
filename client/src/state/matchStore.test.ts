@@ -19,6 +19,7 @@ describe('matchStore', () => {
     expect(s.multiplier).toBe(1);
     expect(s.zapperPct).toBe(0);
     expect(s.paused).toBe(false);
+    expect(s.fishProcessed).toBe(0);
   });
 
   it('setStats updates score, wpm, accuracy, combo, multiplier', () => {
@@ -64,11 +65,17 @@ describe('matchStore', () => {
     expect(useMatchStore.getState().winner).toBe(false);
   });
 
+  it('setFishProcessed(n) sets fishProcessed', () => {
+    useMatchStore.getState().setFishProcessed(7);
+    expect(useMatchStore.getState().fishProcessed).toBe(7);
+  });
+
   it('reset() restores all fields to initial state', () => {
     useMatchStore.getState().setStats({ score: 999, wpm: 120, accuracy: 0.5, combo: 15, multiplier: 4 });
     useMatchStore.getState().setZapper(100);
     useMatchStore.getState().setPaused(true);
     useMatchStore.getState().end(true);
+    useMatchStore.getState().setFishProcessed(12);
     useMatchStore.getState().reset();
     const s = useMatchStore.getState();
     expect(s.score).toBe(0);
@@ -81,5 +88,6 @@ describe('matchStore', () => {
     expect(s.paused).toBe(false);
     expect(s.status).toBe('idle');
     expect(s.winner).toBe(false);
+    expect(s.fishProcessed).toBe(0);
   });
 });

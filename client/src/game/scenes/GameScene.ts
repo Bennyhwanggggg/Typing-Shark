@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Level } from '../../types/dto';
 import { eventBus } from '../eventBus';
 import { SpawnSystem } from '../systems/SpawnSystem';
+import type { SpawnRequest } from '../systems/SpawnSystem';
 import { TypingSystem } from '../systems/TypingSystem';
 import { ScoringSystem } from '../systems/ScoringSystem';
 import { ZapperSystem } from '../systems/ZapperSystem';
@@ -10,6 +11,7 @@ import { createPiranha } from '../entities/Piranha';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
 import type { Enemy } from '../entities/Enemy';
+import { useMatchStore } from '../../state/matchStore';
 
 const DIVER_X = 80;
 // Fallback if scale isn't ready yet; runtime queries scene.scale.height.
@@ -52,7 +54,37 @@ export class GameScene extends Phaser.Scene {
     this.lastScoreEmit = 0;
     this.nextEnemyId = 1;
 
-    this.spawnSystem = new SpawnSystem(this.level.words, this.level.spawnRate);
+    // Reset fishProcessed in matchStore for the new level.
+    useMatchStore.getState().setFishProcessed(0);
+
+    // Build wordsByLength — use the bucketed field if present, otherwise
+    // partition the legacy flat words array by word length as a fallback.
+    const wbl = this.level.wordsByLength ?? (() => {
+      const short = this.level.words.filter((w) => w.length <= 4);
+      const medium = this.level.words.filter((w) => w.length >= 5 && w.length <= 6);
+      const long = this.level.words.filter((w) => w.length >= 7);
+      // Ensure every bucket has at least one word to avoid empty-pool edge cases.
+      const fallback = this.level.words.length > 0 ? this.level.words : ['fish'];
+      return {
+        short: short.length > 0 ? short : fallback,
+        medium: medium.length > 0 ? medium : fallback,
+        long: long.length > 0 ? long : fallback,
+      };
+    })();
+
+    const vw = this.level.variantWeights ?? {
+      blueShark: 0.35, orangeShark: 0.25, greenShark: 0.15, jelly: 0.15, piranha: 0.10,
+    };
+
+    this.spawnSystem = new SpawnSystem(
+      {
+        wordsByLength: wbl,
+        variantWeights: vw,
+        baseSpawnRate: this.level.spawnRate,
+        fishQuota: this.level.fishQuota ?? 15,
+        maxActive: this.level.maxActive ?? 6,
+      },
+    );
     this.typingSystem = new TypingSystem();
     this.scoringSystem = new ScoringSystem();
     this.zapperSystem = new ZapperSystem();
@@ -117,9 +149,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     // ── 1. Spawn ────────────────────────────────────────────────────────────
-    const requests = this.spawnSystem.tick(delta);
+    const requests = this.spawnSystem.tick(delta, this.enemies.length);
     for (const req of requests) {
-      this.spawnEnemy(req.type, req.word);
+      this.spawnEnemy(req);
     }
 
     // ── 2. Move enemies ─────────────────────────────────────────────────────
@@ -149,7 +181,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // ── 3. Win condition ────────────────────────────────────────────────────
+    // ── 3. Win condition (quota FIRST, then timer) ──────────────────────────
+    const fishProcessed = useMatchStore.getState().fishProcessed;
+    if (fishProcessed >= (this.level.fishQuota ?? 15)) {
+      this.endMatch(true);
+      return;
+    }
     if (now - this.startTime >= this.level.durationSeconds * 1000) {
       this.endMatch(true);
       return;
@@ -219,6 +256,9 @@ export class GameScene extends Phaser.Scene {
           this.scoringSystem.onZap(enemy.word, enemy.type);
           this.zapperSystem.gainOnZap(enemy.word);
           this.removeEnemy(idx);
+          // Increment fishProcessed — only on correctly typed words.
+          const prev = useMatchStore.getState().fishProcessed;
+          useMatchStore.getState().setFishProcessed(prev + 1);
         }
         eventBus.emit('match:zapperChanged', {
           chargePct: this.zapperSystem.chargePct(),
@@ -242,6 +282,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.zapperSystem.isFull()) return;
 
     // Zapper discharge: score each enemy, remove all.
+    // Note: zapper kills do NOT increment fishProcessed (not typed correctly).
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       this.scoringSystem.awardZapperKill(enemy.word, enemy.type);
@@ -285,7 +326,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnEnemy(type: 'shark' | 'piranha', word: string): void {
+  private spawnEnemy(req: SpawnRequest): void {
     const id = this.nextEnemyId++;
     // Lane Y is bounded by the actual current viewport height so creatures
     // never spawn off-screen vertically when the window is resized.
@@ -295,15 +336,46 @@ export class GameScene extends Phaser.Scene {
     const spawnX = (this.scale.width || 800) + 40;
     let enemy: Enemy;
 
-    if (type === 'shark') {
-      const elapsedSec = (this.time.now - this.startTime) / 1000;
-      const speed =
-        (40 + Math.random() * 20) *
-        Math.min(1 + 0.4 * (elapsedSec / 60), 2.0);
-      enemy = createShark(this, id, word, y, speed, spawnX);
+    if (req.type === 'shark') {
+      // Pick base SVG + tint by variant.
+      // blue  = great-white tinted #4a90e2
+      // orange = tiger tinted #ff8c42
+      // green = hammerhead tinted #4caf50
+      // jelly = jellyfish no tint
+      let spriteKey: string;
+      let tint: number | undefined;
+      // Sprite-key mapping must match the keys registered in PreloadScene
+      // (`shark_great_white`, `shark_tiger`, `shark_hammerhead`, `jellyfish`).
+      // Bug 0016: passing the short names ('great-white', 'tiger', etc.) caused
+      // Phaser to fall back to its __MISSING texture, so creatures rendered
+      // invisibly even though they were spawned and moving.
+      switch (req.variant) {
+        case 'blue':
+          spriteKey = 'shark_great_white';
+          tint = 0x4a90e2;
+          break;
+        case 'orange':
+          spriteKey = 'shark_tiger';
+          tint = 0xff8c42;
+          break;
+        case 'green':
+          spriteKey = 'shark_hammerhead';
+          tint = 0x4caf50;
+          break;
+        case 'jelly':
+          spriteKey = 'jellyfish';
+          tint = undefined;
+          break;
+      }
+      // Use baseSpeed from the level to seed the per-enemy speed, with a
+      // time-based ramp multiplier and small random jitter.
+      const elapsedSec = this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
+      const ramp = Math.min(1 + 0.4 * (elapsedSec / 60), 2.0);
+      const speed = (this.level.baseSpeed ?? 60) * (0.8 + Math.random() * 0.4) * ramp;
+      enemy = createShark(this, id, req.word, y, speed, spawnX, spriteKey, tint);
     } else {
       const speed = 90 + Math.random() * 30;
-      enemy = createPiranha(this, id, word, y, speed, spawnX);
+      enemy = createPiranha(this, id, req.word, y, speed, spawnX);
     }
 
     this.enemies.push(enemy);

@@ -1,10 +1,13 @@
 import { useMatchStore } from '../state/matchStore';
+import { useRunStore } from '../state/runStore';
 
 interface HUDProps {
   onQuit: () => void;
+  fishProcessed?: number;
+  fishQuota?: number;
 }
 
-export function HUD({ onQuit }: HUDProps) {
+export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
   const score = useMatchStore((s) => s.score);
   const wpm = useMatchStore((s) => s.wpm);
   const accuracy = useMatchStore((s) => s.accuracy);
@@ -12,18 +15,26 @@ export function HUD({ onQuit }: HUDProps) {
   const combo = useMatchStore((s) => s.combo);
   const multiplier = useMatchStore((s) => s.multiplier);
   const zapperPct = useMatchStore((s) => s.zapperPct);
-  const reset = useMatchStore((s) => s.reset);
+  const resetMatch = useMatchStore((s) => s.reset);
+
+  const runScore = useRunStore((s) => s.score);
+  const levelIndex = useRunStore((s) => s.levelIndex);
 
   const handleQuit = () => {
-    reset();
+    resetMatch();
     onQuit();
   };
 
   const hearts = '❤'.repeat(Math.max(0, lives));
+  const runTotal = runScore + score;
 
   return (
     <div className="hud">
-      <span>Score: {score}</span>
+      <span>Run Score: {runTotal}</span>
+      <span>Level: {levelIndex}/30</span>
+      {fishQuota > 0 && (
+        <span>🐟 {fishProcessed}/{fishQuota}</span>
+      )}
       <span>WPM: {wpm.toFixed(1)}</span>
       <span>Acc: {(accuracy * 100).toFixed(1)}%</span>
       <span className="hud-lives">{hearts || '💀'}</span>

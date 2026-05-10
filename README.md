@@ -1,5 +1,13 @@
 # Typing Shark Web Edition
 
+[![Backend CI](https://github.com/OWNER/typing-shark-web/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/OWNER/typing-shark-web/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/OWNER/typing-shark-web/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/OWNER/typing-shark-web/actions/workflows/frontend-ci.yml)
+[![Pages Deploy](https://github.com/OWNER/typing-shark-web/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/OWNER/typing-shark-web/actions/workflows/deploy-pages.yml)
+
+> **Note:** Replace `OWNER` in the badge URLs above with your actual GitHub username or organisation once the repo is hosted on GitHub.
+
+See [`CI_CD.md`](./CI_CD.md) for the full CI/CD design and how to use it.
+
 A browser-based typing arcade game inspired by the classic *Typing Shark*. Sea creatures swim toward a diver carrying words on their backs; the player types the words to "harpoon" them before they reach the diver. **PC/laptop browsers only.**
 
 This repository contains:

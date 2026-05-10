@@ -1,0 +1,48 @@
+name: Frontend CI
+on:
+  push:
+    branches: [main]
+    paths: ['client/**', '.github/workflows/frontend-ci.yml']
+  pull_request:
+    paths: ['client/**', '.github/workflows/frontend-ci.yml']
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: client/.nvmrc
+          cache: 'yarn'
+          cache-dependency-path: client/yarn.lock
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install (frozen)
+        run: yarn install --frozen-lockfile
+      - name: Lint (ESLint)
+        run: yarn lint
+      - name: Type-check (tsc)
+        run: yarn tsc --noEmit
+      - name: Unit tests (vitest)
+        run: yarn test
+      - name: Build
+        run: yarn build
+      - name: Bundle-size budget
+        run: node scripts/check-bundle-size.mjs dist
+      - name: Upload build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: client/dist
+          retention-days: 14
