@@ -8,4 +8,9 @@
 # Logs
 *.log
 
+# Local-only planning artifacts (the auto-iterate workflow creates fl_*/ folders
+# with plan.md / reviews / evidence; these are useful while iterating but should
+# never be committed — their high-level history lives in change_log/ instead).
+fl_*/
+
 # Per-project ignores live in client/.gitignore and server/.gitignore

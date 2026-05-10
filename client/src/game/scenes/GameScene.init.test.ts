@@ -10,7 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('phaser', () => {
   class FakeScene {
-    constructor(_cfg: unknown) {}
+    constructor() {}
   }
   return { default: { Scene: FakeScene }, Scene: FakeScene };
 });

@@ -9,10 +9,12 @@ export interface Enemy extends Targetable {
   type: 'shark' | 'piranha';
   /** Current movement speed in px/s. */
   speed: number;
-  /** Root Phaser container (bg rect + typed prefix text + remaining text). */
+  /** Root Phaser container (sprite Image + word pill child container). */
   visual: Phaser.GameObjects.Container;
   /** Update highlight: typed prefix in green, remainder in white. */
   setProgress(typedLength: number): void;
   /** Restore to fully-white unlocked state. */
   clearHighlight(): void;
+  /** Destroy sprite, word pill, and all associated tweens. */
+  destroy(): void;
 }

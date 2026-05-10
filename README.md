@@ -9,7 +9,7 @@ This repository contains:
 - **`server/`** — Spring Boot 3.3 (Java 21) backend API + WebSocket service.
 - **`client/`** — Vite + React 18 + TypeScript + Phaser 3 browser client.
 - **`AGENTS.md`** — single-page guide for AI agents and new contributors.
-- **`fl_initial_build/`** — historical record of how this initial bootstrap was planned and built.
+- **`change_log/`** — chronological record of every non-trivial change (one folder per feature, each with a `change_summary.md` ≤ 300 words). See [`AGENTS.md`](./AGENTS.md) §6.
 
 > **Status:** This is a **bootstrap skeleton**, not the full spec MVP. It runs locally with no Docker / no databases / no auth, and demonstrates the architecture end-to-end with one playable single-player level, a REST endpoint, and a STOMP echo channel. See [What's NOT yet built](#whats-not-yet-built) below.
 
@@ -41,7 +41,7 @@ This repository contains:
 │   ├── vite.config.ts
 │   └── src/...
 │
-└── fl_initial_build/                 ← plan + reviews + evidence
+└── change_log/                       ← per-feature change summaries (see AGENTS.md §6)
 ```
 
 ---
@@ -229,4 +229,4 @@ See the **Roadmap** section of `Product_Spec.md` for the planned phases (MVP →
 - [`product_specs/levels_and_progression/Levels_And_Progression_Spec.md`](./product_specs/levels_and_progression/Levels_And_Progression_Spec.md) — detailed level structure.
 - [`architecture/frontend/Frontend_Architecture.md`](./architecture/frontend/Frontend_Architecture.md) — frontend architecture and stack rationale.
 - [`architecture/backend/Backend_Architecture.md`](./architecture/backend/Backend_Architecture.md) — backend architecture, STOMP, virtual threads, scaling.
-- [`fl_initial_build/`](./fl_initial_build/) — how this initial scaffold was planned, reviewed and built.
+- [`change_log/`](./change_log/) — chronological history of every non-trivial change in the repo.

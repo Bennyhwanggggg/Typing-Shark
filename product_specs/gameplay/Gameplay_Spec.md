@@ -127,4 +127,28 @@ base = 5                   (piranha)
 
 ---
 
+---
+
+## 13. Visuals
+
+All sprites are generated at runtime as inline SVG → data URL → Phaser texture (no binary art assets committed).
+
+**Diver (64×40):** Blue suit (`#3a8fc7`), flesh-tone face, black mask and flippers. Anchored at `x = 80`, centre of playfield. Idle vertical bob tween (±4 px, 1200 ms, Sine ease, loops).
+
+**Shark-class enemies (96×40):** Four visual flavours chosen deterministically by `Math.abs(id) % 4`:
+- *Great White* — `#5a7a8c` body, white belly, red gills.
+- *Hammerhead* — `#6c7a8c` body with distinctive T-shaped head.
+- *Tiger* — `#7a6a4a` body with dark vertical stripes.
+- *Jellyfish* — `#c490d1` translucent dome, `#d8a6e6` tentacles (36×40).
+
+**Piranha (28×16):** `#a64626` red body, yellow eye. Always uses the piranha visual regardless of id.
+
+**Word pill:** Each enemy displays its word in a semi-transparent dark pill positioned above the sprite. Typed prefix renders in green (`#7EE08F`); untyped tail in white.
+
+**Animations:** Each enemy runs three tweens — a tail-wiggle (±6° rotation on the image, 400 ms), a vertical bob on the outer container (±4 px, 700 ms, Sine ease), and a counter-bob on the word-pill container (opposite phase, same duration/ease) so the word reads steadily while the body bobs.
+
+**Pause:** `togglePause(true)` calls `this.tweens.pauseAll()`; `togglePause(false)` calls `this.tweens.resumeAll()`. Everything — including the diver bob — hard-freezes.
+
+---
+
 _Last updated: 2026-05-10_

@@ -27,10 +27,16 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: 800,
-      height: 600,
+      // Fill the browser window. Scale.RESIZE makes the canvas track viewport
+      // changes; the GameScene listens for the resize event to relayout content.
+      width: window.innerWidth,
+      height: window.innerHeight,
       backgroundColor: '#082040',
       parent: containerRef.current,
+      scale: {
+        mode: Phaser.Scale.RESIZE,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
       scene: [BootScene, PreloadScene, GameScene],
     };
 
@@ -92,5 +98,15 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={containerRef} style={{ width: 800, height: 600 }} />;
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+      }}
+    />
+  );
 }

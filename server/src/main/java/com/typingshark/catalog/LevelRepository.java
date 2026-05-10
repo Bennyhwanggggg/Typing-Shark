@@ -19,14 +19,21 @@ public class LevelRepository {
                 60,
                 0.8,
                 List.of(
-                        "shark", "fish", "swim", "dive", "kelp",
-                        "reef", "wave", "sand", "salt", "blue",
-                        "deep", "calm", "tide", "fin", "gill",
-                        "coral", "ocean", "beach", "ship", "boat",
-                        "sail", "crab", "eel", "ray", "seal",
-                        "shell", "surf", "foam", "pearl", "whale",
-                        "jelly", "octopus", "splash", "anchor", "harbor",
-                        "marine", "bubble", "wreck", "drift", "lagoon"
+                        "shark", "swim", "fish", "dive", "wave",
+                        "kelp", "reef", "salt", "surf", "tide",
+                        "tuna", "crab", "eel", "fin", "ink",
+                        "jet", "oar", "rod", "oil", "ore",
+                        "pier", "ship", "port", "sail", "calm",
+                        "deep", "blue", "sea", "ray", "koi",
+                        "gill", "sand", "foam", "seal", "wake",
+                        "hull", "mast", "bow", "net", "bay",
+                        "coral", "ocean", "beach", "river", "brine",
+                        "anchor", "harbor", "breeze", "marine", "bubble",
+                        "lagoon", "wreck", "drift", "pearl", "shell",
+                        "whale", "jelly", "trout", "fluke", "swell",
+                        "current", "dolphin", "captain", "harpoon", "octopus",
+                        "seaweed", "mariner", "vessel", "channel", "compass",
+                        "stingray", "nautilus", "manatee", "flounder", "sailfish"
                 )
         );
         levels = Map.of("level-1", level1);

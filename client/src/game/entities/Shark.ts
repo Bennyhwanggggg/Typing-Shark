@@ -1,9 +1,32 @@
 /**
- * Shark — factory function that builds a Phaser Container for a shark enemy.
- * Dark-blue wide rectangle carrying a multi-letter word.
+ * Shark — factory that builds a Phaser Container with a procedural SVG sprite,
+ * a floating word pill above the sprite, and three animation tweens.
  */
 import Phaser from 'phaser';
 import type { Enemy } from './Enemy';
+import { pickEnemyVisualKind } from '../sprites/variants';
+import { SPRITE_SIZES } from '../sprites/svg';
+
+const PILL_FONT = { fontSize: '13px', fontFamily: 'monospace' } as const;
+const BOB_DURATION = 700;
+const BOB_DELTA = 4;
+// Bigger, faster tail flap so the swim is clearly visible at this sprite size.
+const WIGGLE_ANGLE = 14;
+const WIGGLE_DURATION_AT_REF_SPEED = 220; // ms half-period at ~60 px/s
+const REF_SPEED = 60; // px/s — sharks below this flap slower, above flap faster
+// Subtle horizontal scale pulse for a "thrust" feel as the body undulates.
+const THRUST_SCALE_DELTA = 0.06;
+const DEFAULT_SPAWN_X = 820;
+
+/** Map sprite key string → SPRITE_SIZES key */
+const KEY_TO_SIZE: Record<string, keyof typeof SPRITE_SIZES> = {
+  shark_great_white: 'greatWhite',
+  shark_hammerhead: 'hammerhead',
+  shark_tiger: 'tiger',
+  jellyfish: 'jellyfish',
+  piranha: 'piranha',
+  diver: 'diver',
+};
 
 export function createShark(
   scene: Phaser.Scene,
@@ -11,54 +34,127 @@ export function createShark(
   word: string,
   y: number,
   speed: number,
+  spawnX: number = DEFAULT_SPAWN_X,
 ): Enemy {
-  const charW = 10;
-  const padX = 20;
-  const width = Math.max(80, word.length * charW + padX * 2);
-  const height = 36;
+  const key = pickEnemyVisualKind(id, 'shark');
+  const sizeKey: keyof typeof SPRITE_SIZES = KEY_TO_SIZE[key] ?? 'greatWhite';
+  const size = SPRITE_SIZES[sizeKey];
 
-  const bg = scene.add.rectangle(0, 0, width, height, 0x1a3a6e);
-  bg.setStrokeStyle(2, 0x4a8acf);
+  // ── Sprite image ──────────────────────────────────────────────────────────
+  const image = scene.add.image(0, 0, key);
+  // Pivot the wiggle around the tail (right edge): origin x=1 means rotation
+  // happens at the rear of the sprite, so the head sweeps like a real swim.
+  image.setOrigin(1, 0.5);
+  image.setX(size.w / 2); // re-centre visually after origin shift
+  // Sprites are drawn facing right; creatures swim right→left, so flip
+  // horizontally so the head leads and the tail trails the swim direction.
+  image.setFlipX(true);
 
-  // Two text objects side-by-side: typed prefix (green) + remaining (white).
-  const typedText = scene.add.text(-width / 2 + padX, 0, '', {
-    fontSize: '14px',
-    fontFamily: 'monospace',
-    color: '#7EE08F',
-  }).setOrigin(0, 0.5);
+  // ── Word pill container (above the sprite) ────────────────────────────────
+  const pillY = -(size.h / 2) - 18;
 
-  const remainText = scene.add.text(-width / 2 + padX, 0, word, {
-    fontSize: '14px',
-    fontFamily: 'monospace',
-    color: '#ffffff',
-  }).setOrigin(0, 0.5);
+  const typedText = scene.add
+    .text(0, 0, '', { ...PILL_FONT, color: '#7EE08F' })
+    .setOrigin(0, 0.5);
+  const remainText = scene.add
+    .text(0, 0, word, { ...PILL_FONT, color: '#ffffff' })
+    .setOrigin(0, 0.5);
 
-  const visual = scene.add.container(820, y, [bg, typedText, remainText]);
+  const pillBg = scene.add.rectangle(0, 0, word.length * 8 + 16, 20, 0x111111, 0.75);
+  pillBg.setStrokeStyle(1, 0x444444);
 
+  const wordContainer = scene.add.container(0, pillY, [pillBg, typedText, remainText]);
+
+  // ── Outer container ───────────────────────────────────────────────────────
+  const container = scene.add.container(spawnX, y, [image, wordContainer]);
+
+  // Helper: lay out text inside pill
+  function layoutPill(typed: string, remain: string): void {
+    typedText.setText(typed);
+    remainText.setText(remain);
+    const totalW = typedText.width + remainText.width;
+    const left = -totalW / 2;
+    typedText.setX(left);
+    remainText.setX(left + typedText.width);
+    const bgW = Math.max(totalW + 16, 20);
+    pillBg.setSize(bgW, 20);
+  }
+
+  layoutPill('', word);
+
+  // ── Tweens ────────────────────────────────────────────────────────────────
+  // Tail-flap cadence scales with swim speed: faster fish flap faster.
+  const wiggleDuration = Math.max(
+    120,
+    Math.round(WIGGLE_DURATION_AT_REF_SPEED * (REF_SPEED / Math.max(speed, 10))),
+  );
+  const wiggle = scene.tweens.add({
+    targets: image,
+    angle: { from: -WIGGLE_ANGLE, to: WIGGLE_ANGLE },
+    duration: wiggleDuration,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // Subtle horizontal "thrust" pulse on the same cadence — body squashes/stretches
+  // by ±6% as the tail flicks. Visually reinforces the swim cycle.
+  const thrust = scene.tweens.add({
+    targets: image,
+    scaleX: { from: 1 - THRUST_SCALE_DELTA, to: 1 + THRUST_SCALE_DELTA },
+    duration: wiggleDuration,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  const bob = scene.tweens.add({
+    targets: container,
+    y: { from: y - BOB_DELTA, to: y + BOB_DELTA },
+    duration: BOB_DURATION,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // Counter-bob: opposite phase cancels outer bob so the word reads steadily.
+  const pillCounterBob = scene.tweens.add({
+    targets: wordContainer,
+    y: { from: pillY + BOB_DELTA, to: pillY - BOB_DELTA },
+    duration: BOB_DURATION,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // ── Enemy object ──────────────────────────────────────────────────────────
   const enemy: Enemy = {
     id,
     word,
-    x: 820,
+    x: spawnX,
     type: 'shark',
     speed,
-    visual,
+    visual: container,
 
     setProgress(typedLength: number) {
-      const typed = word.slice(0, typedLength);
-      const remain = word.slice(typedLength);
-      typedText.setText(typed);
-      remainText.setText(remain);
-      // Position remainText after typedText.
-      remainText.setX(typedText.x + typedText.width);
-      // Keep x in sync.
-      enemy.x = visual.x;
+      layoutPill(word.slice(0, typedLength), word.slice(typedLength));
+      enemy.x = container.x;
     },
 
     clearHighlight() {
-      typedText.setText('');
-      remainText.setText(word);
-      remainText.setX(typedText.x);
-      enemy.x = visual.x;
+      layoutPill('', word);
+      enemy.x = container.x;
+    },
+
+    destroy() {
+      wiggle.stop();
+      thrust.stop();
+      bob.stop();
+      pillCounterBob.stop();
+      scene.tweens.killTweensOf(container);
+      scene.tweens.killTweensOf(image);
+      scene.tweens.killTweensOf(wordContainer);
+      container.destroy(true);
     },
   };
 

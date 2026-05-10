@@ -7,10 +7,13 @@ import { ScoringSystem } from '../systems/ScoringSystem';
 import { ZapperSystem } from '../systems/ZapperSystem';
 import { createShark } from '../entities/Shark';
 import { createPiranha } from '../entities/Piranha';
+import { createDiver } from '../entities/Diver';
+import type { DiverEntity } from '../entities/Diver';
 import type { Enemy } from '../entities/Enemy';
 
 const DIVER_X = 80;
-const PLAYFIELD_HEIGHT = 600;
+// Fallback if scale isn't ready yet; runtime queries scene.scale.height.
+const FALLBACK_HEIGHT = 600;
 const SCORE_EMIT_INTERVAL = 100; // ms — throttle to ≤10 Hz
 
 export class GameScene extends Phaser.Scene {
@@ -30,8 +33,7 @@ export class GameScene extends Phaser.Scene {
   private nextEnemyId = 1;
 
   // Phaser objects
-  private diverRect!: Phaser.GameObjects.Rectangle;
-  private diverLabel!: Phaser.GameObjects.Text;
+  private diver?: DiverEntity;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -57,18 +59,32 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    // ── DEV smoke hook ──────────────────────────────────────────────────────
+    // Playwright smoke reads window.__phaserGame.textures.list to verify keys.
+    if (import.meta.env.DEV) {
+      (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = this.game;
+    }
+
     this.startTime = this.time.now;
     this.scoringSystem.start(this.time.now);
     this.spawnSystem.reset();
 
     // ── Background ─────────────────────────────────────────────────────────
-    this.add.rectangle(400, 300, 800, 600, 0x082040);
+    // Anchor a full-viewport background that re-sizes with the scene.
+    const bg = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0x082040)
+      .setOrigin(0, 0);
 
     // ── Diver ──────────────────────────────────────────────────────────────
-    this.diverRect = this.add.rectangle(DIVER_X, 300, 24, 40, 0x4090e0);
-    this.diverLabel = this.add.text(DIVER_X, 348, '🤿', {
-      fontSize: '16px',
-    }).setOrigin(0.5, 0);
+    this.diver = createDiver(this, DIVER_X, this.scale.height / 2);
+
+    // ── Resize handling ─────────────────────────────────────────────────────
+    // Keep background covering the viewport and re-centre the diver vertically
+    // when the browser window resizes.
+    this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
+      bg.setSize(gameSize.width, gameSize.height);
+      this.diver?.container.setY(gameSize.height / 2);
+    });
 
     // ── Keyboard input ──────────────────────────────────────────────────────
     this.input.keyboard?.on('keydown', this.onKey, this);
@@ -249,7 +265,12 @@ export class GameScene extends Phaser.Scene {
 
   private spawnEnemy(type: 'shark' | 'piranha', word: string): void {
     const id = this.nextEnemyId++;
-    const y = Phaser.Math.Between(60, PLAYFIELD_HEIGHT - 60);
+    // Lane Y is bounded by the actual current viewport height so creatures
+    // never spawn off-screen vertically when the window is resized.
+    const h = this.scale.height || FALLBACK_HEIGHT;
+    const y = Phaser.Math.Between(60, h - 60);
+    // Spawn just past the right edge so creatures swim *in* rather than popping.
+    const spawnX = (this.scale.width || 800) + 40;
     let enemy: Enemy;
 
     if (type === 'shark') {
@@ -257,19 +278,24 @@ export class GameScene extends Phaser.Scene {
       const speed =
         (40 + Math.random() * 20) *
         Math.min(1 + 0.4 * (elapsedSec / 60), 2.0);
-      enemy = createShark(this, id, word, y, speed);
+      enemy = createShark(this, id, word, y, speed, spawnX);
     } else {
       const speed = 90 + Math.random() * 30;
-      enemy = createPiranha(this, id, word, y, speed);
+      enemy = createPiranha(this, id, word, y, speed, spawnX);
     }
 
     this.enemies.push(enemy);
   }
 
-  /** Remove enemy by index, destroy its visual. */
+  /** @testOnly — exposes internal enemy list for Playwright / unit smoke tests. */
+  public getEnemiesForTest(): Enemy[] {
+    return this.enemies;
+  }
+
+  /** Remove enemy by index, calling its destroy() for full tween cleanup. */
   private removeEnemy(index: number): void {
     const enemy = this.enemies[index];
-    enemy.visual.destroy();
+    enemy.destroy();
     this.enemies.splice(index, 1);
   }
 
@@ -282,6 +308,11 @@ export class GameScene extends Phaser.Scene {
 
   private togglePause(): void {
     this.paused = !this.paused;
+    if (this.paused) {
+      this.tweens.pauseAll();
+    } else {
+      this.tweens.resumeAll();
+    }
     eventBus.emit('match:paused', { paused: this.paused });
   }
 

@@ -71,6 +71,7 @@ Use this table as a routing index when answering a question or planning a change
 | Account XP, level unlocks, Zone Mastery | same | §6 |
 | Onboarding flow (Levels 1–3) | same | §7 |
 | **Detailed real-time gameplay mechanics (controls, lock, Tab, zapper, combo, scoring)** | `product_specs/gameplay/Gameplay_Spec.md` | §2–§12 |
+| **Sprite visuals (diver, sharks, piranha, jellyfish, word pill, animations, pause)** | `product_specs/gameplay/Gameplay_Spec.md` | §13 |
 | Replayability hooks (Daily Challenge, Endless Trench) | same | §8 |
 | **Frontend stack rationale (Phaser vs PixiJS, etc.)** | `architecture/frontend/Frontend_Architecture.md` | §2 |
 | Frontend high-level architecture & layer responsibilities | same | §3 |
@@ -177,7 +178,7 @@ change_log/
   - **Testing / verification** (one line)
   - **Follow-ups** (if any)
 - **All other files in the subfolder are optional** but encouraged for substantial changes:
-  - `plan.md` — implementation plan (mirrors the `fl_*/plan.md` style used in `fl_initial_build/`)
+  - `plan.md` — implementation plan
   - `decisions.md` — Architecture Decision Records or trade-off notes
   - `reviews/round-N.md` — one file per review round; never overwrite earlier rounds
   - `topics/*.md` — deep dives on subsystems
@@ -202,7 +203,7 @@ When shipping a new feature or material change:
 4. Update the relevant `product_specs/` or `architecture/` doc if the change altered the spec.
 5. If the change adds a new top-level concern, also update §3 (Where to Find What) and §5 (Out-of-Scope Reminders) of this `AGENTS.md`.
 
-> **Note on `fl_initial_build/`:** the very first bootstrap was tracked in a `fl_*/` folder before the `change_log/` convention was introduced. It is preserved for historical reference. Going forward, new work uses `change_log/`.
+> **Note on `fl_*/` planning folders:** the auto-iterate workflow creates top-level `fl_*/` folders (e.g. `fl_feature_name/plan.md`, `reviews/`, `evidence.md`) while iterating on a feature. These are **local-only working artifacts** and **must not be committed to the repo root** — `fl_*/` is gitignored at the root `.gitignore`. The shared, version-controlled history of every change lives under `change_log/` per §6 above. Earlier features that *were* tracked in `fl_*/` folders have since been removed; their summaries are preserved in `change_log/000N-…/change_summary.md`.
 
 ---
 
