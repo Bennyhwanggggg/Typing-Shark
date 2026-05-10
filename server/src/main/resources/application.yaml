@@ -1,0 +1,16 @@
+server:
+  port: 8080
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: typing-shark-server
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+logging:
+  level:
+    com.typingshark: INFO

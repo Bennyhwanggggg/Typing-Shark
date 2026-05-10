@@ -1,0 +1,8 @@
+node_modules
+.yarn/cache
+.yarn/install-state.gz
+.pnp.*
+dist
+.vite
+coverage
+*.log

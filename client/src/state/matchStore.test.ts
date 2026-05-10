@@ -1,0 +1,85 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useMatchStore } from './matchStore';
+
+beforeEach(() => {
+  useMatchStore.getState().reset();
+});
+
+describe('matchStore', () => {
+  it('has correct initial state', () => {
+    const s = useMatchStore.getState();
+    expect(s.score).toBe(0);
+    expect(s.wpm).toBe(0);
+    expect(s.accuracy).toBe(1);
+    expect(s.lives).toBe(3);
+    expect(s.status).toBe('idle');
+    expect(s.winner).toBe(false);
+    // New fields
+    expect(s.combo).toBe(0);
+    expect(s.multiplier).toBe(1);
+    expect(s.zapperPct).toBe(0);
+    expect(s.paused).toBe(false);
+  });
+
+  it('setStats updates score, wpm, accuracy, combo, multiplier', () => {
+    useMatchStore.getState().setStats({ score: 100, wpm: 45, accuracy: 0.9, combo: 3, multiplier: 2 });
+    const s = useMatchStore.getState();
+    expect(s.score).toBe(100);
+    expect(s.wpm).toBe(45);
+    expect(s.accuracy).toBe(0.9);
+    expect(s.combo).toBe(3);
+    expect(s.multiplier).toBe(2);
+  });
+
+  it('setLives(0) sets lives to 0', () => {
+    useMatchStore.getState().setLives(0);
+    expect(useMatchStore.getState().lives).toBe(0);
+  });
+
+  it('setZapper(75) sets zapperPct to 75', () => {
+    useMatchStore.getState().setZapper(75);
+    expect(useMatchStore.getState().zapperPct).toBe(75);
+  });
+
+  it('setPaused(true) sets paused to true', () => {
+    useMatchStore.getState().setPaused(true);
+    expect(useMatchStore.getState().paused).toBe(true);
+  });
+
+  it('setPaused(false) sets paused to false', () => {
+    useMatchStore.getState().setPaused(true);
+    useMatchStore.getState().setPaused(false);
+    expect(useMatchStore.getState().paused).toBe(false);
+  });
+
+  it('end(true) sets status to ended and winner to true', () => {
+    useMatchStore.getState().end(true);
+    const s = useMatchStore.getState();
+    expect(s.status).toBe('ended');
+    expect(s.winner).toBe(true);
+  });
+
+  it('end(false) sets winner to false', () => {
+    useMatchStore.getState().end(false);
+    expect(useMatchStore.getState().winner).toBe(false);
+  });
+
+  it('reset() restores all fields to initial state', () => {
+    useMatchStore.getState().setStats({ score: 999, wpm: 120, accuracy: 0.5, combo: 15, multiplier: 4 });
+    useMatchStore.getState().setZapper(100);
+    useMatchStore.getState().setPaused(true);
+    useMatchStore.getState().end(true);
+    useMatchStore.getState().reset();
+    const s = useMatchStore.getState();
+    expect(s.score).toBe(0);
+    expect(s.wpm).toBe(0);
+    expect(s.accuracy).toBe(1);
+    expect(s.lives).toBe(3);
+    expect(s.combo).toBe(0);
+    expect(s.multiplier).toBe(1);
+    expect(s.zapperPct).toBe(0);
+    expect(s.paused).toBe(false);
+    expect(s.status).toBe('idle');
+    expect(s.winner).toBe(false);
+  });
+});

@@ -1,0 +1,11 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Logs
+*.log
+
+# Per-project ignores live in client/.gitignore and server/.gitignore
