@@ -46,8 +46,8 @@ class MasterWordListTest {
                     .as("LONG word '%s' must match ^[a-z]+$", w)
                     .matches("^[a-z]+$");
             assertThat(w.length())
-                    .as("LONG word '%s' must be 7-10 chars", w)
-                    .isBetween(7, 10);
+                    .as("LONG word '%s' must be 7-9 chars", w)
+                    .isBetween(7, 9);
         }
     }
 
@@ -57,8 +57,8 @@ class MasterWordListTest {
                 + MasterWordList.MEDIUM.size()
                 + MasterWordList.LONG.size();
         assertThat(total)
-                .as("Total word count must be >= 600")
-                .isGreaterThanOrEqualTo(600);
+                .as("Total word count must be >= 1300")
+                .isGreaterThanOrEqualTo(1300);
     }
 
     @Test

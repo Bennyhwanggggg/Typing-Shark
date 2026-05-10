@@ -8,29 +8,23 @@
   "baseSpeed": 60,
   "maxActive": 4,
   "words": [
-    "sea", "fin", "oar", "bay", "rod",
-    "eel", "net", "bow", "ray", "koi",
-    "jet", "ore", "ink", "woe", "tug",
-    "pod", "rip", "sag", "rut", "wren",
-    "coral", "ocean", "beach", "brine", "shell",
-    "pearl", "drift", "algae", "crest", "depth",
-    "tidal", "stern", "blaze", "swell", "coast",
-    "current", "dolphin", "compass", "seaweed", "channel",
-    "harpoon", "anchors", "seabird", "flounder"
+    "sea", "fin", "oar", "bay", "rod", "eel", "net", "bow", "ray", "koi",
+    "jet", "ore", "ink", "woe", "tug", "pod", "sag", "rut",
+    "coral", "ocean", "beach", "brine", "shell", "pearl", "drift", "jelly",
+    "trout", "fluke", "swell", "shark", "perch", "troll", "vessel",
+    "current", "dolphin", "captain", "harpoon", "octopus", "seaweed", "manatee", "flounder"
   ],
   "wordsByLength": {
     "short": [
-      "sea", "fin", "oar", "bay", "rod",
-      "eel", "net", "bow", "ray", "koi",
-      "jet", "ore", "ink", "woe", "tug",
-      "pod", "rip", "sag", "rut", "wren"
+      "sea", "fin", "oar", "bay", "rod", "eel", "net", "bow", "ray", "koi",
+      "jet", "ore", "ink", "woe", "tug", "pod", "sag", "rut"
     ],
     "medium": [
-      "coral", "ocean", "beach", "brine", "shell",
-      "pearl", "drift", "algae", "crest", "depth"
+      "coral", "ocean", "beach", "brine", "shell", "pearl", "drift", "jelly",
+      "trout", "fluke", "swell", "shark", "perch", "troll"
     ],
     "long": [
-      "current", "dolphin", "compass", "seaweed"
+      "current", "dolphin", "captain", "harpoon", "octopus", "seaweed", "manatee", "flounder"
     ]
   },
   "variantWeights": {
