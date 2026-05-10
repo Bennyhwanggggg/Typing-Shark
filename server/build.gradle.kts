@@ -4,7 +4,7 @@ plugins {
     id("io.spring.dependency-management") version "1.1.6"
     id("jacoco")
     id("checkstyle")
-    id("org.owasp.dependencycheck") version "10.0.4" apply false
+    id("org.owasp.dependencycheck") version "12.2.2" apply false
 }
 
 // Apply OWASP Dependency-Check only when explicitly requested (e.g. nightly CI via -PrunOwasp=true).
