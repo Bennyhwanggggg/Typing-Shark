@@ -65,8 +65,17 @@ export class GameScene extends Phaser.Scene {
       (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = this.game;
     }
 
-    this.startTime = this.time.now;
-    this.scoringSystem.start(this.time.now);
+    // BUG FIX (change 0010): defer capturing startTime until the first update()
+    // tick. At create()-time, this.time.now returns 0 — the scene clock hasn't
+    // ticked yet — so reading it here makes startTime always 0. That works for
+    // game 1, but on a replay the *Phaser engine* clock has already advanced
+    // past durationSeconds (e.g. 60s+), and the very first update() tick
+    // computes (now - 0) >= 60000 → instant "You Win".
+    //
+    // Sentinel value -1 means "not started yet"; first update() captures the
+    // real time and re-bases the scoring system, then the rest of update()
+    // proceeds normally.
+    this.startTime = -1;
     this.spawnSystem.reset();
 
     // ── Background ─────────────────────────────────────────────────────────
@@ -95,10 +104,17 @@ export class GameScene extends Phaser.Scene {
     this.emitScore();
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     if (this.gameEnded || this.paused) return;
 
     const now = this.time.now;
+
+    // First-tick rebase: see comment in create() for why this is necessary.
+    if (this.startTime === -1) {
+      this.startTime = now;
+      this.scoringSystem.start(now);
+      this.lastScoreEmit = now;
+    }
 
     // ── 1. Spawn ────────────────────────────────────────────────────────────
     const requests = this.spawnSystem.tick(delta);
@@ -109,7 +125,13 @@ export class GameScene extends Phaser.Scene {
     // ── 2. Move enemies ─────────────────────────────────────────────────────
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
-      enemy.visual.x -= enemy.speed * (delta / 1000);
+      // Swim-cycle x-surge: per-enemy phase offset (id * 1.7 prevents alignment)
+      // modulates the per-frame distance by a sine wave with period = wigglePeriodMs.
+      // Mean of (1 + 0.15*sin) over a full cycle is exactly 1.0, so average swim
+      // speed is unchanged — only the *texture* of motion changes.
+      const phase = (2 * Math.PI * time) / enemy.wigglePeriodMs + 1.7 * enemy.id;
+      const surgeFactor = 1 + 0.15 * Math.sin(phase);
+      enemy.visual.x -= enemy.speed * (delta / 1000) * surgeFactor;
       // Keep the Targetable.x in sync so TypingSystem can sort correctly.
       enemy.x = enemy.visual.x;
 

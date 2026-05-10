@@ -127,6 +127,28 @@ export function createShark(
     ease: 'Sine.easeInOut',
   });
 
+  // Spine-flex: small vertical scale, same period as wiggle but 90° out of phase
+  // (delay = wigglePeriod / 4) so the body 'flexes' between tail flaps.
+  const flex = scene.tweens.add({
+    targets: image,
+    scaleY: { from: 1 - 0.025, to: 1 + 0.025 },
+    duration: wiggleDuration,
+    delay: wiggleDuration / 4,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // Slow secondary y-bob for an organic float on top of the main bob.
+  const slowBob = scene.tweens.add({
+    targets: container,
+    y: { from: y - 1.5, to: y + 1.5 },
+    duration: 1400,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
   // ── Enemy object ──────────────────────────────────────────────────────────
   const enemy: Enemy = {
     id,
@@ -135,6 +157,7 @@ export function createShark(
     type: 'shark',
     speed,
     visual: container,
+    wigglePeriodMs: wiggleDuration,
 
     setProgress(typedLength: number) {
       layoutPill(word.slice(0, typedLength), word.slice(typedLength));
@@ -151,6 +174,8 @@ export function createShark(
       thrust.stop();
       bob.stop();
       pillCounterBob.stop();
+      flex.stop();
+      slowBob.stop();
       scene.tweens.killTweensOf(container);
       scene.tweens.killTweensOf(image);
       scene.tweens.killTweensOf(wordContainer);

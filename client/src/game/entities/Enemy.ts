@@ -9,6 +9,8 @@ export interface Enemy extends Targetable {
   type: 'shark' | 'piranha';
   /** Current movement speed in px/s. */
   speed: number;
+  /** Period (ms) of the tail-flap wiggle tween. Used by GameScene.update() to phase-lock the swim-cycle x-surge with each enemy's flap. Immutable after spawn. */
+  wigglePeriodMs: number;
   /** Root Phaser container (sprite Image + word pill child container). */
   visual: Phaser.GameObjects.Container;
   /** Update highlight: typed prefix in green, remainder in white. */
