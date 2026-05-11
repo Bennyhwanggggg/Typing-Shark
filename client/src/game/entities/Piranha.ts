@@ -7,7 +7,7 @@ import type { Enemy } from './Enemy';
 import { pickEnemyVisualKind } from '../sprites/variants';
 import { SPRITE_SIZES } from '../sprites/svg';
 
-const PILL_FONT = { fontSize: '12px', fontFamily: 'monospace' } as const;
+const PILL_FONT = { fontSize: '18px', fontFamily: 'monospace', fontStyle: 'bold' } as const;
 const BOB_DURATION = 600;
 const BOB_DELTA = 3;
 // Piranhas are small + zippy; bigger angle, very fast flap.

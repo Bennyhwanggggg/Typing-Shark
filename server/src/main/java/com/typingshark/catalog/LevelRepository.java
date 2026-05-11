@@ -51,16 +51,19 @@ public class LevelRepository {
         List<String> shortShuffled  = shuffleCopy(MasterWordList.SHORT,  SHUFFLE_SEED);
         List<String> mediumShuffled = shuffleCopy(MasterWordList.MEDIUM, SHUFFLE_SEED + 1);
         List<String> longShuffled   = shuffleCopy(MasterWordList.LONG,   SHUFFLE_SEED + 2);
+        List<String> xLongShuffled  = shuffleCopy(MasterWordList.XLONG,  SHUFFLE_SEED + 3);
 
         int shortCursor = 0;
         int mediumCursor = 0;
         int longCursor = 0;
+        int xLongCursor = 0;
         Map<String, Level> map = new HashMap<>();
 
         for (int n = 1; n <= 30; n++) {
             int shortN = sliceShort(n);
             int mediumN = sliceMedium(n);
             int longN = sliceLong(n);
+            int xLongN = sliceXLong(n);
 
             if (shortCursor + shortN > shortShuffled.size()) {
                 throw new IllegalStateException(
@@ -77,6 +80,11 @@ public class LevelRepository {
                     "LONG bucket exhausted at level " + n + ": need " + longN
                     + " but only " + (longShuffled.size() - longCursor) + " remain");
             }
+            if (xLongCursor + xLongN > xLongShuffled.size()) {
+                throw new IllegalStateException(
+                    "XLONG bucket exhausted at level " + n + ": need " + xLongN
+                    + " but only " + (xLongShuffled.size() - xLongCursor) + " remain");
+            }
 
             final List<String> shortSlice =
                     List.copyOf(shortShuffled.subList(shortCursor, shortCursor + shortN));
@@ -84,12 +92,15 @@ public class LevelRepository {
                     List.copyOf(mediumShuffled.subList(mediumCursor, mediumCursor + mediumN));
             final List<String> longSlice =
                     List.copyOf(longShuffled.subList(longCursor, longCursor + longN));
+            final List<String> xLongSlice =
+                    List.copyOf(xLongShuffled.subList(xLongCursor, xLongCursor + xLongN));
 
             shortCursor += shortN;
             mediumCursor += mediumN;
             longCursor += longN;
+            xLongCursor += xLongN;
 
-            Level level = buildLevel(n, shortSlice, mediumSlice, longSlice);
+            Level level = buildLevel(n, shortSlice, mediumSlice, longSlice, xLongSlice);
             map.put(level.id(), level);
         }
 
@@ -129,49 +140,58 @@ public class LevelRepository {
         return n <= 10 ? 8 : n <= 20 ? 14 : 22;
     }
 
+    /** XLong-word pool size for level n (10–12 char words). */
+    private static int sliceXLong(int n) {
+        return n <= 10 ? 4 : n <= 20 ? 8 : 14;
+    }
+
     // ------------------------------------------------------------------
     // Level builder
     // ------------------------------------------------------------------
 
     private static Level buildLevel(int n, List<String> shortSlice,
-                                    List<String> mediumSlice, List<String> longSlice) {
+                                    List<String> mediumSlice, List<String> longSlice,
+                                    List<String> xLongSlice) {
         String id = "level-" + n;
 
         if (n <= 10) {
+            // Easy: starts very slow, gentle ramp — give players time to type
             int ti = n - 1;
             String name = "Surface Shallows " + n;
-            double spawnRate = 0.6 + ti * 0.04;
-            int baseSpeed = 60 + ti * 5;
-            int fishQuota = 15 + ti * 2;
+            double spawnRate = 0.4 + ti * 0.03;  // 0.40 → 0.67 fish/s
+            int baseSpeed = 40 + ti * 4;           // 40 → 76 px/s (was 60→105)
+            int fishQuota = 12 + ti * 2;
             int durationSeconds = 60;
-            int maxActive = 4 + ti / 3;
+            int maxActive = 3 + ti / 4;
             return buildRecord(id, name, "easy", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    EASY_WEIGHTS);
+                    xLongSlice, EASY_WEIGHTS);
 
         } else if (n <= 20) {
+            // Medium: moderate speed, noticeable ramp
             int ti = n - 11;
             String name = "Reef Run " + (ti + 1);
-            double spawnRate = 1.0 + ti * 0.04;
-            int baseSpeed = 90 + ti * 5;
-            int fishQuota = 25 + ti * 2;
+            double spawnRate = 0.7 + ti * 0.04;   // 0.70 → 1.06 fish/s (was 1.0→1.36)
+            int baseSpeed = 80 + ti * 5;            // 80 → 125 px/s (was 90→135)
+            int fishQuota = 22 + ti * 2;
             int durationSeconds = 75;
-            int maxActive = 6;
+            int maxActive = 5 + ti / 5;
             return buildRecord(id, name, "medium", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    MEDIUM_WEIGHTS);
+                    xLongSlice, MEDIUM_WEIGHTS);
 
         } else {
+            // Hard: fast but not impossible — tops out at 120px/s (was 175px/s)
             int ti = n - 21;
             String name = "Twilight Trench " + (ti + 1);
-            double spawnRate = 1.4 + ti * 0.04;
-            int baseSpeed = 130 + ti * 5;
-            int fishQuota = 40 + ti * 2;
+            double spawnRate = 1.1 + ti * 0.04;   // 1.10 → 1.46 fish/s (was 1.4→1.76)
+            int baseSpeed = 90 + ti * 3;            // 90 → 117 px/s (was 130→175)
+            int fishQuota = 35 + ti * 2;
             int durationSeconds = 90;
-            int maxActive = 8;
+            int maxActive = 7 + ti / 5;
             return buildRecord(id, name, "hard", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    HARD_WEIGHTS);
+                    xLongSlice, HARD_WEIGHTS);
         }
     }
 
@@ -180,14 +200,16 @@ public class LevelRepository {
             int durationSeconds, double spawnRate, int fishQuota,
             int baseSpeed, int maxActive,
             List<String> shortW, List<String> medW, List<String> longW,
+            List<String> xLongW,
             VariantWeights weights) {
 
         Words wordsByLength = new Words(
                 List.copyOf(shortW),
                 List.copyOf(medW),
-                List.copyOf(longW)
+                List.copyOf(longW),
+                List.copyOf(xLongW)
         );
-        List<String> words = Stream.of(shortW, medW, longW)
+        List<String> words = Stream.of(shortW, medW, longW, xLongW)
                 .flatMap(List::stream)
                 .toList();
 

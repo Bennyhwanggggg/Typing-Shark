@@ -124,11 +124,13 @@ class LevelControllerTest {
         Words words = new Words(
                 List.of("shark", "swim", "fish", "dive"),
                 List.of("coral", "ocean", "beach"),
-                List.of("current", "dolphin")
+                List.of("current", "dolphin"),
+                List.of("underwater", "lighthouse", "breakwater", "wavelength")
         );
         VariantWeights weights = new VariantWeights(0.45, 0.10, 0.20, 0.05, 0.20);
         List<String> flat = List.of("shark", "swim", "fish", "dive",
-                "coral", "ocean", "beach", "current", "dolphin");
+                "coral", "ocean", "beach", "current", "dolphin",
+                "underwater", "lighthouse", "breakwater", "wavelength");
         return new Level(id, name, difficulty, 60, 0.6,
                 quota, 60, 4, flat, words, weights);
     }

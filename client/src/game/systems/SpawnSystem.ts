@@ -11,7 +11,7 @@ export type SpawnRequest =
   | { type: 'piranha'; word: string }; // single letter, no variant
 
 export interface SpawnConfig {
-  wordsByLength: { short: string[]; medium: string[]; long: string[] };
+  wordsByLength: { short: string[]; medium: string[]; long: string[]; xlong?: string[] };
   variantWeights: { blueShark: number; orangeShark: number; greenShark: number; jelly: number; piranha: number };
   baseSpawnRate: number;
   fishQuota: number;
@@ -49,7 +49,8 @@ export class SpawnSystem {
     const poolSize =
       cfg.wordsByLength.short.length +
       cfg.wordsByLength.medium.length +
-      cfg.wordsByLength.long.length;
+      cfg.wordsByLength.long.length +
+      (cfg.wordsByLength.xlong?.length ?? 0);
     this.ringSize = Math.min(8, Math.floor(poolSize / 3));
     this.ring = [];
   }
@@ -100,24 +101,24 @@ export class SpawnSystem {
 
   /**
    * Per-variant fallback chains:
-   *   blue:   short → medium → long
-   *   orange: long → medium → short
-   *   green:  medium → short → long
+   *   blue:   short → medium → long → xlong
+   *   orange: xlong → long → medium → short  (highest-difficulty bias)
+   *   green:  medium → short → long → xlong
    *   jelly:  union of all (no affinity priority)
    */
   private pickWordForVariant(variant: Variant): string {
-    const { short, medium, long } = this.cfg.wordsByLength;
+    const { short, medium, long, xlong = [] } = this.cfg.wordsByLength;
 
     let buckets: string[][];
     if (variant === 'blue') {
-      buckets = [short, medium, long];
+      buckets = [short, medium, long, xlong];
     } else if (variant === 'orange') {
-      buckets = [long, medium, short];
+      buckets = [xlong, long, medium, short];
     } else if (variant === 'green') {
-      buckets = [medium, short, long];
+      buckets = [medium, short, long, xlong];
     } else {
       // jelly: union
-      buckets = [[...short, ...medium, ...long]];
+      buckets = [[...short, ...medium, ...long, ...xlong]];
     }
 
     // Try each bucket in order, filtering ring-buffer recent picks.
@@ -131,7 +132,7 @@ export class SpawnSystem {
     }
 
     // Escape hatch: all candidates blocked — bypass ring buffer.
-    const allWords = [...short, ...medium, ...long];
+    const allWords = [...short, ...medium, ...long, ...xlong];
     if (allWords.length === 0) {
       // Absolute fallback — should never happen with a valid config.
       return 'fish';

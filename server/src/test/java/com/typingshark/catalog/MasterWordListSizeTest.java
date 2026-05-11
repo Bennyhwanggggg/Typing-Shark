@@ -61,11 +61,27 @@ class MasterWordListSizeTest {
     }
 
     @Test
+    void xlong_bucket_meets_minimum_and_length() {
+        assertThat(MasterWordList.XLONG.size())
+                .as("XLONG must have >= 300 entries")
+                .isGreaterThanOrEqualTo(300);
+        for (String w : MasterWordList.XLONG) {
+            assertThat(w)
+                    .as("XLONG word '%s' must match ^[a-z]+$", w)
+                    .matches("^[a-z]+$");
+            assertThat(w.length())
+                    .as("XLONG word '%s' must be 10-12 chars", w)
+                    .isBetween(10, 12);
+        }
+    }
+
+    @Test
     void no_cross_bucket_dupes() {
         List<String> all = Stream.of(
                 MasterWordList.SHORT,
                 MasterWordList.MEDIUM,
-                MasterWordList.LONG)
+                MasterWordList.LONG,
+                MasterWordList.XLONG)
                 .flatMap(List::stream)
                 .toList();
         Set<String> unique = new HashSet<>(all);
@@ -75,7 +91,7 @@ class MasterWordListSizeTest {
     }
 
     @Test
-    void no_word_longer_than_9_chars() {
+    void no_word_longer_than_9_chars_in_long_bucket() {
         for (String w : MasterWordList.SHORT) {
             assertThat(w.length()).as("SHORT word '%s' must be < 10 chars", w).isLessThan(10);
         }
@@ -90,12 +106,22 @@ class MasterWordListSizeTest {
     }
 
     @Test
-    void total_word_count_at_least_1300() {
+    void no_xlong_word_shorter_than_10_or_longer_than_12() {
+        for (String w : MasterWordList.XLONG) {
+            assertThat(w.length())
+                    .as("XLONG word '%s' must be 10-12 chars", w)
+                    .isBetween(10, 12);
+        }
+    }
+
+    @Test
+    void total_word_count_at_least_1600() {
         int total = MasterWordList.SHORT.size()
                 + MasterWordList.MEDIUM.size()
-                + MasterWordList.LONG.size();
+                + MasterWordList.LONG.size()
+                + MasterWordList.XLONG.size();
         assertThat(total)
-                .as("Total word count must be >= 1300")
-                .isGreaterThanOrEqualTo(1300);
+                .as("Total word count must be >= 1600")
+                .isGreaterThanOrEqualTo(1600);
     }
 }

@@ -7,7 +7,7 @@ import type { Enemy } from './Enemy';
 import { pickEnemyVisualKind } from '../sprites/variants';
 import { SPRITE_SIZES } from '../sprites/svg';
 
-const PILL_FONT = { fontSize: '13px', fontFamily: 'monospace' } as const;
+const PILL_FONT = { fontSize: '20px', fontFamily: 'monospace', fontStyle: 'bold' } as const;
 const BOB_DURATION = 700;
 const BOB_DELTA = 4;
 // Bigger, faster tail flap so the swim is clearly visible at this sprite size.

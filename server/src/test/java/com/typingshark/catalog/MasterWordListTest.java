@@ -52,13 +52,26 @@ class MasterWordListTest {
     }
 
     @Test
+    void xLongWords_matchPatternAndLengthBucket() {
+        for (String w : MasterWordList.XLONG) {
+            assertThat(w)
+                    .as("XLONG word '%s' must match ^[a-z]+$", w)
+                    .matches("^[a-z]+$");
+            assertThat(w.length())
+                    .as("XLONG word '%s' must be 10-12 chars", w)
+                    .isBetween(10, 12);
+        }
+    }
+
+    @Test
     void totalWordCount_atLeast600() {
         int total = MasterWordList.SHORT.size()
                 + MasterWordList.MEDIUM.size()
-                + MasterWordList.LONG.size();
+                + MasterWordList.LONG.size()
+                + MasterWordList.XLONG.size();
         assertThat(total)
-                .as("Total word count must be >= 1300")
-                .isGreaterThanOrEqualTo(1300);
+                .as("Total word count must be >= 1600")
+                .isGreaterThanOrEqualTo(1600);
     }
 
     @Test
@@ -89,16 +102,26 @@ class MasterWordListTest {
     }
 
     @Test
+    void xLongWords_noDuplicatesWithinBucket() {
+        List<String> words = MasterWordList.XLONG;
+        Set<String> unique = new HashSet<>(words);
+        assertThat(unique.size())
+                .as("XLONG bucket must not contain duplicates")
+                .isEqualTo(words.size());
+    }
+
+    @Test
     void allWords_globallyUnique() {
         List<String> all = Stream.of(
                 MasterWordList.SHORT,
                 MasterWordList.MEDIUM,
-                MasterWordList.LONG)
+                MasterWordList.LONG,
+                MasterWordList.XLONG)
                 .flatMap(List::stream)
                 .toList();
         Set<String> unique = new HashSet<>(all);
         assertThat(unique.size())
-                .as("All words must be globally unique across all three buckets")
+                .as("All words must be globally unique across all four buckets")
                 .isEqualTo(all.size());
     }
 
@@ -112,6 +135,9 @@ class MasterWordListTest {
                 .doesNotContain("ArrayList");
         assertThat(MasterWordList.LONG.getClass().getSimpleName())
                 .as("LONG should be immutable (List.copyOf)")
+                .doesNotContain("ArrayList");
+        assertThat(MasterWordList.XLONG.getClass().getSimpleName())
+                .as("XLONG should be immutable (List.copyOf)")
                 .doesNotContain("ArrayList");
     }
 }

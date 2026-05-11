@@ -93,6 +93,7 @@ class LevelRepositoryTest {
         master.addAll(MasterWordList.SHORT);
         master.addAll(MasterWordList.MEDIUM);
         master.addAll(MasterWordList.LONG);
+        master.addAll(MasterWordList.XLONG);
 
         for (int n = 1; n <= 30; n++) {
             Level level = repository.findById("level-" + n).orElseThrow();
@@ -172,7 +173,8 @@ class LevelRepositoryTest {
             List<String> union = Stream.of(
                     level.wordsByLength().shortWords(),
                     level.wordsByLength().mediumWords(),
-                    level.wordsByLength().longWords())
+                    level.wordsByLength().longWords(),
+                    level.wordsByLength().xLongWords())
                     .flatMap(List::stream)
                     .toList();
             assertThat(level.words())

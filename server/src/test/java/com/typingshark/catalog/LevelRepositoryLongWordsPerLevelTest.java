@@ -7,8 +7,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Asserts that every level (including easy) has at least 5 long words in its
- * {@code wordsByLength.long} bucket, proving that longer words are reachable
- * from level 1.
+ * {@code wordsByLength.long} bucket, and at least 4 xlong words, proving that
+ * longer words are reachable from level 1.
  */
 class LevelRepositoryLongWordsPerLevelTest {
 
@@ -33,6 +33,29 @@ class LevelRepositoryLongWordsPerLevelTest {
                 assertThat(word.length())
                         .as("level-%d long word '%s' must be 7-9 chars", n, word)
                         .isBetween(7, 9);
+            }
+        }
+    }
+
+    @Test
+    void every_level_has_at_least_4_xlong_words() {
+        for (int n = 1; n <= 30; n++) {
+            Level level = repository.findById("level-" + n).orElseThrow();
+            int xLongCount = level.wordsByLength().xLongWords().size();
+            assertThat(xLongCount)
+                    .as("level-%d must have >= 4 xlong words; got %d", n, xLongCount)
+                    .isGreaterThanOrEqualTo(4);
+        }
+    }
+
+    @Test
+    void every_xlong_word_in_every_level_is_10_to_12_chars() {
+        for (int n = 1; n <= 30; n++) {
+            Level level = repository.findById("level-" + n).orElseThrow();
+            for (String word : level.wordsByLength().xLongWords()) {
+                assertThat(word.length())
+                        .as("level-%d xlong word '%s' must be 10-12 chars", n, word)
+                        .isBetween(10, 12);
             }
         }
     }

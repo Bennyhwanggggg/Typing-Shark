@@ -14,7 +14,7 @@ export class Creature {
     const width = Math.max(60, word.length * 12 + 16);
     this.bg = scene.add.rectangle(0, 0, width, 30, 0xff7050);
     this.label = scene.add.text(0, 0, word, {
-      fontSize: '14px',
+      fontSize: '20px',
       color: '#ffffff',
       fontFamily: 'monospace',
     }).setOrigin(0.5, 0.5);

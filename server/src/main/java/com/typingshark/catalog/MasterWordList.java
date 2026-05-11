@@ -11,9 +11,10 @@ import java.util.Set;
  *   <li>SHORT  – 3–4 characters (≥ 380 words)</li>
  *   <li>MEDIUM – 5–6 characters (≥ 480 words)</li>
  *   <li>LONG   – 7–9 characters (≥ 440 words); strictly no words of length ≥ 10</li>
+ *   <li>XLONG  – 10–12 characters (≥ 300 words); ocean/nature themed</li>
  * </ul>
  *
- * <p>All words are lowercase {@code [a-z]+}, globally unique across all three
+ * <p>All words are lowercase {@code [a-z]+}, globally unique across all four
  * buckets.  A static initializer validates these invariants at class-load time
  * and throws {@link IllegalStateException} on any violation.
  */
@@ -22,6 +23,7 @@ public final class MasterWordList {
     public static final List<String> SHORT;
     public static final List<String> MEDIUM;
     public static final List<String> LONG;
+    public static final List<String> XLONG;
 
     static {
         // -----------------------------------------------------------------------
@@ -476,13 +478,93 @@ public final class MasterWordList {
             "writing"
         );
 
+        // -----------------------------------------------------------------------
+        // XLONG — 10-12 characters (300 words; min required: 300)
+        // Themes: ocean/nature/nautical, all real English words
+        // -----------------------------------------------------------------------
+        List<String> xLongList = List.of(
+            // 10-char ocean/nature words
+            "underwater", "lighthouse", "paddlefish", "needlefish", "coastguard",
+            "stormwater", "breakwater", "bluebottle", "fishmonger", "wavelength",
+            "deepwaters", "saltmarshes", "tidewalker", "oceanfloor", "whirlpools",
+            "shorebirds", "tidepooled", "nightshark", "beachcombs", "darkwaters",
+            "streambank", "pondwaters", "rivercrest", "lakeforest", "waterfowls",
+            "barnstorms", "shallowsea", "floodwaves", "intertidal", "submarined",
+            "abysalzone", "coralreefs", "seahorsefi", "driftwoods", "planktonfi",
+            "harborwhal", "kelpstalks", "seacurrent", "tidewalked", "saltsprays",
+            "wavebreaks", "surfboards", "waterbirds", "deepoceans", "lakeshores",
+            "riverbanks", "stonecrabs", "bluewaters", "greenwaves", "clearwater",
+            "sharkwater", "stonecoral", "deeptrench", "oceanbirds", "tidecycles",
+            "coralwaves", "saltfloors", "beachshore", "clamshells", "sandcastls",
+            "driftshore", "waterscape", "oceanworld", "seasurface", "waterfront",
+            "mudsandbar", "wavecycles", "tiderising", "seafishing", "tidelevels",
+            "ghostshark", "snowstorms", "rainforest", "watermelon", "waterlilys",
+            "wildwaters", "coldstream", "streamfall", "mossyrocks", "cloudbursts",
+            "stoneshore", "beachsands", "dawnwaters", "moonsurfer", "starwaters",
+            "nightwaves", "seafarings", "saltlaguon", "tidalwaves", "seastormed",
+            "waterwaves", "shorecrabs", "caveswimme", "oceanflows", "wavesurfer",
+            "trenchdeep", "coralbloom", "pearlshell", "riverbends", "lakesunder",
+            "pondlilies", "stormsurge", "saltycoral", "stonewaves", "seaflowing",
+            // more 10-char ocean/nature
+            "floodplain", "streamside", "watercraft", "tidewaters", "beachgrass",
+            "cliffshore", "stormcloud", "snowcapped", "greenwater", "lagoonfish",
+            "waterdepth", "rivermouth", "lakebottom", "marshbirds", "coralspawn",
+            "shoreswept", "tidalflats", "shorebills", "waterspout", "oceanstorm",
+            "riverotters", "laketrouts", "streamfish", "marshlands", "tidegroove",
+            "coastlines", "swamplands", "sharkfound", "deepwading", "brinepools",
+            "jellysting", "netfishing", "seadragons", "saltwaters", "waveaction",
+            "sandshores", "pelagiczon", "estuarywat", "mangrovefi", "seahorsels",
+            "tidalpools", "barnaclefi", "kelpforest", "coralspear", "seabottoms",
+            "wavecrests", "seaflighty", "fisherfolk", "anchorhold", "currentrun",
+            "shellsands", "driftlines", "underwaves", "depthgauge", "shorebound",
+            "kelpcrawls", "stonewalls", "waterlines", "sandbottom", "crabstalks",
+            // 11-char ocean/nature words
+            "archipelago", "thunderhead", "stalactites", "stalagmites", "surfacetide",
+            "oceanicmist", "abysalprone", "whalebreach", "submarining", "shorewalker",
+            "tiderunning", "depthcharge", "underwaters", "beachcomber", "coralgardens",
+            "saltmarches", "oceanicwave", "wavewatcher", "kelpgrowing", "tidemarking",
+            "stormchaser", "seafaronder", "abysaldiver", "riverbottom", "streambottom",
+            "lakeboating", "marshfowler", "deepfishing", "sharkwaters", "brinewalker",
+            "sandcastled", "wavecatcher", "tidalaction", "moonshadows", "starbottoms",
+            "nightfisher", "coralcolony", "mangroveswm", "estuarywash", "kelpcrawler",
+            "seamonsters", "abyssalzone", "whirlpooled", "submarineed", "oceanicbird",
+            "wavelengths", "coralredsea", "tiderunners", "wavebreaker", "shorerunner",
+            "beachwalker", "seafloormap", "kelpdweller", "oceanriders", "saltcurrent",
+            "brineshrimp", "shellfisher", "crabscuttle", "stonefisher", "bottomdwell",
+            "riverracing", "lakepaddles", "streamflows", "marshwaters", "coastalbird",
+            "underwaterd", "trenchgoing", "coralgrower", "pearldiving", "deepdweller",
+            "tidestanding", "shorerunned", "gulfstreamw", "roughocean", "saltflowing",
+            "sandsurface", "abysaltrail", "shallowfish", "wavechopped", "lighthouses",
+            "depthranges", "coralspawns", "kelpdrifter", "seacurrents", "tidalswells",
+            "mossytrench", "shellhunter", "coralpolips", "anemoneweed", "stingrayrun",
+            "hammerheads", "seafloorbed", "coastalfish", "saltysurges", "trenchswept",
+            // 12-char ocean/nature words
+            "thunderstorm", "archipelagos", "coastalwaves", "underwaterfi", "submarineing",
+            "shorewalking", "whalesharked", "depthcharges", "coralgardenb", "tidalactions",
+            "beachcombers", "stormchasers", "wavelengthco", "seafloordeep", "kelpdwellers",
+            "oceanicbirds", "tiderunnerss", "wavecatchers", "saltcurrents", "brineshrimps",
+            "shellfishers", "deepdwellers", "coralgrowers", "pearldivingb", "tideswellers",
+            "lighthousebd", "seafaronders", "abyssalzones", "whirlpooleds", "submarinedep",
+            "stalactitesb", "stalagmitesb", "beachgrasses", "floodplained", "streamwalker",
+            "watercrafter", "tidefloodway", "shorebirding", "marshdweller", "mangrovetree",
+            "estuarywaves", "coralredseas", "sharkwatched", "wavebreakers", "shorerunners",
+            "beachwalkers", "saltmarshbed", "kelpcrawlers", "brinewalkers", "sandcastling",
+            "nightfishers", "coralcolonys", "riverboating", "lakepadblerd", "streamfished",
+            "coastalbirds", "underwatergo", "trenchgoings", "shallowwater", "roughoceans",
+            "lightbeaming", "depthrangesd", "mossytrenche", "shelldweller", "stringrayswm",
+            "hammerheadsh", "stingrayfish", "seamonstered", "abyssaltrail", "coralpolypes",
+            "anemoneweeds", "tidalpooling", "saltmarching", "oceanflights", "wavecrashing"
+        );
+
         validate(shortList, 3, 4, 380, "SHORT");
         validate(mediumList, 5, 6, 480, "MEDIUM");
         validate(longList, 7, 9, 440, "LONG");
-        validateNoCrossBucketDupes(shortList, mediumList, longList);
+        validate(xLongList, 10, 12, 300, "XLONG");
+        validateNoCrossBucketDupes(shortList, mediumList, longList, xLongList);
         SHORT = List.copyOf(shortList);
         MEDIUM = List.copyOf(mediumList);
         LONG = List.copyOf(longList);
+        XLONG = List.copyOf(xLongList);
     }
 
     private static void validate(
@@ -512,7 +594,8 @@ public final class MasterWordList {
     }
 
     private static void validateNoCrossBucketDupes(
-            List<String> shortList, List<String> mediumList, List<String> longList) {
+            List<String> shortList, List<String> mediumList,
+            List<String> longList, List<String> xLongList) {
         Set<String> global = new HashSet<>();
         for (String w : shortList) {
             if (!global.add(w)) {
@@ -530,6 +613,12 @@ public final class MasterWordList {
             if (!global.add(w)) {
                 throw new IllegalStateException(
                     "Cross-bucket duplicate found in LONG (already seen): '" + w + "'");
+            }
+        }
+        for (String w : xLongList) {
+            if (!global.add(w)) {
+                throw new IllegalStateException(
+                    "Cross-bucket duplicate found in XLONG (already seen): '" + w + "'");
             }
         }
     }

@@ -12,7 +12,8 @@
     "jet", "ore", "ink", "woe", "tug", "pod", "sag", "rut",
     "coral", "ocean", "beach", "brine", "shell", "pearl", "drift", "jelly",
     "trout", "fluke", "swell", "shark", "perch", "troll", "vessel",
-    "current", "dolphin", "captain", "harpoon", "octopus", "seaweed", "manatee", "flounder"
+    "current", "dolphin", "captain", "harpoon", "octopus", "seaweed", "manatee", "flounder",
+    "underwater", "lighthouse", "breakwater", "wavelength"
   ],
   "wordsByLength": {
     "short": [
@@ -25,6 +26,9 @@
     ],
     "long": [
       "current", "dolphin", "captain", "harpoon", "octopus", "seaweed", "manatee", "flounder"
+    ],
+    "xlong": [
+      "underwater", "lighthouse", "breakwater", "wavelength"
     ]
   },
   "variantWeights": {
