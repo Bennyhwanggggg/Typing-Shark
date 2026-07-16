@@ -10,6 +10,8 @@ export type GameEvents = {
   'match:zapperChanged': { chargePct: number };
   'match:paused': { paused: boolean };
   'match:ended': { won: boolean; score: number; wpm: number; accuracy: number };
+  /** Boss encounter: current boss health as a 0–100 percentage. */
+  'boss:hpChanged': { hpPct: number };
 };
 
 type Handler<T> = (payload: T) => void;

@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import type { Enemy } from './Enemy';
 import { pickEnemyVisualKind } from '../sprites/variants';
-import { SPRITE_SIZES } from '../sprites/svg';
+import { SPRITE_SIZES, KEY_TO_SIZE } from '../sprites/svg';
 
 const PILL_FONT = { fontSize: '20px', fontFamily: 'monospace', fontStyle: 'bold' } as const;
 const BOB_DURATION = 700;
@@ -17,16 +17,6 @@ const REF_SPEED = 60; // px/s — sharks below this flap slower, above flap fast
 // Subtle horizontal scale pulse for a "thrust" feel as the body undulates.
 const THRUST_SCALE_DELTA = 0.06;
 const DEFAULT_SPAWN_X = 820;
-
-/** Map sprite key string → SPRITE_SIZES key */
-const KEY_TO_SIZE: Record<string, keyof typeof SPRITE_SIZES> = {
-  shark_great_white: 'greatWhite',
-  shark_hammerhead: 'hammerhead',
-  shark_tiger: 'tiger',
-  jellyfish: 'jellyfish',
-  piranha: 'piranha',
-  diver: 'diver',
-};
 
 export function createShark(
   scene: Phaser.Scene,
@@ -175,13 +165,17 @@ export function createShark(
       enemy.x = container.x;
     },
 
-    destroy() {
+    stopMotion() {
       wiggle.stop();
       thrust.stop();
       bob.stop();
       pillCounterBob.stop();
       flex.stop();
       slowBob.stop();
+    },
+
+    destroy() {
+      enemy.stopMotion();
       scene.tweens.killTweensOf(container);
       scene.tweens.killTweensOf(image);
       scene.tweens.killTweensOf(wordContainer);

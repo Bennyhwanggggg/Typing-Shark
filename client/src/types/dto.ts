@@ -8,7 +8,7 @@ export interface Level {
   baseSpeed?: number;
   maxActive?: number;
   words: string[];                            // legacy union
-  wordsByLength?: { short: string[]; medium: string[]; long: string[] };
+  wordsByLength?: { short: string[]; medium: string[]; long: string[]; xlong?: string[] };
   variantWeights?: { blueShark: number; orangeShark: number; greenShark: number; jelly: number; piranha: number };
 }
 

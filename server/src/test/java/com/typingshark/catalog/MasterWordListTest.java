@@ -52,7 +52,7 @@ class MasterWordListTest {
     }
 
     @Test
-    void xLongWords_matchPatternAndLengthBucket() {
+    void xlongWords_matchPatternAndLengthBucket() {
         for (String w : MasterWordList.XLONG) {
             assertThat(w)
                     .as("XLONG word '%s' must match ^[a-z]+$", w)
@@ -102,7 +102,7 @@ class MasterWordListTest {
     }
 
     @Test
-    void xLongWords_noDuplicatesWithinBucket() {
+    void xlongWords_noDuplicatesWithinBucket() {
         List<String> words = MasterWordList.XLONG;
         Set<String> unique = new HashSet<>(words);
         assertThat(unique.size())

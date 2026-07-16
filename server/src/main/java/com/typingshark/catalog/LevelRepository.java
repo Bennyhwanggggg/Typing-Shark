@@ -25,9 +25,9 @@ import java.util.stream.Stream;
  *
  * <p>Difficulty tiers:
  * <ul>
- *   <li>Easy   (levels 1–10)  – Surface Shallows – 18 short / 14 medium / 8 long per level</li>
- *   <li>Medium (levels 11–20) – Reef Run         – 12 short / 18 medium / 14 long per level</li>
- *   <li>Hard   (levels 21–30) – Twilight Trench  – 8 short / 16 medium / 22 long per level</li>
+ *   <li>Easy   (1–10)  – Surface Shallows – 22/18/10/5 (short/med/long/xlong)</li>
+ *   <li>Medium (11–20) – Reef Run         – 16/24/18/10</li>
+ *   <li>Hard   (21–30) – Twilight Trench  – 10/20/22/16</li>
  * </ul>
  */
 @Repository
@@ -51,19 +51,19 @@ public class LevelRepository {
         List<String> shortShuffled  = shuffleCopy(MasterWordList.SHORT,  SHUFFLE_SEED);
         List<String> mediumShuffled = shuffleCopy(MasterWordList.MEDIUM, SHUFFLE_SEED + 1);
         List<String> longShuffled   = shuffleCopy(MasterWordList.LONG,   SHUFFLE_SEED + 2);
-        List<String> xLongShuffled  = shuffleCopy(MasterWordList.XLONG,  SHUFFLE_SEED + 3);
+        List<String> xlongShuffled  = shuffleCopy(MasterWordList.XLONG,  SHUFFLE_SEED + 3);
 
         int shortCursor = 0;
         int mediumCursor = 0;
         int longCursor = 0;
-        int xLongCursor = 0;
+        int xlongCursor = 0;
         Map<String, Level> map = new HashMap<>();
 
         for (int n = 1; n <= 30; n++) {
-            int shortN = sliceShort(n);
-            int mediumN = sliceMedium(n);
-            int longN = sliceLong(n);
-            int xLongN = sliceXLong(n);
+            final int shortN = sliceShort(n);
+            final int mediumN = sliceMedium(n);
+            final int longN = sliceLong(n);
+            final int xlongN = sliceXlong(n);
 
             if (shortCursor + shortN > shortShuffled.size()) {
                 throw new IllegalStateException(
@@ -80,10 +80,10 @@ public class LevelRepository {
                     "LONG bucket exhausted at level " + n + ": need " + longN
                     + " but only " + (longShuffled.size() - longCursor) + " remain");
             }
-            if (xLongCursor + xLongN > xLongShuffled.size()) {
+            if (xlongCursor + xlongN > xlongShuffled.size()) {
                 throw new IllegalStateException(
-                    "XLONG bucket exhausted at level " + n + ": need " + xLongN
-                    + " but only " + (xLongShuffled.size() - xLongCursor) + " remain");
+                    "XLONG bucket exhausted at level " + n + ": need " + xlongN
+                    + " but only " + (xlongShuffled.size() - xlongCursor) + " remain");
             }
 
             final List<String> shortSlice =
@@ -92,15 +92,15 @@ public class LevelRepository {
                     List.copyOf(mediumShuffled.subList(mediumCursor, mediumCursor + mediumN));
             final List<String> longSlice =
                     List.copyOf(longShuffled.subList(longCursor, longCursor + longN));
-            final List<String> xLongSlice =
-                    List.copyOf(xLongShuffled.subList(xLongCursor, xLongCursor + xLongN));
+            final List<String> xlongSlice =
+                    List.copyOf(xlongShuffled.subList(xlongCursor, xlongCursor + xlongN));
 
             shortCursor += shortN;
             mediumCursor += mediumN;
             longCursor += longN;
-            xLongCursor += xLongN;
+            xlongCursor += xlongN;
 
-            Level level = buildLevel(n, shortSlice, mediumSlice, longSlice, xLongSlice);
+            Level level = buildLevel(n, shortSlice, mediumSlice, longSlice, xlongSlice);
             map.put(level.id(), level);
         }
 
@@ -125,24 +125,30 @@ public class LevelRepository {
     // Per-tier slice sizes
     // ------------------------------------------------------------------
 
+    // Per-level word-pool sizes. Larger than before so each level draws from a
+    // wider, more varied vocabulary (more distinct words seen per session), and
+    // so even Easy levels mix in a healthy amount of longer words. Totals over
+    // 30 levels stay within the master buckets (see LevelRepositoryCursorBoundsTest):
+    //   short  480 / 680, medium 620 / 900, long 500 / 521, xlong 310 / 335.
+
     /** Short-word pool size for level n. */
     private static int sliceShort(int n) {
-        return n <= 10 ? 18 : n <= 20 ? 12 : 8;
+        return n <= 10 ? 22 : n <= 20 ? 16 : 10;
     }
 
     /** Medium-word pool size for level n. */
     private static int sliceMedium(int n) {
-        return n <= 10 ? 14 : n <= 20 ? 18 : 16;
+        return n <= 10 ? 18 : n <= 20 ? 24 : 20;
     }
 
     /** Long-word pool size for level n. */
     private static int sliceLong(int n) {
-        return n <= 10 ? 8 : n <= 20 ? 14 : 22;
+        return n <= 10 ? 10 : n <= 20 ? 18 : 22;
     }
 
     /** XLong-word pool size for level n (10–12 char words). */
-    private static int sliceXLong(int n) {
-        return n <= 10 ? 4 : n <= 20 ? 8 : 14;
+    private static int sliceXlong(int n) {
+        return n <= 10 ? 5 : n <= 20 ? 10 : 16;
     }
 
     // ------------------------------------------------------------------
@@ -151,47 +157,53 @@ public class LevelRepository {
 
     private static Level buildLevel(int n, List<String> shortSlice,
                                     List<String> mediumSlice, List<String> longSlice,
-                                    List<String> xLongSlice) {
+                                    List<String> xlongSlice) {
         String id = "level-" + n;
 
+        // Difficulty curve (reshaped change 0021): gentler start and a smoother,
+        // near-continuous ramp across all 30 levels so there is no cliff at tier
+        // boundaries. Speed rises ~+3 px/s per level throughout (38 → ~122),
+        // spawn rate climbs slowly (0.35 → ~1.17 fish/s), and quota grows in
+        // small steps. Compared with the old curve every lever is lower and the
+        // easy/medium/hard seams line up instead of jumping.
         if (n <= 10) {
-            // Easy: starts very slow, gentle ramp — give players time to type
-            int ti = n - 1;
+            // Easy — Surface Shallows: very slow, lots of time to type.
+            int ti = n - 1;                         // 0..9
             String name = "Surface Shallows " + n;
-            double spawnRate = 0.4 + ti * 0.03;  // 0.40 → 0.67 fish/s
-            int baseSpeed = 40 + ti * 4;           // 40 → 76 px/s (was 60→105)
-            int fishQuota = 12 + ti * 2;
+            double spawnRate = 0.35 + ti * 0.025;   // 0.35 → 0.58 fish/s
+            int baseSpeed = 38 + ti * 3;            // 38 → 65 px/s
+            int fishQuota = 10 + ti * 2;            // 10 → 28
             int durationSeconds = 60;
-            int maxActive = 3 + ti / 4;
+            int maxActive = 3 + ti / 4;             // 3 → 5
             return buildRecord(id, name, "easy", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    xLongSlice, EASY_WEIGHTS);
+                    xlongSlice, EASY_WEIGHTS);
 
         } else if (n <= 20) {
-            // Medium: moderate speed, noticeable ramp
-            int ti = n - 11;
+            // Medium — Reef Run: picks up smoothly from where Easy left off.
+            int ti = n - 11;                        // 0..9
             String name = "Reef Run " + (ti + 1);
-            double spawnRate = 0.7 + ti * 0.04;   // 0.70 → 1.06 fish/s (was 1.0→1.36)
-            int baseSpeed = 80 + ti * 5;            // 80 → 125 px/s (was 90→135)
-            int fishQuota = 22 + ti * 2;
+            double spawnRate = 0.60 + ti * 0.03;    // 0.60 → 0.87 fish/s
+            int baseSpeed = 68 + ti * 3;            // 68 → 95 px/s
+            int fishQuota = 20 + ti * 2;            // 20 → 38
             int durationSeconds = 75;
-            int maxActive = 5 + ti / 5;
+            int maxActive = 5 + ti / 5;             // 5 → 6
             return buildRecord(id, name, "medium", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    xLongSlice, MEDIUM_WEIGHTS);
+                    xlongSlice, MEDIUM_WEIGHTS);
 
         } else {
-            // Hard: fast but not impossible — tops out at 120px/s (was 175px/s)
-            int ti = n - 21;
+            // Hard — Twilight Trench: demanding but fair; tops out at ~122 px/s.
+            int ti = n - 21;                        // 0..9
             String name = "Twilight Trench " + (ti + 1);
-            double spawnRate = 1.1 + ti * 0.04;   // 1.10 → 1.46 fish/s (was 1.4→1.76)
-            int baseSpeed = 90 + ti * 3;            // 90 → 117 px/s (was 130→175)
-            int fishQuota = 35 + ti * 2;
+            double spawnRate = 0.90 + ti * 0.03;    // 0.90 → 1.17 fish/s
+            int baseSpeed = 95 + ti * 3;            // 95 → 122 px/s
+            int fishQuota = 32 + ti * 2;            // 32 → 50
             int durationSeconds = 90;
-            int maxActive = 7 + ti / 5;
+            int maxActive = 7 + ti / 5;             // 7 → 8
             return buildRecord(id, name, "hard", durationSeconds, spawnRate,
                     fishQuota, baseSpeed, maxActive, shortSlice, mediumSlice, longSlice,
-                    xLongSlice, HARD_WEIGHTS);
+                    xlongSlice, HARD_WEIGHTS);
         }
     }
 
@@ -200,16 +212,16 @@ public class LevelRepository {
             int durationSeconds, double spawnRate, int fishQuota,
             int baseSpeed, int maxActive,
             List<String> shortW, List<String> medW, List<String> longW,
-            List<String> xLongW,
+            List<String> xlongW,
             VariantWeights weights) {
 
         Words wordsByLength = new Words(
                 List.copyOf(shortW),
                 List.copyOf(medW),
                 List.copyOf(longW),
-                List.copyOf(xLongW)
+                List.copyOf(xlongW)
         );
-        List<String> words = Stream.of(shortW, medW, longW, xLongW)
+        List<String> words = Stream.of(shortW, medW, longW, xlongW)
                 .flatMap(List::stream)
                 .toList();
 

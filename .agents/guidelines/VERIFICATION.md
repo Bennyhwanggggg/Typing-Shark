@@ -20,6 +20,10 @@ node scripts/check-bundle-size.mjs dist   # bundle-size budget guard
 ```
 
 - **Node** is pinned by `client/.nvmrc` (currently `20.19.0`); use `nvm use`.
+  **Gotcha:** on this machine the bare `node` command is a **bun** shim, and
+  Vitest's worker pool crashes under bun ("Cannot access 'dispose'…" / "no
+  tests"). Run the frontend toolchain with real Node on PATH, e.g.
+  `export PATH="$HOME/.nvm/versions/node/v20.19.0/bin:$PATH"` first.
 - **Package manager** is Yarn Classic (1.22.x), pinned via `packageManager` in
   `client/package.json`. Do not introduce npm/pnpm lockfiles.
 - Expected: ESLint clean, `tsc` silent, all Vitest specs pass, build succeeds,
@@ -56,6 +60,16 @@ visuals, additionally:
 Precedent: `change_log/0019-…/change_summary.md` verifies with a live-API check
 of level speeds **and** a Chrome screenshot of rendered word pills — do the same
 class of evidence for visual/gameplay work.
+
+**Gotcha (headless/background browser tabs):** Phaser's game loop is driven by
+`requestAnimationFrame`, which browsers **freeze when the tab is backgrounded**
+(common in automation). Symptoms: the diver/menu render once but nothing
+spawns/moves, and `await requestAnimationFrame(...)` hangs. Work around it by
+pumping the loop manually from the devtools console —
+`const g = window.__phaserGame; let t = g.loop.time; for (let i=0;i<600;i++){ t+=16; g.loop.step(t); }`
+— then screenshot. Note tween `delta` may not advance under synthetic stepping,
+so idle/tween animations can look static even though logic (spawns, scoring,
+HP) advances; verify those via `window.__phaserGame` scene introspection.
 
 ## Contract checks (when touching networking)
 

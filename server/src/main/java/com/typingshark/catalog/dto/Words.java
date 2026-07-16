@@ -14,5 +14,5 @@ public record Words(
         @JsonProperty("short") List<String> shortWords,
         @JsonProperty("medium") List<String> mediumWords,
         @JsonProperty("long") List<String> longWords,
-        @JsonProperty("xlong") List<String> xLongWords
+        @JsonProperty("xlong") List<String> xlongWords
 ) {}
