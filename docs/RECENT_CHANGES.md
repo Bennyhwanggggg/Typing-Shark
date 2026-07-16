@@ -37,8 +37,13 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+5e39937  2026-07-17  Merge game polish: sprite/word variety, fluid FX, smoother curve, final boss, word-quality fix (#17)
+61d77ba  2026-07-17  Fix XLONG word quality + gentler easy curve; record browser test pass
+37cbbc3  2026-07-17  boss impl
 d68547f  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 8b7f22e  2026-07-17  Merge pull request #16 from Bennyhwanggggg/harness/agent-engineering-setup
+9b69353  2026-07-17  setup dev server
+a248cc7  2026-07-17  Game polish: sprite/word variety, fluid FX, smoother curve, final boss
 510e51e  2026-07-16  Add agent harness (context, guidelines, verify, recent-changes automation)
 903838d  2026-05-11  levle and masterworld
 202496d  2026-05-10  add level management
