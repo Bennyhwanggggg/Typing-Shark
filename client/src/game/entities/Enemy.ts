@@ -17,6 +17,9 @@ export interface Enemy extends Targetable {
   setProgress(typedLength: number): void;
   /** Restore to fully-white unlocked state. */
   clearHighlight(): void;
+  /** Stop the repeating swim/bob tweens but keep the container alive, so a
+   *  death effect can animate it before final teardown. Idempotent. */
+  stopMotion(): void;
   /** Destroy sprite, word pill, and all associated tweens. */
   destroy(): void;
 }

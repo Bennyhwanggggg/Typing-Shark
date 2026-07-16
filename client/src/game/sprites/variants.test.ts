@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { pickEnemyVisualKind } from './variants';
+import {
+  pickEnemyVisualKind,
+  resolveEnemyVisual,
+  SHARK_SHAPES,
+  DRIFTER_SHAPES,
+} from './variants';
 import { SPRITE_KEYS } from './svg';
 
 describe('pickEnemyVisualKind', () => {
@@ -12,28 +17,10 @@ describe('pickEnemyVisualKind', () => {
   });
 
   describe('shark type', () => {
-    it('returns greatWhite for id 0', () => {
-      expect(pickEnemyVisualKind(0, 'shark')).toBe(SPRITE_KEYS.greatWhite);
-    });
-
-    it('returns hammerhead for id 1', () => {
-      expect(pickEnemyVisualKind(1, 'shark')).toBe(SPRITE_KEYS.hammerhead);
-    });
-
-    it('returns tiger for id 2', () => {
-      expect(pickEnemyVisualKind(2, 'shark')).toBe(SPRITE_KEYS.tiger);
-    });
-
-    it('returns jellyfish for id 3', () => {
-      expect(pickEnemyVisualKind(3, 'shark')).toBe(SPRITE_KEYS.jellyfish);
-    });
-
-    it('cycles: id 4 returns same as id 0 (greatWhite)', () => {
-      expect(pickEnemyVisualKind(4, 'shark')).toBe(pickEnemyVisualKind(0, 'shark'));
-    });
-
-    it('cycles: id 8 returns same as id 0 (greatWhite)', () => {
-      expect(pickEnemyVisualKind(8, 'shark')).toBe(pickEnemyVisualKind(0, 'shark'));
+    it('cycles the shark-shape pool by |id| % pool size', () => {
+      expect(pickEnemyVisualKind(0, 'shark')).toBe(SHARK_SHAPES[0]);
+      expect(pickEnemyVisualKind(1, 'shark')).toBe(SHARK_SHAPES[1]);
+      expect(pickEnemyVisualKind(SHARK_SHAPES.length, 'shark')).toBe(SHARK_SHAPES[0]);
     });
 
     it('handles negative ids via Math.abs', () => {
@@ -50,10 +37,50 @@ describe('pickEnemyVisualKind', () => {
 
     it('all returned values are valid SPRITE_KEYS values', () => {
       const validKeys = new Set(Object.values(SPRITE_KEYS));
-      for (let id = 0; id < 8; id++) {
-        const result = pickEnemyVisualKind(id, 'shark');
-        expect(validKeys.has(result)).toBe(true);
+      for (let id = 0; id < 12; id++) {
+        expect(validKeys.has(pickEnemyVisualKind(id, 'shark'))).toBe(true);
       }
     });
+  });
+});
+
+// Regression for change 0016: every resolved sprite key must be a texture key
+// registered in PreloadScene, or Phaser renders __MISSING (invisible enemy).
+// PreloadScene loads every key in SPRITE_KEYS, so membership there is the check.
+const REGISTERED = new Set<string>(Object.values(SPRITE_KEYS));
+
+describe('resolveEnemyVisual', () => {
+  const sharkVariants = ['blue', 'orange', 'green'] as const;
+
+  it('every variant/id resolves to a registered texture key', () => {
+    for (const v of [...sharkVariants, 'jelly'] as const) {
+      for (let id = 0; id < 30; id++) {
+        const { spriteKey } = resolveEnemyVisual(v, id);
+        expect(
+          REGISTERED.has(spriteKey),
+          `Variant '${v}' id ${id} → '${spriteKey}' is NOT a registered texture key`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('shark variants draw from the shark-shape pool', () => {
+    const pool = new Set<string>(SHARK_SHAPES);
+    for (const v of sharkVariants) {
+      for (let id = 0; id < 12; id++) {
+        expect(pool.has(resolveEnemyVisual(v, id).spriteKey)).toBe(true);
+      }
+    }
+  });
+
+  it('jelly variant draws from the drifter pool', () => {
+    const pool = new Set<string>(DRIFTER_SHAPES);
+    for (let id = 0; id < 12; id++) {
+      expect(pool.has(resolveEnemyVisual('jelly', id).spriteKey)).toBe(true);
+    }
+  });
+
+  it('is deterministic in id', () => {
+    expect(resolveEnemyVisual('blue', 5)).toEqual(resolveEnemyVisual('blue', 5));
   });
 });

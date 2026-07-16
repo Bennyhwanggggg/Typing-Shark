@@ -6,13 +6,17 @@ import { WinScreen } from './ui/WinScreen';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { UnsupportedDevice } from './ui/UnsupportedDevice';
 import { PhaserGame } from './game/PhaserGame';
+import { BossGame } from './game/BossGame';
 import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
 import { FALLBACK_LEVEL } from './game/levels';
 import type { Level } from './types/dto';
 
-type AppState = 'menu' | 'playing' | 'win' | 'gameover';
+type AppState = 'menu' | 'playing' | 'win' | 'gameover' | 'boss' | 'champion';
+
+/** Levels 1–30 are normal; clearing level 30 unlocks the final boss. */
+const FINAL_LEVEL = 30;
 
 interface MatchResult {
   won: boolean;
@@ -37,6 +41,7 @@ export function App() {
   const [level, setLevel] = useState<Level | null>(null);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
   const [gameOverResult, setGameOverResult] = useState<MatchResult | null>(null);
+  const [lostToBoss, setLostToBoss] = useState(false);
 
   const resetMatch = useMatchStore((s) => s.reset);
 
@@ -81,11 +86,31 @@ export function App() {
       };
       setWinResult(wr);
       resetMatch();
-      setAppState('win');
+      // Clearing the final level launches the boss encounter instead of the
+      // normal level-complete screen.
+      setAppState(runLevelIndex >= FINAL_LEVEL ? 'boss' : 'win');
     } else {
       setGameOverResult(r);
+      setLostToBoss(false);
       setAppState('gameover');
     }
+  };
+
+  const handleBossEnd = (r: MatchResult) => {
+    resetMatch();
+    if (r.won) {
+      setGameOverResult(r); // reuse the result shape for the champion screen
+      setAppState('champion');
+    } else {
+      setGameOverResult(r);
+      setLostToBoss(true);
+      setAppState('gameover');
+    }
+  };
+
+  const handleReplayBoss = () => {
+    resetMatch();
+    setAppState('boss');
   };
 
   const handleNextLevel = async () => {
@@ -122,8 +147,14 @@ export function App() {
     setAppState('menu');
   };
 
+  const handleBossDev = () => {
+    resetMatch();
+    startRun();
+    setAppState('boss');
+  };
+
   if (appState === 'menu') {
-    return <Menu onPlay={handlePlay} />;
+    return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
   }
 
   if (appState === 'playing' && level) {
@@ -149,11 +180,51 @@ export function App() {
     );
   }
 
-  if (appState === 'gameover' && gameOverResult) {
+  if (appState === 'boss') {
     return (
-      <GameOver result={gameOverResult} onReplay={handleReplay} onMenu={handleMenu} />
+      <div style={{ position: 'relative' }}>
+        <HUD onQuit={handleQuit} />
+        <BossGame onEnd={handleBossEnd} />
+      </div>
     );
   }
 
-  return <Menu onPlay={handlePlay} />;
+  if (appState === 'champion' && gameOverResult) {
+    return (
+      <div className="menu">
+        <h1>🏆👑 CHAMPION!</h1>
+        <p style={{ opacity: 0.85 }}>
+          You defeated the Megalodon and conquered all 30 levels of the deep.
+        </p>
+        <table style={{ margin: '1rem auto', textAlign: 'right' }}>
+          <tbody>
+            <tr>
+              <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss WPM</td>
+              <td style={{ padding: '0.25rem 1rem' }}>{gameOverResult.wpm.toFixed(1)}</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss Accuracy</td>
+              <td style={{ padding: '0.25rem 1rem' }}>{(gameOverResult.accuracy * 100).toFixed(1)}%</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+          <button onClick={handleReplayBoss} style={{ fontWeight: 'bold' }}>Fight Again</button>
+          <button onClick={handleMenu} style={{ opacity: 0.7 }}>Main Menu</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (appState === 'gameover' && gameOverResult) {
+    return (
+      <GameOver
+        result={gameOverResult}
+        onReplay={lostToBoss ? handleReplayBoss : handleReplay}
+        onMenu={handleMenu}
+      />
+    );
+  }
+
+  return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
 }

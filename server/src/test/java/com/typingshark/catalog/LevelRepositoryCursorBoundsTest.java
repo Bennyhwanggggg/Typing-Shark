@@ -10,20 +10,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LevelRepositoryCursorBoundsTest {
 
-    /** Easy: 18, Medium: 12, Hard: 8  — over 10 levels each */
-    private static final int SHORT_TOTAL  = 10 * 18 + 10 * 12 + 10 * 8;   // = 380
-    /** Easy: 14, Medium: 18, Hard: 16 — over 10 levels each */
-    private static final int MEDIUM_TOTAL = 10 * 14 + 10 * 18 + 10 * 16;  // = 480
-    /** Easy: 8,  Medium: 14, Hard: 22 — over 10 levels each */
-    private static final int LONG_TOTAL   = 10 * 8  + 10 * 14 + 10 * 22;  // = 440
-    /** Easy: 4,  Medium: 8,  Hard: 14 — over 10 levels each */
-    private static final int XLONG_TOTAL  = 10 * 4  + 10 * 8  + 10 * 14;  // = 260
+    /** Easy: 22, Medium: 16, Hard: 10 — over 10 levels each */
+    private static final int SHORT_TOTAL  = 10 * 22 + 10 * 16 + 10 * 10;  // = 480
+    /** Easy: 18, Medium: 24, Hard: 20 — over 10 levels each */
+    private static final int MEDIUM_TOTAL = 10 * 18 + 10 * 24 + 10 * 20;  // = 620
+    /** Easy: 10, Medium: 18, Hard: 22 — over 10 levels each */
+    private static final int LONG_TOTAL   = 10 * 10 + 10 * 18 + 10 * 22;  // = 500
+    /** Easy: 0,  Medium: 6,  Hard: 10 — over 10 levels each */
+    private static final int XLONG_TOTAL  = 10 * 0  + 10 * 6  + 10 * 10;  // = 160
 
     @Test
     void short_cursor_within_bounds() {
         assertThat(SHORT_TOTAL)
-                .as("Sum of short slices across all 30 levels must equal 380")
-                .isEqualTo(380);
+                .as("Sum of short slices across all 30 levels must equal 480")
+                .isEqualTo(480);
         assertThat(SHORT_TOTAL)
                 .as("Short cursor total must not exceed master SHORT bucket size")
                 .isLessThanOrEqualTo(MasterWordList.SHORT.size());
@@ -32,8 +32,8 @@ class LevelRepositoryCursorBoundsTest {
     @Test
     void medium_cursor_within_bounds() {
         assertThat(MEDIUM_TOTAL)
-                .as("Sum of medium slices across all 30 levels must equal 480")
-                .isEqualTo(480);
+                .as("Sum of medium slices across all 30 levels must equal 620")
+                .isEqualTo(620);
         assertThat(MEDIUM_TOTAL)
                 .as("Medium cursor total must not exceed master MEDIUM bucket size")
                 .isLessThanOrEqualTo(MasterWordList.MEDIUM.size());
@@ -42,8 +42,8 @@ class LevelRepositoryCursorBoundsTest {
     @Test
     void long_cursor_within_bounds() {
         assertThat(LONG_TOTAL)
-                .as("Sum of long slices across all 30 levels must equal 440")
-                .isEqualTo(440);
+                .as("Sum of long slices across all 30 levels must equal 500")
+                .isEqualTo(500);
         assertThat(LONG_TOTAL)
                 .as("Long cursor total must not exceed master LONG bucket size")
                 .isLessThanOrEqualTo(MasterWordList.LONG.size());
@@ -52,8 +52,8 @@ class LevelRepositoryCursorBoundsTest {
     @Test
     void xlong_cursor_within_bounds() {
         assertThat(XLONG_TOTAL)
-                .as("Sum of xlong slices across all 30 levels must equal 260")
-                .isEqualTo(260);
+                .as("Sum of xlong slices across all 30 levels must equal 160")
+                .isEqualTo(160);
         assertThat(XLONG_TOTAL)
                 .as("XLong cursor total must not exceed master XLONG bucket size")
                 .isLessThanOrEqualTo(MasterWordList.XLONG.size());

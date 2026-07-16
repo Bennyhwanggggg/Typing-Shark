@@ -174,7 +174,7 @@ class LevelRepositoryTest {
                     level.wordsByLength().shortWords(),
                     level.wordsByLength().mediumWords(),
                     level.wordsByLength().longWords(),
-                    level.wordsByLength().xLongWords())
+                    level.wordsByLength().xlongWords())
                     .flatMap(List::stream)
                     .toList();
             assertThat(level.words())

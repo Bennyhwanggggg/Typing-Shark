@@ -11,6 +11,9 @@ import { createPiranha } from '../entities/Piranha';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
 import type { Enemy } from '../entities/Enemy';
+import { playZapDeath } from '../entities/zapFx';
+import { resolveEnemyVisual } from '../sprites/variants';
+import { BUBBLE_KEY } from '../sprites/textures';
 import { useMatchStore } from '../../state/matchStore';
 
 const DIVER_X = 80;
@@ -62,13 +65,15 @@ export class GameScene extends Phaser.Scene {
     const wbl = this.level.wordsByLength ?? (() => {
       const short = this.level.words.filter((w) => w.length <= 4);
       const medium = this.level.words.filter((w) => w.length >= 5 && w.length <= 6);
-      const long = this.level.words.filter((w) => w.length >= 7);
+      const long = this.level.words.filter((w) => w.length >= 7 && w.length <= 9);
+      const xlong = this.level.words.filter((w) => w.length >= 10);
       // Ensure every bucket has at least one word to avoid empty-pool edge cases.
       const fallback = this.level.words.length > 0 ? this.level.words : ['fish'];
       return {
         short: short.length > 0 ? short : fallback,
         medium: medium.length > 0 ? medium : fallback,
         long: long.length > 0 ? long : fallback,
+        xlong: xlong.length > 0 ? xlong : undefined,
       };
     })();
 
@@ -115,6 +120,25 @@ export class GameScene extends Phaser.Scene {
     const bg = this.add
       .rectangle(0, 0, this.scale.width, this.scale.height, 0x082040)
       .setOrigin(0, 0);
+
+    // ── Rising-bubble ambiance ───────────────────────────────────────────────
+    // Soft bubbles drift up from the seabed for underwater feel. Purely
+    // decorative; sits just above the background and below everything else.
+    if (this.textures.exists(BUBBLE_KEY)) {
+      const bubbles = this.add.particles(0, 0, BUBBLE_KEY, {
+        x: { min: 0, max: this.scale.width },
+        y: this.scale.height + 10,
+        speedY: { min: -30, max: -70 },
+        speedX: { min: -8, max: 8 },
+        scale: { min: 0.3, max: 0.9 },
+        alpha: { start: 0.5, end: 0 },
+        lifespan: { min: 4000, max: 9000 },
+        frequency: 320,
+        quantity: 1,
+        blendMode: 'ADD',
+      });
+      bubbles.setDepth(-1);
+    }
 
     // ── Diver ──────────────────────────────────────────────────────────────
     this.diver = createDiver(this, DIVER_X, this.scale.height / 2);
@@ -255,7 +279,7 @@ export class GameScene extends Phaser.Scene {
           const enemy = this.enemies[idx];
           this.scoringSystem.onZap(enemy.word, enemy.type);
           this.zapperSystem.gainOnZap(enemy.word);
-          this.removeEnemy(idx);
+          this.zapEnemyAt(idx);
           // Increment fishProcessed — only on correctly typed words.
           const prev = useMatchStore.getState().fishProcessed;
           useMatchStore.getState().setFishProcessed(prev + 1);
@@ -281,13 +305,16 @@ export class GameScene extends Phaser.Scene {
     // §7: Only fires when zapper is full; otherwise ignored.
     if (!this.zapperSystem.isFull()) return;
 
-    // Zapper discharge: score each enemy, remove all.
+    // Screen-wide electric blast (classic Shark Zapper juice).
+    this.flashScreen(0x8fe3ff, 0.5, 260);
+
+    // Zapper discharge: score each enemy, electrocute all.
     // Note: zapper kills do NOT increment fishProcessed (not typed correctly).
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       this.scoringSystem.awardZapperKill(enemy.word, enemy.type);
       this.typingSystem.onEnemyRemoved(enemy.id);
-      this.removeEnemy(i);
+      this.zapEnemyAt(i);
     }
 
     this.zapperSystem.discharge();
@@ -337,42 +364,16 @@ export class GameScene extends Phaser.Scene {
     let enemy: Enemy;
 
     if (req.type === 'shark') {
-      // Pick base SVG + tint by variant.
-      // blue  = great-white tinted #4a90e2
-      // orange = tiger tinted #ff8c42
-      // green = hammerhead tinted #4caf50
-      // jelly = jellyfish no tint
-      let spriteKey: string;
-      let tint: number | undefined;
-      // Sprite-key mapping must match the keys registered in PreloadScene
-      // (`shark_great_white`, `shark_tiger`, `shark_hammerhead`, `jellyfish`).
-      // Bug 0016: passing the short names ('great-white', 'tiger', etc.) caused
-      // Phaser to fall back to its __MISSING texture, so creatures rendered
-      // invisibly even though they were spawned and moving.
-      switch (req.variant) {
-        case 'blue':
-          spriteKey = 'shark_great_white';
-          tint = 0x4a90e2;
-          break;
-        case 'orange':
-          spriteKey = 'shark_tiger';
-          tint = 0xff8c42;
-          break;
-        case 'green':
-          spriteKey = 'shark_hammerhead';
-          tint = 0x4caf50;
-          break;
-        case 'jelly':
-          spriteKey = 'jellyfish';
-          tint = undefined;
-          break;
-      }
-      // Use baseSpeed from the level to seed the per-enemy speed, with a
+      // Resolve the sprite key from variant + id. resolveEnemyVisual only ever
+      // returns keys registered in PreloadScene (regression R3: an unregistered
+      // key makes Phaser fall back to its __MISSING texture — invisible enemy).
+      const { spriteKey } = resolveEnemyVisual(req.variant, id);
+      // Use baseSpeed from the level to seed the per-enemy speed, with a gentle
       // time-based ramp multiplier and small random jitter.
       const elapsedSec = this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
-      const ramp = Math.min(1 + 0.4 * (elapsedSec / 60), 2.0);
-      const speed = (this.level.baseSpeed ?? 60) * (0.8 + Math.random() * 0.4) * ramp;
-      enemy = createShark(this, id, req.word, y, speed, spawnX, spriteKey, tint);
+      const ramp = Math.min(1 + 0.25 * (elapsedSec / 60), 1.6);
+      const speed = (this.level.baseSpeed ?? 60) * (0.85 + Math.random() * 0.3) * ramp;
+      enemy = createShark(this, id, req.word, y, speed, spawnX, spriteKey);
     } else {
       const speed = 90 + Math.random() * 30;
       enemy = createPiranha(this, id, req.word, y, speed, spawnX);
@@ -391,6 +392,32 @@ export class GameScene extends Phaser.Scene {
     const enemy = this.enemies[index];
     enemy.destroy();
     this.enemies.splice(index, 1);
+  }
+
+  /**
+   * Remove enemy from the active list and play the electrocution death FX.
+   * The container is detached from `enemies` first so update() no longer moves
+   * it; playZapDeath owns the container teardown (do not also call destroy()).
+   */
+  private zapEnemyAt(index: number): void {
+    const enemy = this.enemies[index];
+    this.enemies.splice(index, 1);
+    playZapDeath(this, enemy);
+  }
+
+  /** Brief full-viewport colour flash (zapper discharge / boss hits). */
+  private flashScreen(color: number, alpha: number, duration: number): void {
+    const flash = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, color, alpha)
+      .setOrigin(0, 0)
+      .setDepth(1000);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      duration,
+      ease: 'Cubic.easeOut',
+      onComplete: () => flash.destroy(),
+    });
   }
 
   // ── Score / pause helpers ───────────────────────────────────────────────────

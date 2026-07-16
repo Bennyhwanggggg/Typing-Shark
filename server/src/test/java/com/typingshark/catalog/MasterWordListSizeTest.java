@@ -63,8 +63,8 @@ class MasterWordListSizeTest {
     @Test
     void xlong_bucket_meets_minimum_and_length() {
         assertThat(MasterWordList.XLONG.size())
-                .as("XLONG must have >= 300 entries")
-                .isGreaterThanOrEqualTo(300);
+                .as("XLONG must have >= 150 entries")
+                .isGreaterThanOrEqualTo(150);
         for (String w : MasterWordList.XLONG) {
             assertThat(w)
                     .as("XLONG word '%s' must match ^[a-z]+$", w)

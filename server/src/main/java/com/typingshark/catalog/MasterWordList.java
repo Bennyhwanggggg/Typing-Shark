@@ -479,92 +479,61 @@ public final class MasterWordList {
         );
 
         // -----------------------------------------------------------------------
-        // XLONG — 10-12 characters (300 words; min required: 300)
+        // XLONG — 10-12 characters (200 curated REAL words; min required: 150)
         // Themes: ocean/nature/nautical, all real English words
         // -----------------------------------------------------------------------
-        List<String> xLongList = List.of(
-            // 10-char ocean/nature words
-            "underwater", "lighthouse", "paddlefish", "needlefish", "coastguard",
-            "stormwater", "breakwater", "bluebottle", "fishmonger", "wavelength",
-            "deepwaters", "saltmarshes", "tidewalker", "oceanfloor", "whirlpools",
-            "shorebirds", "tidepooled", "nightshark", "beachcombs", "darkwaters",
-            "streambank", "pondwaters", "rivercrest", "lakeforest", "waterfowls",
-            "barnstorms", "shallowsea", "floodwaves", "intertidal", "submarined",
-            "abysalzone", "coralreefs", "seahorsefi", "driftwoods", "planktonfi",
-            "harborwhal", "kelpstalks", "seacurrent", "tidewalked", "saltsprays",
-            "wavebreaks", "surfboards", "waterbirds", "deepoceans", "lakeshores",
-            "riverbanks", "stonecrabs", "bluewaters", "greenwaves", "clearwater",
-            "sharkwater", "stonecoral", "deeptrench", "oceanbirds", "tidecycles",
-            "coralwaves", "saltfloors", "beachshore", "clamshells", "sandcastls",
-            "driftshore", "waterscape", "oceanworld", "seasurface", "waterfront",
-            "mudsandbar", "wavecycles", "tiderising", "seafishing", "tidelevels",
-            "ghostshark", "snowstorms", "rainforest", "watermelon", "waterlilys",
-            "wildwaters", "coldstream", "streamfall", "mossyrocks", "cloudbursts",
-            "stoneshore", "beachsands", "dawnwaters", "moonsurfer", "starwaters",
-            "nightwaves", "seafarings", "saltlaguon", "tidalwaves", "seastormed",
-            "waterwaves", "shorecrabs", "caveswimme", "oceanflows", "wavesurfer",
-            "trenchdeep", "coralbloom", "pearlshell", "riverbends", "lakesunder",
-            "pondlilies", "stormsurge", "saltycoral", "stonewaves", "seaflowing",
-            // more 10-char ocean/nature
-            "floodplain", "streamside", "watercraft", "tidewaters", "beachgrass",
-            "cliffshore", "stormcloud", "snowcapped", "greenwater", "lagoonfish",
-            "waterdepth", "rivermouth", "lakebottom", "marshbirds", "coralspawn",
-            "shoreswept", "tidalflats", "shorebills", "waterspout", "oceanstorm",
-            "riverotters", "laketrouts", "streamfish", "marshlands", "tidegroove",
-            "coastlines", "swamplands", "sharkfound", "deepwading", "brinepools",
-            "jellysting", "netfishing", "seadragons", "saltwaters", "waveaction",
-            "sandshores", "pelagiczon", "estuarywat", "mangrovefi", "seahorsels",
-            "tidalpools", "barnaclefi", "kelpforest", "coralspear", "seabottoms",
-            "wavecrests", "seaflighty", "fisherfolk", "anchorhold", "currentrun",
-            "shellsands", "driftlines", "underwaves", "depthgauge", "shorebound",
-            "kelpcrawls", "stonewalls", "waterlines", "sandbottom", "crabstalks",
-            // 11-char ocean/nature words
-            "archipelago", "thunderhead", "stalactites", "stalagmites", "surfacetide",
-            "oceanicmist", "abysalprone", "whalebreach", "submarining", "shorewalker",
-            "tiderunning", "depthcharge", "underwaters", "beachcomber", "coralgardens",
-            "saltmarches", "oceanicwave", "wavewatcher", "kelpgrowing", "tidemarking",
-            "stormchaser", "seafaronder", "abysaldiver", "riverbottom", "streambottom",
-            "lakeboating", "marshfowler", "deepfishing", "sharkwaters", "brinewalker",
-            "sandcastled", "wavecatcher", "tidalaction", "moonshadows", "starbottoms",
-            "nightfisher", "coralcolony", "mangroveswm", "estuarywash", "kelpcrawler",
-            "seamonsters", "abyssalzone", "whirlpooled", "submarineed", "oceanicbird",
-            "wavelengths", "coralredsea", "tiderunners", "wavebreaker", "shorerunner",
-            "beachwalker", "seafloormap", "kelpdweller", "oceanriders", "saltcurrent",
-            "brineshrimp", "shellfisher", "crabscuttle", "stonefisher", "bottomdwell",
-            "riverracing", "lakepaddles", "streamflows", "marshwaters", "coastalbird",
-            "underwaterd", "trenchgoing", "coralgrower", "pearldiving", "deepdweller",
-            "tidestanding", "shorerunned", "gulfstreamw", "roughocean", "saltflowing",
-            "sandsurface", "abysaltrail", "shallowfish", "wavechopped", "lighthouses",
-            "depthranges", "coralspawns", "kelpdrifter", "seacurrents", "tidalswells",
-            "mossytrench", "shellhunter", "coralpolips", "anemoneweed", "stingrayrun",
-            "hammerheads", "seafloorbed", "coastalfish", "saltysurges", "trenchswept",
-            // 12-char ocean/nature words
-            "thunderstorm", "archipelagos", "coastalwaves", "underwaterfi", "submarineing",
-            "shorewalking", "whalesharked", "depthcharges", "coralgardenb", "tidalactions",
-            "beachcombers", "stormchasers", "wavelengthco", "seafloordeep", "kelpdwellers",
-            "oceanicbirds", "tiderunnerss", "wavecatchers", "saltcurrents", "brineshrimps",
-            "shellfishers", "deepdwellers", "coralgrowers", "pearldivingb", "tideswellers",
-            "lighthousebd", "seafaronders", "abyssalzones", "whirlpooleds", "submarinedep",
-            "stalactitesb", "stalagmitesb", "beachgrasses", "floodplained", "streamwalker",
-            "watercrafter", "tidefloodway", "shorebirding", "marshdweller", "mangrovetree",
-            "estuarywaves", "coralredseas", "sharkwatched", "wavebreakers", "shorerunners",
-            "beachwalkers", "saltmarshbed", "kelpcrawlers", "brinewalkers", "sandcastling",
-            "nightfishers", "coralcolonys", "riverboating", "lakepadblerd", "streamfished",
-            "coastalbirds", "underwatergo", "trenchgoings", "shallowwater", "roughoceans",
-            "lightbeaming", "depthrangesd", "mossytrenche", "shelldweller", "stringrayswm",
-            "hammerheadsh", "stingrayfish", "seamonstered", "abyssaltrail", "coralpolypes",
-            "anemoneweeds", "tidalpooling", "saltmarching", "oceanflights", "wavecrashing"
+        final List<String> xlongList = List.of(
+            "adventurer", "background", "basketball", "binoculars", "blackberry",
+            "blueprints", "breakfasts", "calculator", "california", "caterpillar",
+            "celebration", "cheesecake", "chimpanzee", "coastguard", "collectors",
+            "comfortable", "commandment", "commonplace", "compassion", "completely",
+            "complicated", "confidence", "connection", "controller", "conversation",
+            "coordinate", "cornerstone", "corporation", "countryside", "dandelions",
+            "decorative", "dedication", "department", "dependable", "descendant",
+            "developing", "dictionary", "difference", "difficulty", "diplomatic",
+            "discipline", "discovered", "dishwasher", "domination", "doorkeeper",
+            "downstairs", "earthquake", "elasticity", "electrical", "embankment",
+            "enthusiasm", "everything", "everywhere", "exhibition", "experience",
+            "expression", "fahrenheit", "fingernail", "flashlight", "flourished",
+            "forestland", "formulated", "foundation", "fractional", "friendship",
+            "generation", "generously", "gentlemanly", "girlfriend", "gladiators",
+            "grandmother", "grandparent", "grasshopper", "gymnastics", "hamburgers",
+            "helicopter", "hemisphere", "hesitation", "hospitable", "houseboats",
+            "hurricanes", "illuminate", "immigrants", "impossible", "incredible",
+            "individual", "industrial", "ingredient", "inhabitant", "innovation",
+            "inspection", "instrument", "interested", "journalism", "journalist",
+            "kilometers", "kingfisher", "laboratory", "lighthouse", "lumberjack",
+            "magnifying", "mainstream", "marketplace", "mayonnaise", "mechanical",
+            "membership", "microphone", "microscope", "midshipman", "motorcycle",
+            "mountainous", "navigation", "newspapers", "nightingale", "nourishing",
+            "observation", "oceanfront", "officework", "operations", "optimistic",
+            "overwhelmed", "paintbrush", "passengers", "pedestrian", "penetrated",
+            "percentage", "phenomenon", "photograph", "playground", "politician",
+            "powerhouse", "prehistoric", "processing", "professional", "propelling",
+            "protective", "rattlesnake", "recognition", "refreshment", "researcher",
+            "restaurant", "retirement", "revolution", "rhinoceros", "ridiculous",
+            "saltmarshes", "sandpapers", "scoreboard", "screwdriver", "seagrasses",
+            "settlement", "snorkeling", "snowstorms", "spaceships", "spectacular",
+            "springtime", "stagecoach", "stationary", "stepmother", "stimulated",
+            "strawberry", "strengthen", "submarines", "successful", "sunglasses",
+            "surrounded", "suspicious", "swordfishes", "tablecloth", "tablespoon",
+            "tangerines", "teaspoonful", "telescopes", "temperature", "thermometer",
+            "thunderclap", "trampoline", "transferred", "transparent", "trustworthy",
+            "typewriter", "underground", "underwater", "vegetables", "ventilated",
+            "volleyball", "wanderlust", "waterfalls", "watermelon", "waterproof",
+            "watertight", "waterwheels", "weathering", "wheelbarrow", "whispering",
+            "windshield", "wonderland", "woodpecker", "workmanship", "yesterdays"
         );
 
         validate(shortList, 3, 4, 380, "SHORT");
         validate(mediumList, 5, 6, 480, "MEDIUM");
         validate(longList, 7, 9, 440, "LONG");
-        validate(xLongList, 10, 12, 300, "XLONG");
-        validateNoCrossBucketDupes(shortList, mediumList, longList, xLongList);
+        validate(xlongList, 10, 12, 150, "XLONG");
+        validateNoCrossBucketDupes(shortList, mediumList, longList, xlongList);
         SHORT = List.copyOf(shortList);
         MEDIUM = List.copyOf(mediumList);
         LONG = List.copyOf(longList);
-        XLONG = List.copyOf(xLongList);
+        XLONG = List.copyOf(xlongList);
     }
 
     private static void validate(
@@ -595,7 +564,7 @@ public final class MasterWordList {
 
     private static void validateNoCrossBucketDupes(
             List<String> shortList, List<String> mediumList,
-            List<String> longList, List<String> xLongList) {
+            List<String> longList, List<String> xlongList) {
         Set<String> global = new HashSet<>();
         for (String w : shortList) {
             if (!global.add(w)) {
@@ -615,7 +584,7 @@ public final class MasterWordList {
                     "Cross-bucket duplicate found in LONG (already seen): '" + w + "'");
             }
         }
-        for (String w : xLongList) {
+        for (String w : xlongList) {
             if (!global.add(w)) {
                 throw new IllegalStateException(
                     "Cross-bucket duplicate found in XLONG (already seen): '" + w + "'");

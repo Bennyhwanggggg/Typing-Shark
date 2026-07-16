@@ -7,6 +7,8 @@ import { useRunStore } from '../state/runStore';
 
 interface MenuProps {
   onPlay: (level: Level) => void;
+  /** DEV-only shortcut to jump straight to the final boss (stripped in prod). */
+  onBoss?: () => void;
 }
 
 const DIFFICULTY_COLORS: Record<string, string> = {
@@ -30,7 +32,7 @@ function buildFallbackSummaries(): LevelSummary[] {
   });
 }
 
-export function Menu({ onPlay }: MenuProps) {
+export function Menu({ onPlay, onBoss }: MenuProps) {
   const [pingResult, setPingResult] = useState<string | null>(null);
   const [pinging, setPinging] = useState(false);
   const [summaries, setSummaries] = useState<LevelSummary[]>([]);
@@ -88,6 +90,11 @@ export function Menu({ onPlay }: MenuProps) {
         <button onClick={handlePing} disabled={pinging}>
           {pinging ? 'Pinging…' : 'Ping server'}
         </button>
+        {import.meta.env.DEV && onBoss && (
+          <button onClick={onBoss} style={{ background: '#a02020' }} title="DEV only">
+            ⚡ Boss (dev)
+          </button>
+        )}
       </div>
 
       {pingResult && (
