@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend",
+      "runtimeExecutable": "yarn",
+      "runtimeArgs": ["--cwd", "client", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "server/gradlew",
+      "runtimeArgs": ["-p", "server", "bootRun"],
+      "port": 8080
+    }
+  ]
+}
