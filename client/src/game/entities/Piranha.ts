@@ -140,13 +140,17 @@ export function createPiranha(
       enemy.x = container.x;
     },
 
-    destroy() {
+    stopMotion() {
       wiggle.stop();
       thrust.stop();
       bob.stop();
       pillCounterBob.stop();
       flex.stop();
       slowBob.stop();
+    },
+
+    destroy() {
+      enemy.stopMotion();
       scene.tweens.killTweensOf(container);
       scene.tweens.killTweensOf(image);
       scene.tweens.killTweensOf(wordContainer);

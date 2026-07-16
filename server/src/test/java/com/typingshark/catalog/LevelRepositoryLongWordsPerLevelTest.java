@@ -41,9 +41,9 @@ class LevelRepositoryLongWordsPerLevelTest {
     void every_level_has_at_least_4_xlong_words() {
         for (int n = 1; n <= 30; n++) {
             Level level = repository.findById("level-" + n).orElseThrow();
-            int xLongCount = level.wordsByLength().xLongWords().size();
-            assertThat(xLongCount)
-                    .as("level-%d must have >= 4 xlong words; got %d", n, xLongCount)
+            int xlongCount = level.wordsByLength().xlongWords().size();
+            assertThat(xlongCount)
+                    .as("level-%d must have >= 4 xlong words; got %d", n, xlongCount)
                     .isGreaterThanOrEqualTo(4);
         }
     }
@@ -52,7 +52,7 @@ class LevelRepositoryLongWordsPerLevelTest {
     void every_xlong_word_in_every_level_is_10_to_12_chars() {
         for (int n = 1; n <= 30; n++) {
             Level level = repository.findById("level-" + n).orElseThrow();
-            for (String word : level.wordsByLength().xLongWords()) {
+            for (String word : level.wordsByLength().xlongWords()) {
                 assertThat(word.length())
                         .as("level-%d xlong word '%s' must be 10-12 chars", n, word)
                         .isBetween(10, 12);

@@ -482,7 +482,7 @@ public final class MasterWordList {
         // XLONG — 10-12 characters (300 words; min required: 300)
         // Themes: ocean/nature/nautical, all real English words
         // -----------------------------------------------------------------------
-        List<String> xLongList = List.of(
+        final List<String> xlongList = List.of(
             // 10-char ocean/nature words
             "underwater", "lighthouse", "paddlefish", "needlefish", "coastguard",
             "stormwater", "breakwater", "bluebottle", "fishmonger", "wavelength",
@@ -559,12 +559,12 @@ public final class MasterWordList {
         validate(shortList, 3, 4, 380, "SHORT");
         validate(mediumList, 5, 6, 480, "MEDIUM");
         validate(longList, 7, 9, 440, "LONG");
-        validate(xLongList, 10, 12, 300, "XLONG");
-        validateNoCrossBucketDupes(shortList, mediumList, longList, xLongList);
+        validate(xlongList, 10, 12, 300, "XLONG");
+        validateNoCrossBucketDupes(shortList, mediumList, longList, xlongList);
         SHORT = List.copyOf(shortList);
         MEDIUM = List.copyOf(mediumList);
         LONG = List.copyOf(longList);
-        XLONG = List.copyOf(xLongList);
+        XLONG = List.copyOf(xlongList);
     }
 
     private static void validate(
@@ -595,7 +595,7 @@ public final class MasterWordList {
 
     private static void validateNoCrossBucketDupes(
             List<String> shortList, List<String> mediumList,
-            List<String> longList, List<String> xLongList) {
+            List<String> longList, List<String> xlongList) {
         Set<String> global = new HashSet<>();
         for (String w : shortList) {
             if (!global.add(w)) {
@@ -615,7 +615,7 @@ public final class MasterWordList {
                     "Cross-bucket duplicate found in LONG (already seen): '" + w + "'");
             }
         }
-        for (String w : xLongList) {
+        for (String w : xlongList) {
             if (!global.add(w)) {
                 throw new IllegalStateException(
                     "Cross-bucket duplicate found in XLONG (already seen): '" + w + "'");

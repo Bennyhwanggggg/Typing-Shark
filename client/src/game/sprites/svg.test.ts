@@ -4,10 +4,18 @@ import {
   sharkGreatWhiteSvg,
   sharkHammerheadSvg,
   sharkTigerSvg,
+  sharkMakoSvg,
+  swordfishSvg,
+  eelSvg,
   piranhaSvg,
   jellyfishSvg,
+  octopusSvg,
+  pufferfishSvg,
+  bossSharkSvg,
   SPRITE_KEYS,
   SPRITE_SIZES,
+  SPRITE_BUILDERS,
+  KEY_TO_SIZE,
 } from './svg';
 
 const BUILDERS: Array<[string, () => string, number, number]> = [
@@ -15,8 +23,14 @@ const BUILDERS: Array<[string, () => string, number, number]> = [
   ['greatWhite', sharkGreatWhiteSvg, 96, 40],
   ['hammerhead', sharkHammerheadSvg, 96, 40],
   ['tiger',      sharkTigerSvg,      96, 40],
+  ['mako',       sharkMakoSvg,       96, 36],
+  ['swordfish',  swordfishSvg,      104, 34],
+  ['eel',        eelSvg,             96, 40],
   ['piranha',    piranhaSvg,         28, 16],
   ['jellyfish',  jellyfishSvg,       36, 40],
+  ['octopus',    octopusSvg,         40, 40],
+  ['pufferfish', pufferfishSvg,      40, 40],
+  ['boss',       bossSharkSvg,      220, 110],
 ];
 
 describe('SVG sprite builders', () => {
@@ -45,16 +59,29 @@ describe('SVG sprite builders', () => {
 
   it('SPRITE_KEYS has an entry for every builder', () => {
     const keys = Object.keys(SPRITE_KEYS);
-    expect(keys).toContain('diver');
-    expect(keys).toContain('greatWhite');
-    expect(keys).toContain('hammerhead');
-    expect(keys).toContain('tiger');
-    expect(keys).toContain('piranha');
-    expect(keys).toContain('jellyfish');
+    for (const [name] of BUILDERS) {
+      expect(keys).toContain(name);
+    }
   });
 
   it('SPRITE_SIZES keys match SPRITE_KEYS keys', () => {
     expect(Object.keys(SPRITE_SIZES).sort()).toEqual(Object.keys(SPRITE_KEYS).sort());
+  });
+
+  it('SPRITE_BUILDERS has a builder for every registered key, all valid data URLs', () => {
+    const keyValues = Object.values(SPRITE_KEYS).sort();
+    expect(Object.keys(SPRITE_BUILDERS).sort()).toEqual(keyValues);
+    for (const build of Object.values(SPRITE_BUILDERS)) {
+      expect(build()).toMatch(/^data:image\/svg\+xml/);
+    }
+  });
+
+  it('KEY_TO_SIZE maps every registered key string to a valid size key', () => {
+    for (const keyStr of Object.values(SPRITE_KEYS)) {
+      const sizeKey = KEY_TO_SIZE[keyStr];
+      expect(sizeKey, `no KEY_TO_SIZE entry for '${keyStr}'`).toBeDefined();
+      expect(SPRITE_SIZES[sizeKey]).toBeDefined();
+    }
   });
 
   it('SPRITE_SIZES dimensions match builder viewBox', () => {
