@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+8b7f22e  2026-07-17  Merge pull request #16 from Bennyhwanggggg/harness/agent-engineering-setup
+510e51e  2026-07-16  Add agent harness (context, guidelines, verify, recent-changes automation)
 903838d  2026-05-11  levle and masterworld
 202496d  2026-05-10  add level management
 41fad5d  2026-05-10  introduce levels
