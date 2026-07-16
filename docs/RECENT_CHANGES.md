@@ -1,0 +1,46 @@
+# Recent Changes (last 20)
+
+> **GENERATED FILE — do not hand-edit.** Regenerate with
+> `scripts/recent-changes.sh`. This digest is the fast path for an agent
+> to learn what recently changed and why. For the full curated history see
+> [`change_log/`](../change_log/); for the routing index see [`AGENTS.md`](../AGENTS.md).
+
+## Curated change log (most recent 20)
+
+One line per `change_log/` entry, newest first. Read the linked
+`change_summary.md` (≤300 words each) for the what/why/testing.
+
+- [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
+- [`0019-speed-and-font-polish`](../change_log/0019-speed-and-font-polish/change_summary.md) — 0019 — Difficulty tuning: slower fish, bigger word labels
+- [`0018-xlong-words-10-12-chars`](../change_log/0018-xlong-words-10-12-chars/change_summary.md) — 0018 — XLONG Bucket: 10–12 Character Words
+- [`0017-strict-unique-and-longer-words`](../change_log/0017-strict-unique-and-longer-words/change_summary.md) — 0017 — Strict cross-level uniqueness + longer-word variety
+- [`0016-fix-invisible-creatures`](../change_log/0016-fix-invisible-creatures/change_summary.md) — 0016 — Fix invisible sea creatures (variant→sprite-key bug)
+- [`0015-levels-v2-backend-word-catalog`](../change_log/0015-levels-v2-backend-word-catalog/change_summary.md) — 0015 — Levels v2: backend word catalog & 30-level generation
+- [`0014-levels-v2-spawn-system-run-store`](../change_log/0014-levels-v2-spawn-system-run-store/change_summary.md) — 0014 — Levels v2: SpawnSystem rewrite + runStore + DTO updates
+- [`0014-levels-v2-spawn-system-and-store`](../change_log/0014-levels-v2-spawn-system-and-store/change_summary.md) — 0014 — Levels v2: SpawnSystem variants + matchStore.fishProcessed
+- [`0013-levels-v2-ui-win-screen`](../change_log/0013-levels-v2-ui-win-screen/change_summary.md) — 0013 — Levels v2: UI flow, WinScreen, and app state changes
+- [`0012-github-actions-ci-cd`](../change_log/0012-github-actions-ci-cd/change_summary.md) — 0012 — GitHub Actions CI/CD
+- [`0011-smoother-tweens`](../change_log/0011-smoother-tweens/change_summary.md) — 0011 — Smoother sprite tweens
+- [`0010-fix-replay-instant-win`](../change_log/0010-fix-replay-instant-win/change_summary.md) — 0010 — Fix replay insta-win bug
+- [`0009-sprite-flip-and-word-list-expansion`](../change_log/0009-sprite-flip-and-word-list-expansion/change_summary.md) — 0009 — Sprite flip & word-list expansion
+- [`0008-fullscreen-canvas`](../change_log/0008-fullscreen-canvas/change_summary.md) — 0008 — Fullscreen game canvas
+- [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
+- [`0006-sprites-procedural-svg-and-animations`](../change_log/0006-sprites-procedural-svg-and-animations/change_summary.md) — 0006 — Procedural SVG Sprites & Tween Animations
+- [`0005-fix-phaser-scene-init-race`](../change_log/0005-fix-phaser-scene-init-race/change_summary.md) — 0005 — Fix Phaser scene init race (TypeError on game start)
+- [`0004-gameplay-v1-zap-the-sharks`](../change_log/0004-gameplay-v1-zap-the-sharks/change_summary.md) — Change 0004 — Gameplay v1: Zap the Sharks
+- [`0003-bump-node-to-20-19`](../change_log/0003-bump-node-to-20-19/change_summary.md) — 0003 — Bump pinned Node version to 20.19.0
+- [`0002-package-manager-yarn-and-nvm`](../change_log/0002-package-manager-yarn-and-nvm/change_summary.md) — 0002 — Switch Frontend to Yarn + Pin Node via nvm
+
+## Git commits (last 20)
+
+Raw commit stream, newest first. Descriptive commits are the agent's
+session-to-session memory — read these to see what the previous session did.
+
+```
+903838d  2026-05-11  levle and masterworld
+202496d  2026-05-10  add level management
+41fad5d  2026-05-10  introduce levels
+7970aef  2026-05-10  Fix replay
+1b2c565  2026-05-10  add animation and sprite generation
+71a47b5  2026-05-10  Initialize base game
+```
