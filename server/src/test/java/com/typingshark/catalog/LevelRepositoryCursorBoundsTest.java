@@ -16,8 +16,8 @@ class LevelRepositoryCursorBoundsTest {
     private static final int MEDIUM_TOTAL = 10 * 18 + 10 * 24 + 10 * 20;  // = 620
     /** Easy: 10, Medium: 18, Hard: 22 — over 10 levels each */
     private static final int LONG_TOTAL   = 10 * 10 + 10 * 18 + 10 * 22;  // = 500
-    /** Easy: 5,  Medium: 10, Hard: 16 — over 10 levels each */
-    private static final int XLONG_TOTAL  = 10 * 5  + 10 * 10 + 10 * 16;  // = 310
+    /** Easy: 0,  Medium: 6,  Hard: 10 — over 10 levels each */
+    private static final int XLONG_TOTAL  = 10 * 0  + 10 * 6  + 10 * 10;  // = 160
 
     @Test
     void short_cursor_within_bounds() {
@@ -52,8 +52,8 @@ class LevelRepositoryCursorBoundsTest {
     @Test
     void xlong_cursor_within_bounds() {
         assertThat(XLONG_TOTAL)
-                .as("Sum of xlong slices across all 30 levels must equal 310")
-                .isEqualTo(310);
+                .as("Sum of xlong slices across all 30 levels must equal 160")
+                .isEqualTo(160);
         assertThat(XLONG_TOTAL)
                 .as("XLong cursor total must not exceed master XLONG bucket size")
                 .isLessThanOrEqualTo(MasterWordList.XLONG.size());

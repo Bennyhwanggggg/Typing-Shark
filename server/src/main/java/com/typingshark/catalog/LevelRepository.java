@@ -25,9 +25,9 @@ import java.util.stream.Stream;
  *
  * <p>Difficulty tiers:
  * <ul>
- *   <li>Easy   (1–10)  – Surface Shallows – 22/18/10/5 (short/med/long/xlong)</li>
- *   <li>Medium (11–20) – Reef Run         – 16/24/18/10</li>
- *   <li>Hard   (21–30) – Twilight Trench  – 10/20/22/16</li>
+ *   <li>Easy   (1–10)  – Surface Shallows – 22/18/10/0 (short/med/long/xlong)</li>
+ *   <li>Medium (11–20) – Reef Run         – 16/24/18/6</li>
+ *   <li>Hard   (21–30) – Twilight Trench  – 10/20/22/10</li>
  * </ul>
  */
 @Repository
@@ -146,9 +146,11 @@ public class LevelRepository {
         return n <= 10 ? 10 : n <= 20 ? 18 : 22;
     }
 
-    /** XLong-word pool size for level n (10–12 char words). */
+    /** XLong-word pool size for level n (10–12 char words). Easy levels get
+     *  none — beginners shouldn't face 10–12 char words, and it keeps the early
+     *  curve gentle; medium/hard introduce them for challenge. */
     private static int sliceXlong(int n) {
-        return n <= 10 ? 5 : n <= 20 ? 10 : 16;
+        return n <= 10 ? 0 : n <= 20 ? 6 : 10;
     }
 
     // ------------------------------------------------------------------

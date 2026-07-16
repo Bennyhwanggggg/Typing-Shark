@@ -7,8 +7,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Asserts that every level (including easy) has at least 5 long words in its
- * {@code wordsByLength.long} bucket, and at least 4 xlong words, proving that
- * longer words are reachable from level 1.
+ * {@code wordsByLength.long} bucket, and that medium/hard levels have at least
+ * 4 xlong words. Easy levels intentionally have NO xlong words (10–12 char
+ * words) to keep the beginner curve gentle.
  */
 class LevelRepositoryLongWordsPerLevelTest {
 
@@ -38,8 +39,18 @@ class LevelRepositoryLongWordsPerLevelTest {
     }
 
     @Test
-    void every_level_has_at_least_4_xlong_words() {
-        for (int n = 1; n <= 30; n++) {
+    void easy_levels_have_no_xlong_words() {
+        for (int n = 1; n <= 10; n++) {
+            Level level = repository.findById("level-" + n).orElseThrow();
+            assertThat(level.wordsByLength().xlongWords())
+                    .as("easy level-%d should have no xlong words (gentle curve)", n)
+                    .isEmpty();
+        }
+    }
+
+    @Test
+    void medium_and_hard_levels_have_at_least_4_xlong_words() {
+        for (int n = 11; n <= 30; n++) {
             Level level = repository.findById("level-" + n).orElseThrow();
             int xlongCount = level.wordsByLength().xlongWords().size();
             assertThat(xlongCount)
