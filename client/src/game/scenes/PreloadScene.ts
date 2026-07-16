@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Level } from '../../types/dto';
-import { SPRITE_BUILDERS } from '../sprites/svg';
+import { loadCreatureTextures, createCreatureAnims } from '../sprites/loadSprites';
 import { makeBubbleTexture, makeSparkTexture } from '../sprites/textures';
 
 export class PreloadScene extends Phaser.Scene {
@@ -15,20 +15,18 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Load every registered sprite as a texture via the canonical async loader
-    // path. Phaser calls create() only after the loader's 'complete' event, so
-    // the scene start below is race-free (resolves blocker B1). Iterating over
-    // SPRITE_BUILDERS keeps this in sync with svg.ts automatically — adding a
-    // sprite there registers it here with no extra edit.
-    for (const [key, build] of Object.entries(SPRITE_BUILDERS)) {
-      this.load.image(key, build());
-    }
+    // Load every creature texture (one per swim frame for animated creatures)
+    // via the canonical async loader path, so create() runs race-free after the
+    // loader's 'complete' event.
+    loadCreatureTextures(this);
     // Procedural FX textures: rising-bubble ambiance + electrocution sparks.
     makeBubbleTexture(this);
     makeSparkTexture(this);
   }
 
   create(): void {
+    // Register looping swim animations now that frame textures exist.
+    createCreatureAnims(this);
     this.scene.start('GameScene', { level: this.levelData });
   }
 }

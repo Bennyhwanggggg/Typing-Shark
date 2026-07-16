@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
 - [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
 - [`0006-sprites-procedural-svg-and-animations`](../change_log/0006-sprites-procedural-svg-and-animations/change_summary.md) — 0006 — Procedural SVG Sprites & Tween Animations
 - [`0005-fix-phaser-scene-init-race`](../change_log/0005-fix-phaser-scene-init-race/change_summary.md) — 0005 — Fix Phaser scene init race (TypeError on game start)
-- [`0004-gameplay-v1-zap-the-sharks`](../change_log/0004-gameplay-v1-zap-the-sharks/change_summary.md) — Change 0004 — Gameplay v1: Zap the Sharks
 
 ## Git commits (last 20)
 
