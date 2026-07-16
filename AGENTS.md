@@ -1,6 +1,8 @@
 # AGENTS.md — Typing Shark Web Edition
 
 > **Purpose of this file:** A single entry point for AI coding agents (and new human contributors) working on this repository. It summarises the project, explains the documentation layout, and tells you which document to consult for any given question.
+>
+> **New here / starting a session?** Run `scripts/agent-context.sh` for a one-shot orientation, then read [`.agents/`](./.agents/) for *how we work* (principles, the agent loop, verification, architecture rules, regression memory). This file is the *map*; `.agents/` is the *method*. See §8.
 
 ---
 
@@ -24,7 +26,24 @@
 
 ```
 .
-├── AGENTS.md                         ← you are here
+├── AGENTS.md                         ← you are here (entry point + routing)
+├── CLAUDE.md                         ← Claude Code entry point (imports AGENTS.md)
+│
+├── .agents/                          ← the agent HARNESS: how we work (see §8)
+│   ├── README.md
+│   └── guidelines/
+│       ├── PRINCIPLES.md             ← golden rules
+│       ├── AGENT_LOOP.md             ← plan→implement→verify→review→record + DoD
+│       ├── VERIFICATION.md           ← canonical verify commands + evidence
+│       ├── ARCHITECTURE_RULES.md     ← layering / dependency direction
+│       └── REGRESSION_MEMORY.md      ← easy-to-reintroduce failure modes
+│
+├── scripts/
+│   ├── agent-context.sh              ← session-start context digest
+│   └── recent-changes.sh            ← regenerates docs/RECENT_CHANGES.md
+│
+├── docs/
+│   └── RECENT_CHANGES.md             ← GENERATED last-20 digest (do not hand-edit)
 │
 ├── product_specs/                    ← what we are building & why
 │   ├── Product_Spec.md               ← top-level product spec (start here)
@@ -214,6 +233,38 @@ If you add a new sub-spec, architecture doc, or top-level concern:
 2. If the new area introduces or removes scope, update **§5 Out-of-Scope Reminders**.
 3. Make sure the new file links back to `product_specs/Product_Spec.md` and that `Product_Spec.md` references it from the most relevant section.
 4. Record the change with a new entry under [`change_log/`](./change_log/) per **§6 Change Log**.
+
+---
+
+## 8. Agent Harness (`.agents/`)
+
+This repo is set up as an **agent harness** — scaffolding that lets an AI coding
+agent work reliably and safely. Where §1–§7 tell you *what* the project is and
+*where* things live, the harness tells you *how to work*. (Background:
+[OpenAI, *Harness engineering*](https://openai.com/index/harness-engineering/).)
+
+### 8.1 The method — [`.agents/`](./.agents/)
+Read these before/while working:
+- [`.agents/guidelines/PRINCIPLES.md`](./.agents/guidelines/PRINCIPLES.md) — golden rules (read every session).
+- [`.agents/guidelines/AGENT_LOOP.md`](./.agents/guidelines/AGENT_LOOP.md) — the plan → implement → verify → review → record loop + Definition of Done.
+- [`.agents/guidelines/VERIFICATION.md`](./.agents/guidelines/VERIFICATION.md) — the canonical verify commands and how to show evidence.
+- [`.agents/guidelines/ARCHITECTURE_RULES.md`](./.agents/guidelines/ARCHITECTURE_RULES.md) — layering / dependency-direction invariants.
+- [`.agents/guidelines/REGRESSION_MEMORY.md`](./.agents/guidelines/REGRESSION_MEMORY.md) — bugs that keep coming back; read before touching those areas.
+
+### 8.2 Orientation & the last-20-changes digest
+- `scripts/agent-context.sh` — session-start digest: the map, the canonical verify
+  commands, and the most recent changes. `--brief` trims to map + commands.
+- [`docs/RECENT_CHANGES.md`](./docs/RECENT_CHANGES.md) — a **generated** rolling
+  digest of the last 20 changes (git commits + curated `change_log/` entries).
+  Regenerate with `scripts/recent-changes.sh`; CI keeps it fresh on push to
+  `main` (`.github/workflows/update-recent-changes.yml`). Do not hand-edit it.
+
+### 8.3 Verification is the definition of done
+There is one canonical command sequence per stack (frontend / backend),
+identical to CI, in [`VERIFICATION.md`](./.agents/guidelines/VERIFICATION.md).
+"It compiles" is not done: a change is done when those checks pass **and** you
+have shown evidence — and for gameplay/visual work, real-canvas evidence, since
+Phaser state is invisible to the DOM.
 
 ---
 

@@ -1,0 +1,56 @@
+name: Update recent-changes digest
+# Keeps docs/RECENT_CHANGES.md — the agent's "last 20 changes" digest — in sync
+# with git history and change_log/ on every push to main. Regenerates the file
+# with scripts/recent-changes.sh and commits it back if it changed.
+#
+# Runs on ALL pushes to main (not a paths filter): the "Git commits (last 20)"
+# section of the digest changes on every commit, so filtering by path would let
+# it go stale. The job is cheap and self-guards via [skip ci] + a no-op when the
+# digest is already current.
+#
+# Requires: main must accept a direct push from github-actions[bot]. If main is
+# branch-protected against direct pushes, change the final step to open a PR
+# instead (e.g. peter-evans/create-pull-request).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: recent-changes
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    # Skip our own auto-commit to avoid a loop (belt-and-suspenders with [skip ci]).
+    if: "!contains(github.event.head_commit.message, 'regenerate recent-changes digest')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Need enough history for `git log -20` to be meaningful.
+          fetch-depth: 50
+      - name: Regenerate digest
+        run: bash scripts/recent-changes.sh 20
+      - name: Commit if changed
+        run: |
+          git add docs/RECENT_CHANGES.md
+          # --cached so this also fires when the file is newly tracked/untracked.
+          if git diff --cached --quiet -- docs/RECENT_CHANGES.md; then
+            echo "docs/RECENT_CHANGES.md already up to date."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(docs): regenerate recent-changes digest [skip ci]"
+          # Rebase onto any commits that landed since checkout, then push.
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            echo "push failed (attempt $attempt), rebasing and retrying…"
+            git pull --rebase origin main
+          done
+          echo "::error::could not push regenerated digest after 3 attempts"
+          exit 1
