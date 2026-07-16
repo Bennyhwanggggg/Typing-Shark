@@ -42,6 +42,12 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
 
     const game = new Phaser.Game(config);
     gameRef.current = game;
+    // DEV testability: expose the game at construction so automated tests can
+    // drive game.loop.step() even in headless/background tabs where rAF is
+    // throttled and create() (which also sets this) hasn't run yet.
+    if (import.meta.env.DEV) {
+      (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = game;
+    }
 
     // Phaser auto-starts the first scene listed (BootScene) at engine boot,
     // but with no data. Once READY, restart the chain from BootScene WITH

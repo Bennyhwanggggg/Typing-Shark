@@ -30,6 +30,9 @@ export function BossGame({ onEnd }: BossGameProps) {
       scene: [BossScene],
     };
     gameRef.current = new Phaser.Game(config);
+    if (import.meta.env.DEV) {
+      (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = gameRef.current;
+    }
 
     const onScore = (p: { score: number; wpm: number; accuracy: number; combo: number; multiplier: number }) =>
       setStats(p);
