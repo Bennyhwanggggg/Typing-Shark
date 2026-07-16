@@ -16,6 +16,11 @@ import {
   SPRITE_SIZES,
   SPRITE_BUILDERS,
   KEY_TO_SIZE,
+  SWIM_FRAME_COUNT,
+  buildFrames,
+  isAnimated,
+  frameKey,
+  animKey,
 } from './svg';
 
 const BUILDERS: Array<[string, () => string, number, number]> = [
@@ -82,6 +87,33 @@ describe('SVG sprite builders', () => {
       expect(sizeKey, `no KEY_TO_SIZE entry for '${keyStr}'`).toBeDefined();
       expect(SPRITE_SIZES[sizeKey]).toBeDefined();
     }
+  });
+});
+
+describe('swim-frame animation API', () => {
+  it('every key except the diver is animated', () => {
+    for (const key of Object.values(SPRITE_KEYS)) {
+      expect(isAnimated(key)).toBe(key !== SPRITE_KEYS.diver);
+    }
+  });
+
+  it('buildFrames returns SWIM_FRAME_COUNT distinct valid frames per animated key', () => {
+    for (const key of Object.values(SPRITE_KEYS)) {
+      if (!isAnimated(key)) {
+        expect(buildFrames(key)).toHaveLength(0);
+        continue;
+      }
+      const frames = buildFrames(key);
+      expect(frames).toHaveLength(SWIM_FRAME_COUNT);
+      for (const url of frames) expect(url).toMatch(/^data:image\/svg\+xml/);
+      // Frames must differ (the body actually deforms across the cycle).
+      expect(new Set(frames).size).toBeGreaterThan(1);
+    }
+  });
+
+  it('frameKey / animKey produce stable names', () => {
+    expect(frameKey('shark_mako', 3)).toBe('shark_mako_f3');
+    expect(animKey('shark_mako')).toBe('shark_mako_swim');
   });
 
   it('SPRITE_SIZES dimensions match builder viewBox', () => {

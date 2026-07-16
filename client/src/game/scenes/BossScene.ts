@@ -16,7 +16,8 @@ import { ScoringSystem } from '../systems/ScoringSystem';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
 import { sparkBurst } from '../entities/zapFx';
-import { SPRITE_BUILDERS, SPRITE_KEYS, SPRITE_SIZES } from '../sprites/svg';
+import { SPRITE_KEYS, SPRITE_SIZES, frameKey, animKey } from '../sprites/svg';
+import { loadCreatureTextures, createCreatureAnims } from '../sprites/loadSprites';
 import { makeBubbleTexture, makeSparkTexture, BUBBLE_KEY } from '../sprites/textures';
 
 const DIVER_X = 90;
@@ -51,7 +52,7 @@ export class BossScene extends Phaser.Scene {
   private scoringSystem = new ScoringSystem();
   private diver?: DiverEntity;
   private boss?: Phaser.GameObjects.Container;
-  private bossImage?: Phaser.GameObjects.Image;
+  private bossImage?: Phaser.GameObjects.Sprite;
 
   private projectiles: Projectile[] = [];
   private hp = BOSS_MAX_HP;
@@ -67,9 +68,7 @@ export class BossScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const [key, build] of Object.entries(SPRITE_BUILDERS)) {
-      this.load.image(key, build());
-    }
+    loadCreatureTextures(this);
     makeBubbleTexture(this);
     makeSparkTexture(this);
   }
@@ -109,24 +108,22 @@ export class BossScene extends Phaser.Scene {
       bubbles.setDepth(-1);
     }
 
+    // Register the swim animations now that frame textures are loaded.
+    createCreatureAnims(this);
+
     this.diver = createDiver(this, DIVER_X, h / 2);
 
-    // Boss — large Megalodon on the right, menacing idle bob + sway.
+    // Boss — large Megalodon on the right, swimming in place with a slow idle bob.
     const bossSize = SPRITE_SIZES.boss;
-    this.bossImage = this.add.image(0, 0, SPRITE_KEYS.boss).setFlipX(true);
+    this.bossImage = this.add.sprite(0, 0, frameKey(SPRITE_KEYS.boss, 0)).setFlipX(true);
+    if (this.anims.exists(animKey(SPRITE_KEYS.boss))) {
+      this.bossImage.play({ key: animKey(SPRITE_KEYS.boss), repeat: -1, frameRate: 7 });
+    }
     this.boss = this.add.container(w - bossSize.w / 2 - 20, h / 2, [this.bossImage]);
     this.tweens.add({
       targets: this.boss,
       y: { from: h / 2 - 18, to: h / 2 + 18 },
       duration: 2200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-    this.tweens.add({
-      targets: this.bossImage,
-      angle: { from: -3, to: 3 },
-      duration: 1600,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',

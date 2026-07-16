@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
 - [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
 - [`0006-sprites-procedural-svg-and-animations`](../change_log/0006-sprites-procedural-svg-and-animations/change_summary.md) — 0006 — Procedural SVG Sprites & Tween Animations
 - [`0005-fix-phaser-scene-init-race`](../change_log/0005-fix-phaser-scene-init-race/change_summary.md) — 0005 — Fix Phaser scene init race (TypeError on game start)
-- [`0004-gameplay-v1-zap-the-sharks`](../change_log/0004-gameplay-v1-zap-the-sharks/change_summary.md) — Change 0004 — Gameplay v1: Zap the Sharks
 
 ## Git commits (last 20)
 
@@ -37,8 +37,13 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+5e39937  2026-07-17  Merge game polish: sprite/word variety, fluid FX, smoother curve, final boss, word-quality fix (#17)
+61d77ba  2026-07-17  Fix XLONG word quality + gentler easy curve; record browser test pass
+37cbbc3  2026-07-17  boss impl
 d68547f  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 8b7f22e  2026-07-17  Merge pull request #16 from Bennyhwanggggg/harness/agent-engineering-setup
+9b69353  2026-07-17  setup dev server
+a248cc7  2026-07-17  Game polish: sprite/word variety, fluid FX, smoother curve, final boss
 510e51e  2026-07-16  Add agent harness (context, guidelines, verify, recent-changes automation)
 903838d  2026-05-11  levle and masterworld
 202496d  2026-05-10  add level management
