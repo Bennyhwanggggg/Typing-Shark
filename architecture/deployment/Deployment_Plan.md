@@ -148,20 +148,32 @@ brokerURL: import.meta.env.VITE_WS_URL ?? ('ws://' + window.location.host + '/ws
 Dev keeps using the Vite proxy (`ws://localhost:5173/ws`); prod uses
 `VITE_WS_URL=wss://<cloud-run-url>/ws`.
 
-### 4.5 Frontend — Vercel rewrite (REST proxy + SPA fallback)
-`client/vercel.json`:
+### 4.5 Frontend — REST base + `vercel.json`
+There are two ways to point the SPA at the backend; **both are implemented**:
+
+**Default — direct call via `VITE_API_BASE` (no known URL needed at commit).**
+`client/src/net/api.ts` reads `VITE_API_BASE` (default `''` → relative). Set it
+on Vercel to the Cloud Run URL; the browser then calls the backend directly and
+CORS (enabled in §4.2) permits it. `client/vercel.json` just does SPA fallback:
 ```json
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "https://<cloud-run-url>/api/$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
 ```
-REST calls stay relative (`/api/...`), so `client/src/net/api.ts` needs **no
-change** — the rewrite makes them same-origin in prod, and the Vite proxy
-handles dev. (Do **not** set `VITE_OFFLINE_DEMO` on Vercel — that flag is only
-for the GitHub Pages offline build.)
+
+**Optional — same-origin proxy (no CORS, hides backend URL).** Once you know the
+Cloud Run URL, add an `/api` rewrite *before* the SPA fallback and leave
+`VITE_API_BASE` unset:
+```json
+"rewrites": [
+  { "source": "/api/(.*)", "destination": "https://<cloud-run-url>/api/$1" },
+  { "source": "/(.*)", "destination": "/index.html" }
+]
+```
+
+Do **not** set `VITE_OFFLINE_DEMO` on Vercel — that flag is only for the GitHub
+Pages offline build. WebSocket always connects directly via `VITE_WS_URL` (§4.4).
 
 ---
 
@@ -218,7 +230,9 @@ it for the frontend rewrite and `VITE_WS_URL`.
    - **Root Directory:** `client`
    - **Framework Preset:** Vite (auto-detected)
    - Build command `yarn build`, Output dir `dist`, Install `yarn install --frozen-lockfile` (auto).
-4. **Environment variable:** `VITE_WS_URL = wss://<cloud-run-url>/ws`.
+4. **Environment variables:** `VITE_WS_URL = wss://<cloud-run-url>/ws` and
+   `VITE_API_BASE = https://<cloud-run-url>` (omit `VITE_API_BASE` if you instead
+   add the same-origin `/api` proxy rewrite from §4.5).
 5. **Deploy.** You get `https://<project>.vercel.app`. Every push to `main`
    redeploys prod; every PR gets a preview URL automatically.
 6. **Close the loop — tell the backend the frontend's origin:**

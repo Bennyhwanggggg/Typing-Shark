@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0009-sprite-flip-and-word-list-expansion`](../change_log/0009-sprite-flip-and-word-list-expansion/change_summary.md) — 0009 — Sprite flip & word-list expansion
 - [`0008-fullscreen-canvas`](../change_log/0008-fullscreen-canvas/change_summary.md) — 0008 — Fullscreen game canvas
 - [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
-- [`0006-sprites-procedural-svg-and-animations`](../change_log/0006-sprites-procedural-svg-and-animations/change_summary.md) — 0006 — Procedural SVG Sprites & Tween Animations
 
 ## Git commits (last 20)
 
@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+072c0e8  2026-07-18  Merge deployment plan: Vercel + Cloud Run guide (#docs)
+60ad5e6  2026-07-18  Add deployment plan: Vercel (frontend) + Cloud Run (backend)
 b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 6fd3396  2026-07-17  Merge frame-based swim animation (no more head-wobble)
 6f027c4  2026-07-17  Frame-based swim animation for all creatures

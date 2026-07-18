@@ -1,0 +1,6 @@
+# Keep the Docker build context small and reproducible — never copy local build
+# output or caches into the image (Gradle rebuilds inside the build stage).
+build/
+.gradle/
+*.log
+.DS_Store
