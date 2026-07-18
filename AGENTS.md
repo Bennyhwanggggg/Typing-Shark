@@ -116,6 +116,7 @@ Use this table as a routing index when answering a question or planning a change
 | Backend CI/CD | same | §11 |
 | Backend cost considerations | same | §12 |
 | Backend risks & mitigations | same | §13 |
+| **How we deploy (Vercel frontend + Cloud Run backend), decision matrix, step-by-step** | `architecture/deployment/Deployment_Plan.md` | all |
 
 ---
 
