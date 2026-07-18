@@ -8,7 +8,10 @@ function getClient(): Client {
     return stompClient;
   }
   stompClient = new Client({
-    brokerURL: 'ws://' + window.location.host + '/ws',
+    // Prod: VITE_WS_URL = wss://<cloud-run-url>/ws (Vercel can't proxy WS, so
+    // connect directly; use wss:// to avoid mixed-content on an HTTPS page).
+    // Dev: fall back to the same-origin socket, which the Vite proxy forwards.
+    brokerURL: import.meta.env.VITE_WS_URL ?? ('ws://' + window.location.host + '/ws'),
   });
   return stompClient;
 }

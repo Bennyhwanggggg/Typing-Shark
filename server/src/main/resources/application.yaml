@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Honor the platform-injected PORT (Cloud Run/Render/Fly) with an 8080 default.
+  port: ${PORT:8080}
 spring:
   threads:
     virtual:
