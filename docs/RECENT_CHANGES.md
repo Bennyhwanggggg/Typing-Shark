@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+2fe6f41  2026-07-18  Merge deploy-ready config for Vercel + Cloud Run
+ec46224  2026-07-18  Make repo deploy-ready for Vercel + Cloud Run (config only)
+b7c4d7b  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
 072c0e8  2026-07-18  Merge deployment plan: Vercel + Cloud Run guide (#docs)
 60ad5e6  2026-07-18  Add deployment plan: Vercel (frontend) + Cloud Run (backend)
 b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
@@ -54,7 +57,4 @@ a248cc7  2026-07-17  Game polish: sprite/word variety, fluid FX, smoother curve,
 903838d  2026-05-11  levle and masterworld
 202496d  2026-05-10  add level management
 41fad5d  2026-05-10  introduce levels
-7970aef  2026-05-10  Fix replay
-1b2c565  2026-05-10  add animation and sprite generation
-71a47b5  2026-05-10  Initialize base game
 ```
