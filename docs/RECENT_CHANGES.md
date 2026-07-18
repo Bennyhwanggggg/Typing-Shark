@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+072c0e8  2026-07-18  Merge deployment plan: Vercel + Cloud Run guide (#docs)
+60ad5e6  2026-07-18  Add deployment plan: Vercel (frontend) + Cloud Run (backend)
 b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 6fd3396  2026-07-17  Merge frame-based swim animation (no more head-wobble)
 6f027c4  2026-07-17  Frame-based swim animation for all creatures
