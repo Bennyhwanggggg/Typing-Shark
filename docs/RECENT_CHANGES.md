@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0008-fullscreen-canvas`](../change_log/0008-fullscreen-canvas/change_summary.md) — 0008 — Fullscreen game canvas
 - [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
 - [`0006-sprites-procedural-svg-and-animations`](../change_log/0006-sprites-procedural-svg-and-animations/change_summary.md) — 0006 — Procedural SVG Sprites & Tween Animations
-- [`0005-fix-phaser-scene-init-race`](../change_log/0005-fix-phaser-scene-init-race/change_summary.md) — 0005 — Fix Phaser scene init race (TypeError on game start)
 
 ## Git commits (last 20)
 
@@ -37,6 +37,7 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 6fd3396  2026-07-17  Merge frame-based swim animation (no more head-wobble)
 6f027c4  2026-07-17  Frame-based swim animation for all creatures
 7d47f42  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
