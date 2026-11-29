@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
-import { BossScene } from './scenes/BossScene';
+import { BOSS_MAX_HP, BossScene, getBossHpTier } from './scenes/BossScene';
 import { eventBus } from './eventBus';
 import { useMatchStore } from '../state/matchStore';
 
@@ -11,6 +11,9 @@ interface BossGameProps {
 export function BossGame({ onEnd }: BossGameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const onEndRef = useRef(onEnd);
+  onEndRef.current = onEnd;
+
   const [hpPct, setHpPct] = useState(100);
 
   const setStats = useMatchStore((s) => s.setStats);
@@ -35,14 +38,19 @@ export function BossGame({ onEnd }: BossGameProps) {
       (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = gameRef.current;
     }
 
-    const onScore = (p: { score: number; wpm: number; accuracy: number; combo: number; multiplier: number }) =>
-      setStats(p);
+    const onScore = (p: {
+      score: number;
+      wpm: number;
+      accuracy: number;
+      combo: number;
+      multiplier: number;
+    }) => setStats(p);
     const onLives = (p: { lives: number }) => setLives(p.lives);
     const onHp = (p: { hpPct: number }) => setHpPct(p.hpPct);
     const onPaused = (p: { paused: boolean }) => setPaused(p.paused);
     const onEnded = (p: { won: boolean; score: number; wpm: number; accuracy: number }) => {
       end(p.won);
-      onEnd(p);
+      onEndRef.current(p);
     };
 
     eventBus.on('match:scoreChanged', onScore);
@@ -62,37 +70,139 @@ export function BossGame({ onEnd }: BossGameProps) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const currentHp = Math.max(0, Math.min(BOSS_MAX_HP, Math.round((hpPct / 100) * BOSS_MAX_HP)));
+  const tier = getBossHpTier(currentHp || 1);
+  const isFinalStand = currentHp > 0 && tier === 3;
+  const isEnraged = tier === 2;
+
+  const phaseLabel =
+    tier === 1
+      ? 'PHASE I • APEX OF THE TRENCH'
+      : tier === 2
+        ? '⚡ PHASE II • ENRAGED'
+        : '🔥 PHASE III • FINAL STAND';
+
   return (
     <>
-      <div ref={containerRef} style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh' }} />
-      {/* Boss HP bar */}
+      <style>
+        {`
+          @keyframes bossDangerPulse {
+            0%, 100% {
+              box-shadow: 0 0 12px rgba(239, 68, 68, 0.55), inset 0 0 8px rgba(239, 68, 68, 0.35);
+              border-color: #ef4444;
+            }
+            50% {
+              box-shadow: 0 0 26px rgba(255, 59, 48, 0.95), inset 0 0 14px rgba(255, 90, 60, 0.65);
+              border-color: #fecaca;
+            }
+          }
+        `}
+      </style>
       <div
+        ref={containerRef}
+        style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh' }}
+      />
+      {/* Segmented Boss HP Bar */}
+      <div
+        data-testid="boss-hp-hud"
+        data-boss-tier={tier}
         style={{
           position: 'fixed',
-          top: 48,
+          top: 46,
           left: '50%',
           transform: 'translateX(-50%)',
-          width: 'min(60vw, 640px)',
+          width: 'min(64vw, 680px)',
           zIndex: 20,
           textAlign: 'center',
           pointerEvents: 'none',
         }}
       >
-        <div style={{ color: '#ff6a4a', fontWeight: 'bold', letterSpacing: '2px', marginBottom: 4 }}>
-          🦈 THE MEGALODON
-        </div>
-        <div style={{ height: 16, background: '#2a0d0d', borderRadius: 8, border: '1px solid #ff6a4a', overflow: 'hidden' }}>
-          <div
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            marginBottom: 5,
+            padding: '0 4px',
+          }}
+        >
+          <span
             style={{
-              height: '100%',
-              width: `${hpPct}%`,
-              background: 'linear-gradient(90deg,#ff3a2a,#ff9a4a)',
-              transition: 'width 0.2s ease-out',
+              color: isFinalStand ? '#ff4d4d' : '#ff7b54',
+              fontWeight: 800,
+              fontSize: '0.95rem',
+              letterSpacing: '2px',
+              textShadow: '0 2px 8px rgba(0, 0, 0, 0.9)',
             }}
-          />
+          >
+            🦈 THE MEGALODON
+          </span>
+          <span
+            style={{
+              color: isFinalStand ? '#fecaca' : isEnraged ? '#fde047' : '#93c5fd',
+              fontWeight: 700,
+              fontSize: '0.75rem',
+              letterSpacing: '1.2px',
+              textShadow: '0 1px 6px rgba(0, 0, 0, 0.9)',
+            }}
+          >
+            {phaseLabel} ({currentHp}/{BOSS_MAX_HP})
+          </span>
         </div>
-        <div style={{ fontSize: '0.75rem', opacity: 0.75, marginTop: 4 }}>
-          Type the words on its torpedoes to fire them back!
+
+        <div
+          role="progressbar"
+          aria-label="Megalodon HP"
+          aria-valuemin={0}
+          aria-valuemax={BOSS_MAX_HP}
+          aria-valuenow={currentHp}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${BOSS_MAX_HP}, 1fr)`,
+            gap: 3,
+            height: 18,
+            padding: 3,
+            background: 'rgba(18, 7, 12, 0.9)',
+            borderRadius: 9,
+            border: `1.5px solid ${isFinalStand ? '#ef4444' : isEnraged ? '#fb923c' : '#ff6a4a'}`,
+            boxShadow: isFinalStand
+              ? undefined
+              : '0 4px 14px rgba(0, 0, 0, 0.65)',
+            animation: isFinalStand ? 'bossDangerPulse 0.75s ease-in-out infinite' : 'none',
+          }}
+        >
+          {Array.from({ length: BOSS_MAX_HP }, (_, idx) => {
+            const filled = idx < currentHp;
+            const segColor = isFinalStand
+              ? 'linear-gradient(180deg, #ff6b6b 0%, #dc2626 55%, #991b1b 100%)'
+              : isEnraged
+                ? 'linear-gradient(180deg, #fde047 0%, #f97316 55%, #c2410c 100%)'
+                : 'linear-gradient(180deg, #ff9a5a 0%, #ff4d2e 60%, #b91c1c 100%)';
+            return (
+              <div
+                key={idx}
+                data-hp-segment={filled ? 'filled' : 'empty'}
+                style={{
+                  borderRadius: 4,
+                  background: filled ? segColor : 'rgba(255, 255, 255, 0.07)',
+                  boxShadow: filled ? '0 0 6px rgba(255, 90, 60, 0.45)' : 'none',
+                  transition: 'background 0.18s ease-out, opacity 0.18s ease-out',
+                }}
+              />
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            fontSize: '0.74rem',
+            color: '#cbd5e1',
+            opacity: 0.88,
+            marginTop: 4,
+            textShadow: '0 1px 4px rgba(0, 0, 0, 0.9)',
+          }}
+        >
+          Deflect torpedoes into Megalodon • Zap Electric Jellyfish to overload (-1 Boss HP)!
         </div>
       </div>
     </>
