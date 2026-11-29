@@ -594,7 +594,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     expect(scene.getBossHpForTest()).toBe(BOSS_MAX_HP - 1);
   });
 
-  it('overloads Electric Jellyfish on completion: zaps Megalodon for -1 bonus HP + stuns/slows threats for 0.8s, and exits top non-lethally', () => {
+  it('overloads Electric Jellyfish on completion: zaps Megalodon for -1 bonus HP + stuns/slows threats for 0.8s, and keeps Jellyfish bounded & reachable near top boundary', () => {
     const scene = new BossScene();
     const h = attachFakePhaserToBossScene(scene);
     scene.create();
@@ -628,18 +628,25 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     h.step(50);
     expect(torpedo.speed).toBeCloseTo(baseTorpedoSpeed * JELLYFISH_STUN_SPEED_MULT, 2);
 
-    // Spawn a second Electric Jellyfish near y = -38 and verify non-lethal top exit
+    // Spawn a second Electric Jellyfish pushed near the top HUD and verify it clamps & reverses downward cleanly!
     const [topJelly] = scene.spawnHelperWave('electric_jellyfish');
     topJelly.word = 'orb';
     topJelly.pill.setWord('orb');
-    topJelly.visual.y = -36;
+    topJelly.visual.y = 40;
     sendKey(scene, 'o');
     expect(scene.getTypedPrefixForTest()).toBe('o');
 
-    const livesBefore = scene.getLivesForTest();
-    h.step(200);
-    expect(scene.getHelpersForTest().some((c) => c.id === topJelly.id)).toBe(false);
-    expect(scene.getLivesForTest()).toBe(livesBefore);
+    const bounds = topJelly.getPlayableYBounds!();
+    const hpBeforeSecond = scene.getBossHpForTest();
+    h.step(400);
+    expect(scene.getHelpersForTest().some((c) => c.id === topJelly.id)).toBe(true);
+    expect(topJelly.visual.y).toBeGreaterThanOrEqual(bounds.minPlayableY);
+    expect(topJelly.visual.y).toBeLessThanOrEqual(bounds.maxPlayableY);
+    expect(topJelly.getVerticalVelocity!()).toBeGreaterThan(0);
+
+    // Complete 'rb' -> triggers -1 Boss HP overload cleanly!
+    typeWord(scene, 'rb');
+    expect(scene.getBossHpForTest()).toBe(hpBeforeSecond - 1);
     expect(scene.getTypedPrefixForTest()).toBe('');
   });
 

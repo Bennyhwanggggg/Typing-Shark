@@ -121,6 +121,14 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
   `client/src/game/creatures/CreatureEntity.and.GameScene.test.ts`,
   `client/e2e/sea-creatures.e2e.mjs`.
 
+### R11 — Unclamped vertical drift / HUD-occluded WordPills (unreachable creatures flying upward)
+- **Symptom:** creatures (`electric_jellyfish` in `GameScene`/`BossScene`, top-wing piranha slots, or resized-viewport threats) drift upward behind the top HUD / Segmented Boss HP Bar and disappear off the top of the screen, becoming unreadable and unreachable.
+- **Root cause:** `pulseDrift` applied a purely negative `verticalVel` with unclamped `container.y += dy` (`topExitY: -40`), `BossScene` clamped helpers without accounting for the `112px` Boss HP HUD + armor pips, `buildPiranhaSchoolSlots` used a stale `minY = 138`, and `RESIZE` handlers left active creatures un-clamped.
+- **Guard:** always route creature/helper/torpedo vertical kinematics through `verticalBounds.ts` (`computePlayableYBounds`, `stepBoundedDriftY`, `stepBoundedWaveY`, `clampPlayableY`) and invoke `clampToViewport` on `Phaser.Scale.Events.RESIZE` so every active creature, `WordPill`, and armor pip stays strictly inside `[minPlayableY, maxPlayableY]`.
+- **Ref:** `change_log/0040-creature-vertical-bounds-enforcement/` · test
+  `client/src/game/creatures/verticalBounds.test.ts`,
+  `client/e2e/creature-vertical-bounds.e2e.mjs`.
+
 ---
 
 ## Levels & word catalog (`client/src/catalog/`)

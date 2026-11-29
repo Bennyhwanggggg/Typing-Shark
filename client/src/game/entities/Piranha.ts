@@ -6,6 +6,12 @@ import Phaser from 'phaser';
 import type { Enemy } from './Enemy';
 import { SPRITE_KEYS } from '../sprites/svg';
 import {
+  clampPlayableY,
+  computePlayableYBounds,
+  sanitizeTypeableWord,
+  type PlayableYBounds,
+} from '../creatures/verticalBounds';
+import {
   CreatureRig,
   WORD_PILL_DEFAULT_FONT_PX,
   WORD_PILL_FIN_CLEARANCE_PX,
@@ -24,6 +30,7 @@ export function createPiranha(
   speed: number,
   spawnX: number = DEFAULT_SPAWN_X,
 ): Enemy {
+  const safeLetter = sanitizeTypeableWord(letter, 'a').slice(0, 1);
   const rig = new CreatureRig(scene, {
     id,
     speciesKey: SPRITE_KEYS.piranha,
@@ -35,21 +42,32 @@ export function createPiranha(
   });
 
   const pillOffset = -Math.round(rig.logicalHeight / 2) - WORD_PILL_FIN_CLEARANCE_PX;
-  const pill = new WordPill(scene, letter, {
+  const pill = new WordPill(scene, safeLetter, {
     fontSizePx: WORD_PILL_DEFAULT_FONT_PX,
     yOffset: pillOffset,
   });
 
-  const laneY = Math.round(y);
-  const container = scene.add.container(spawnX, laneY, [rig.view, pill.container]);
+  const getBounds = (viewportH = scene.scale?.height || 600): PlayableYBounds =>
+    computePlayableYBounds({
+      viewportH,
+      bodyHeightPx: rig.logicalHeight,
+      pillOffsetY: pillOffset,
+      pillHeightPx: pill.getPillHeight(),
+      bobAmpPx: 2.2,
+    });
+
+  let anchorY = clampPlayableY(Math.round(y), getBounds());
+  const container = scene.add.container(spawnX, anchorY, [rig.view, pill.container]);
   container.setDepth?.(11);
 
   const omega = computeSwimOmega(speed, 2.6, 5.0);
   const wigglePeriodMs = Math.round(((Math.PI * 2) / omega) * 1000);
+  let lastVy = 0;
+  let lastContainerY = anchorY;
 
   const enemy: Enemy = {
     id,
-    word: letter,
+    word: safeLetter,
     x: spawnX,
     type: 'piranha',
     spriteKey: SPRITE_KEYS.piranha,
@@ -60,10 +78,35 @@ export function createPiranha(
     rig,
     pill,
 
+    clampToViewport(_viewportW: number, viewportH: number) {
+      const bounds = getBounds(viewportH);
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = container.y;
+      }
+      anchorY = clampPlayableY(anchorY, bounds);
+      container.y = clampPlayableY(container.y, bounds);
+      lastContainerY = container.y;
+      enemy.x = container.x;
+    },
+    getPlayableYBounds() {
+      return getBounds();
+    },
+    getVerticalVelocity() {
+      return lastVy;
+    },
     tick(dtSec: number) {
-      const { dx, dy } = rig.tick(dtSec, enemy.speed);
+      const bounds = getBounds();
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = container.y;
+      }
+      anchorY = clampPlayableY(anchorY, bounds);
+      const nextY = clampPlayableY(anchorY, bounds);
+      const effectiveVy = dtSec > 0 ? (nextY - container.y) / dtSec : 0;
+      const { dx } = rig.tick(dtSec, enemy.speed, effectiveVy);
       container.x += dx;
-      container.y += dy;
+      container.y = nextY;
+      lastContainerY = nextY;
+      lastVy = effectiveVy;
       enemy.x = container.x;
       pill.tick(dtSec);
     },

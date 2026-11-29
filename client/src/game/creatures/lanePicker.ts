@@ -1,7 +1,7 @@
 /**
  * Soft-Lane Spawn De-Confliction & Piranha School Formation Layout — pure TypeScript.
  *
- * Partitions `[138, viewportH - 96]` into 6 soft horizontal lanes (keeping Lane 0
+ * Partitions `[158, viewportH - 96]` into 6 soft horizontal lanes (keeping Lane 0
  * WordPills and armor pips strictly below the top HUD bar even on 82px-tall
  * Anglerfish and 1024px+ viewports) and enforces `>= 84 px` vertical separation
  * against active creatures near the right spawn edge (`x > viewportW - 320`).
@@ -19,7 +19,7 @@ export const LANE_MARGIN_Y = 96;
 export const MIN_LANE_CLEARANCE_PX = 84;
 export const SPAWN_DECONFLICT_WINDOW_PX = 320;
 
-/** Compute the evenly spaced lane center Y coordinates inside `[138, viewportH - 96]`. */
+/** Compute the evenly spaced lane center Y coordinates inside `[158, viewportH - 96]`. */
 export function computeLaneCenters(viewportH: number): number[] {
   const safeH = Math.max(320, viewportH);
   const top = LANE_TOP_MARGIN_Y;
@@ -57,7 +57,7 @@ function evaluateCandidateY(
 }
 
 /**
- * Pick the clearest spawn Y inside `[138, viewportH - 96]` relative to active enemies
+ * Pick the clearest spawn Y inside `[158, viewportH - 96]` relative to active enemies
  * in `x > viewportW - 320`, enforcing `minClearance >= 84 px` whenever space exists.
  */
 export function pickSpawnY(
@@ -149,26 +149,35 @@ export interface PiranhaSchoolMemberSlot {
 /**
  * Build a staggered V-echelon / ribbon school formation for 3–5 scaled piranhas so
  * every fish has distinct `(spawnX, y)` coordinates, clears the HUD bar, and keeps
- * 21px pills non-overlapping.
+ * 21px pills non-overlapping inside `[minPlayableY, maxPlayableY]`.
  */
 export function buildPiranhaSchoolSlots(
   count: number,
   anchorSpawnX: number,
   centerY: number,
   viewportH: number,
+  boundsOverride?: { readonly minY: number; readonly maxY: number },
 ): PiranhaSchoolMemberSlot[] {
   const safeCount = Math.max(1, Math.min(6, Math.floor(count)));
   const safeH = Math.max(320, viewportH);
-  const minY = 138;
-  const maxY = Math.max(minY + 110, safeH - 84);
+  const defaultMinY =
+    safeH >= 520 ? LANE_TOP_MARGIN_Y : Math.max(108, Math.round(LANE_TOP_MARGIN_Y * (safeH / 520)));
+  const defaultMaxY = Math.max(defaultMinY + 64, safeH - LANE_MARGIN_Y);
+  const minY = boundsOverride ? boundsOverride.minY : defaultMinY;
+  const maxY = boundsOverride
+    ? Math.max(minY + 36, boundsOverride.maxY)
+    : defaultMaxY;
 
-  const wingReach = safeCount >= 4 ? 88 : 44;
+  const span = Math.max(0, maxY - minY);
+  const wingLevels = safeCount >= 4 ? 2 : 1;
+  const stepY = Math.min(44, Math.max(16, Math.floor(span / (wingLevels * 2))));
+  const wingReach = stepY * wingLevels;
   const clampedAnchorY = Math.max(
-    minY + Math.min(wingReach, (maxY - minY) / 2),
-    Math.min(maxY - Math.min(wingReach, (maxY - minY) / 2), centerY),
+    minY + Math.min(wingReach, span / 2),
+    Math.min(maxY - Math.min(wingReach, span / 2), centerY),
   );
 
-  const offsetsY = [0, -44, 44, -88, 88, 0];
+  const offsetsY = [0, -stepY, stepY, -stepY * 2, stepY * 2, 0];
   const slots: PiranhaSchoolMemberSlot[] = [];
   for (let i = 0; i < safeCount; i++) {
     const spawnX = Math.round(anchorSpawnX + i * 54);

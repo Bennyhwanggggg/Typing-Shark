@@ -6,6 +6,7 @@ import type Phaser from 'phaser';
 import type { Targetable } from '../systems/TypingSystem';
 import type { CreatureRig, WordPill, WordPillRole } from '../rendering/CreatureRig';
 import type { CreatureArchetypeKey } from '../creatures/archetypes';
+import type { PlayableYBounds } from '../creatures/verticalBounds';
 
 export interface PlateCompletionResult {
   readonly destroyed: boolean;
@@ -40,8 +41,14 @@ export interface Enemy extends Targetable {
   remainingWords?(): string[];
   /** Advance multi-word armor plate on word completion, or signal final kill. */
   onPlateCompleted?(viewportW: number): PlateCompletionResult;
-  /** True when an Electric Jellyfish drifts past the top edge (`y < -40`) non-lethally. */
+  /** Legacy hook (always `false`: active creatures stay bounded inside playable water). */
   exitedTopNonLethally?(): boolean;
+  /** Re-clamp vertical and right-edge position when the browser viewport resizes. */
+  clampToViewport?(viewportW: number, viewportH: number): void;
+  /** Returns current HUD-safe and screen-safe `[minPlayableY, maxPlayableY]` bounds. */
+  getPlayableYBounds?(): PlayableYBounds;
+  /** Returns current world-space vertical velocity (px/s) after boundary damping. */
+  getVerticalVelocity?(): number;
   /** Apply temporary electric shock-slow (`0.5s` at `0.45x` speed). */
   applyShockSlow?(durationSec?: number, mult?: number): void;
   isShockSlowed?(): boolean;
