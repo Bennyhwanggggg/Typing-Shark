@@ -4,7 +4,7 @@ import { HUD } from './HUD';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 
-describe('<HUD /> enlarged legibility, wave telemetry & Shark Zapper progress meter', () => {
+describe('<HUD /> enlarged legibility, wave telemetry, Clear Time & Shark Zapper progress meter', () => {
   beforeEach(() => {
     useRunStore.getState().startRun();
     useMatchStore.getState().reset();
@@ -14,10 +14,10 @@ describe('<HUD /> enlarged legibility, wave telemetry & Shark Zapper progress me
     cleanup();
   });
 
-  it('renders crisp pill badges for Wave/Depth/Cleared, Shark Zapper READY! at 100%, and combo badge', () => {
+  it('renders crisp pill badges for Wave/Depth/Cleared, Time, Acc, Shark Zapper READY!, and zero WPM', () => {
     useMatchStore.setState({
       score: 420,
-      wpm: 68.4,
+      clearTimeSec: 18.4,
       accuracy: 0.975,
       lives: 3,
       combo: 12,
@@ -40,10 +40,11 @@ describe('<HUD /> enlarged legibility, wave telemetry & Shark Zapper progress me
     expect(screen.getByTestId('hud-wave')).toHaveTextContent('Wave 2/4');
     expect(screen.getByTestId('hud-depth')).toHaveTextContent('Depth: 35m');
     expect(screen.getByTestId('hud-cleared')).toHaveTextContent('Cleared: 7/18');
-    expect(region).toHaveTextContent(/WPM:\s*68\.4/);
+    expect(screen.getByTestId('hud-time')).toHaveTextContent('Time: 0:18.4');
     expect(region).toHaveTextContent(/Acc:\s*97\.5%/);
     expect(region).toHaveTextContent(/READY!/);
     expect(region).toHaveTextContent(/x3 \(12 kills\)/);
+    expect(region.textContent).not.toMatch(/\bwpm\b/i);
 
     const progress = screen.getByRole('progressbar', { name: /shark zapper charge/i });
     expect(progress).toHaveAttribute('aria-valuenow', '100');

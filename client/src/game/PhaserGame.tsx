@@ -10,8 +10,10 @@ import { useMatchStore } from '../state/matchStore';
 export interface MatchEndPayload {
   won: boolean;
   score: number;
-  wpm: number;
+  clearTimeSec: number;
   accuracy: number;
+  charsCorrect?: number;
+  charsTyped?: number;
   livesRemaining?: number;
   mastery?: StageMasteryBreakdown;
 }
@@ -87,7 +89,7 @@ export function PhaserGame({
 
     const onScoreChanged = (payload: {
       score: number;
-      wpm: number;
+      clearTimeSec: number;
       accuracy: number;
       combo: number;
       multiplier: number;

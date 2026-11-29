@@ -125,9 +125,13 @@ export async function runLevelingWavesE2E() {
     const initialHudWave = await page.getByTestId('hud-wave').innerText();
     const initialHudDepth = await page.getByTestId('hud-depth').innerText();
     const initialHudCleared = await page.getByTestId('hud-cleared').innerText();
+    const initialHudTime = await page.getByTestId('hud-time').innerText();
+    const fullHudText = await page.locator('.hud').innerText();
     assert.match(initialHudWave, /Wave 1\/4/);
     assert.match(initialHudDepth, /Depth:\s*0m/);
     assert.equal(initialHudCleared, 'Cleared: 0/5');
+    assert.match(initialHudTime, /Time:\s*\d+:\d{2}\.\d/);
+    assert.equal(/\bwpm\b/i.test(fullHudText), false, `HUD must not display WPM, got: ${fullHudText}`);
 
     // Prime first update() tick so startTime rebases from -1 cleanly
     await stepPhaserFrames(page, 2, 16.67);
@@ -202,13 +206,23 @@ export async function runLevelingWavesE2E() {
     assert.equal(observedDiverDescent, true, 'Expected 2.0s Diver Descent breather between Wave 3 and Wave 4');
     await page.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
 
-    // Verify WinScreen 1–3 Star Mastery & Flawless Precision Bonus breakdown
+    // Verify WinScreen 1–3 Star Mastery, Clear Time, Star Criteria & Flawless Precision Bonus breakdown (zero WPM)
     const winStarsText = await page.getByTestId('win-stars').innerText();
+    const winCriteriaText = await page.getByTestId('win-star-criteria').innerText();
     const winBonusText = await page.getByTestId('win-bonus-breakdown').innerText();
+    const fullWinText = await page.locator('.menu').innerText();
     assert.ok(winStarsText.includes('★★★'), `Expected 3 stars on flawless Level 1 clear, got: ${winStarsText}`);
     assert.ok(
-      winBonusText.includes('+600') && winBonusText.includes('Speed Bonus:'),
-      `Expected +600 Flawless Precision Bonus & Speed Bonus on WinScreen, got: ${winBonusText}`,
+      winCriteriaText.includes('Time ≤ 0:23') && winCriteriaText.includes('Precision ≥ 95%'),
+      `Expected calibrated Level 1 3★ Clear-Time + Precision criteria on WinScreen, got: ${winCriteriaText}`,
+    );
+    assert.ok(
+      winBonusText.includes('+600') && winBonusText.includes('Time Bonus:'),
+      `Expected +600 Flawless Precision Bonus & Time Bonus on WinScreen, got: ${winBonusText}`,
+    );
+    assert.ok(
+      fullWinText.includes('Clear Time') && !/\bwpm\b/i.test(fullWinText),
+      `WinScreen must show Clear Time and zero WPM, got: ${fullWinText}`,
     );
 
     // 4. Advance to Level 2 (skipping DiveTransition overlay cleanly if active) and verify progression ramp

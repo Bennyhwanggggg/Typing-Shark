@@ -9,7 +9,7 @@
 - Provide a clear, motivating sense of progress from a player's first session through hundreds of hours of play.
 - Smoothly scale difficulty so beginners aren't overwhelmed and experts aren't bored.
 - Give every level a memorable identity (visuals, music, creature mix) so players remember "the kelp forest level," not just "level 12."
-- Tie progression rewards to skill demonstrated (WPM + accuracy), not just time spent.
+- Tie progression rewards to skill demonstrated (clear time + typing precision), factoring in each level's wave spawn pacing so waiting between waves never penalizes mastery.
 
 ### Success Metrics
 - ≥ 60% of players who finish Zone 1 reach Zone 2 within their first 3 sessions.
@@ -47,7 +47,8 @@ Each level is a fixed-length encounter that ends when the player either clears t
 | Parameter | Description | Example (Level 3) |
 |---|---|---|
 | `level_id` | Unique identifier | `1-3` |
-| `target_wpm` | Designed WPM for 3-star clear | 22 |
+| `three_star_max_clear_sec` | Calibrated 3-star par clear time (includes wave spawn & breather floor) | 28 |
+| `two_star_max_clear_sec` | Calibrated 2-star par clear time | 39 |
 | `duration_seconds` | Approximate length if unbroken | 90 |
 | `creature_pool` | Allowed creature types | piranha, jellyfish |
 | `word_list` | Vocabulary set | common-3to5-letters |
@@ -66,8 +67,8 @@ Stars are awarded at the end of a successful clear:
 | Stars | Criteria |
 |---|---|
 | ⭐ | Cleared the level |
-| ⭐⭐ | Cleared with ≥ 90% accuracy **or** at target WPM |
-| ⭐⭐⭐ | Cleared with ≥ 95% accuracy **and** ≥ target WPM **and** no lives lost |
+| ⭐⭐ | Cleared in `<= twoStarMaxClearSec` **and** with `>= 90%` precision (accuracy) |
+| ⭐⭐⭐ | Cleared in `<= threeStarMaxClearSec` **and** with `>= 95%` precision (accuracy) |
 
 Stars are persistent; replaying for a higher score upgrades the rating. Total stars feed into account XP and unlock bonus content (see §6).
 

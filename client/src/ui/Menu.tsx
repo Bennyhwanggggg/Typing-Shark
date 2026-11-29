@@ -6,6 +6,11 @@ import { FALLBACK_LEVEL } from '../game/levels';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
 import { ZONE_PROFILES, getZoneProfileForLevel } from '../catalog/waveScripts';
+import {
+  formatClearTime,
+  formatParTime,
+  getStarTargetsForLevel,
+} from '../catalog/starTargets';
 
 interface MenuProps {
   onPlay: (level: Level) => void;
@@ -272,6 +277,7 @@ export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
                   {items.map(({ summary: s, levelNum }) => {
                     const locked = levelNum > highestUnlocked;
                     const earnedStars = levelStars[levelNum] ?? 0;
+                    const starTargets = getStarTargetsForLevel(levelNum);
                     const starText =
                       earnedStars > 0
                         ? '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars)
@@ -297,7 +303,7 @@ export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'center',
-                          gap: '0.16rem',
+                          gap: '0.15rem',
                           minWidth: 0,
                         }}
                       >
@@ -328,6 +334,19 @@ export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
                             }}
                           >
                             {starText}
+                          </span>
+                        )}
+                        {!locked && (
+                          <span
+                            data-testid={`level-par-${levelNum}`}
+                            style={{
+                              fontSize: '0.52rem',
+                              color: '#bae6fd',
+                              opacity: 0.82,
+                              lineHeight: 1,
+                            }}
+                          >
+                            3★ ≤{formatParTime(starTargets.threeStarMaxClearSec)}
                           </span>
                         )}
                         <span
@@ -394,7 +413,7 @@ export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
               <tr style={{ opacity: 0.75, borderBottom: '1px solid rgba(255, 255, 255, 0.15)' }}>
                 <th style={{ padding: '0.25rem 0.4rem', textAlign: 'left' }}>#</th>
                 <th style={{ padding: '0.25rem 0.4rem' }}>Score</th>
-                <th style={{ padding: '0.25rem 0.4rem' }}>WPM</th>
+                <th style={{ padding: '0.25rem 0.4rem' }}>Clear Time</th>
                 <th style={{ padding: '0.25rem 0.4rem' }}>Acc</th>
                 <th style={{ padding: '0.25rem 0.4rem' }}>Max Lv</th>
                 <th style={{ padding: '0.25rem 0.4rem' }}>Date</th>
@@ -412,7 +431,11 @@ export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
                   <td style={{ padding: '0.3rem 0.4rem', fontWeight: 'bold', color: '#ffd966' }}>
                     {entry.score}
                   </td>
-                  <td style={{ padding: '0.3rem 0.4rem' }}>{entry.wpm.toFixed(1)}</td>
+                  <td style={{ padding: '0.3rem 0.4rem' }}>
+                    {typeof entry.clearTimeSec === 'number' && entry.clearTimeSec > 0
+                      ? formatClearTime(entry.clearTimeSec)
+                      : '—'}
+                  </td>
                   <td style={{ padding: '0.3rem 0.4rem' }}>
                     {(entry.accuracy * 100).toFixed(1)}%
                   </td>

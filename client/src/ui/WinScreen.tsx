@@ -1,14 +1,15 @@
 import type { StageMasteryBreakdown } from '../types/dto';
+import { formatClearTime, formatParTime } from '../catalog/starTargets';
 import { calculateStageMastery } from '../game/systems/ScoringSystem';
 
 interface WinResult {
   levelName: string;
   levelNumber: number;
   earnedThisLevel: number;
-  wpm: number;
+  clearTimeSec: number;
   accuracy: number;
   runTotalScore: number;
-  bestWpm: number;
+  totalClearTimeSec: number;
   cumulativeAccuracy: number;
   stars?: 1 | 2 | 3;
   mastery?: StageMasteryBreakdown;
@@ -35,14 +36,14 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
     (() => {
       const calc = calculateStageMastery({
         combatScore: result.earnedThisLevel,
-        wpm: result.wpm,
+        clearTimeSec: result.clearTimeSec,
         accuracy: result.accuracy,
         livesRemaining: 3,
         levelNumber: result.levelNumber,
       });
       const combat = Math.max(
         0,
-        result.earnedThisLevel - calc.accuracyBonus - calc.wpmBonus,
+        result.earnedThisLevel - calc.accuracyBonus - calc.timeBonus,
       );
       return {
         ...calc,
@@ -60,14 +61,17 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
         ? '>=95% Precision'
         : '<95%';
 
+  const earnedTwoStar = stars >= 2;
+  const earnedThreeStar = stars >= 3;
+
   return (
-    <div className="menu">
-      <h1>🏆 You Pass Level {result.levelNumber}!</h1>
-      <p style={{ opacity: 0.75, marginTop: '-0.5rem', marginBottom: '0.25rem' }}>
+    <div className="menu" style={{ gap: '0.65rem' }}>
+      <h1 style={{ margin: '0 0 0.1rem' }}>🏆 You Pass Level {result.levelNumber}!</h1>
+      <p style={{ opacity: 0.78, margin: 0 }}>
         {result.levelName}
       </p>
 
-      {/* 1–3 Star Mastery Rating */}
+      {/* 1–3 Star Mastery Rating & Criteria Breakdown */}
       <div
         data-testid="win-stars"
         aria-label={`${stars} of 3 stars`}
@@ -75,26 +79,83 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: '0.2rem',
-          padding: '0.45rem 1.25rem',
-          borderRadius: '8px',
-          background: 'rgba(12, 36, 72, 0.75)',
+          gap: '0.32rem',
+          padding: '0.55rem 1.25rem',
+          borderRadius: '10px',
+          background: 'rgba(12, 36, 72, 0.82)',
           border: '1px solid rgba(255, 209, 102, 0.45)',
+          minWidth: 'min(92vw, 440px)',
         }}
       >
         <span
           style={{
-            fontSize: '1.85rem',
+            fontSize: '1.9rem',
             letterSpacing: '0.2em',
             color: '#ffd166',
             textShadow: '0 0 12px rgba(255, 209, 102, 0.45)',
+            lineHeight: 1.1,
           }}
         >
           {starGlyphs}
         </span>
-        <span style={{ fontSize: '0.78rem', opacity: 0.85, color: '#bae6fd' }}>
-          {stars} / 3 Stars · Goal Pace: {resolvedMastery.targetWpm}/min
+        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#bae6fd' }}>
+          {stars} / 3 Stars · Clear Time {formatClearTime(result.clearTimeSec)} · Precision{' '}
+          {fmtPct(result.accuracy)}
         </span>
+
+        <div
+          data-testid="win-star-criteria"
+          style={{
+            width: '100%',
+            marginTop: '0.15rem',
+            paddingTop: '0.35rem',
+            borderTop: '1px solid rgba(148, 163, 184, 0.22)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.18rem',
+            fontSize: '0.76rem',
+            textAlign: 'left',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', color: '#86efac' }}>
+            <span>★ Clear Level</span>
+            <strong>✓ Earned</strong>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              color: earnedTwoStar ? '#86efac' : '#cbd5e1',
+            }}
+          >
+            <span>
+              ★★ Time ≤ {formatParTime(resolvedMastery.twoStarMaxClearSec)} &amp; Precision ≥{' '}
+              {Math.round(resolvedMastery.twoStarMinAccuracy * 100)}%
+            </span>
+            <strong>
+              Time {resolvedMastery.metTwoStarTime ? '✓' : '✗'} · Acc{' '}
+              {resolvedMastery.metTwoStarAccuracy ? '✓' : '✗'}
+            </strong>
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              color: earnedThreeStar ? '#fde68a' : '#cbd5e1',
+            }}
+          >
+            <span>
+              ★★★ Time ≤ {formatParTime(resolvedMastery.threeStarMaxClearSec)} &amp; Precision ≥{' '}
+              {Math.round(resolvedMastery.threeStarMinAccuracy * 100)}%
+            </span>
+            <strong>
+              Time {resolvedMastery.metThreeStarTime ? '✓' : '✗'} · Acc{' '}
+              {resolvedMastery.metThreeStarAccuracy ? '✓' : '✗'}
+            </strong>
+          </div>
+        </div>
       </div>
 
       {/* Mastery Bonus Breakdown */}
@@ -118,35 +179,35 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
         <span style={{ color: resolvedMastery.accuracyBonus > 0 ? '#6ee7b7' : '#cbd5e1' }}>
           Precision Bonus ({accTierLabel}): <strong>+{resolvedMastery.accuracyBonus}</strong>
         </span>
-        <span style={{ color: '#7dd3fc' }}>
-          Speed Bonus: <strong>+{resolvedMastery.wpmBonus}</strong>
+        <span style={{ color: resolvedMastery.timeBonus > 0 ? '#7dd3fc' : '#cbd5e1' }}>
+          Time Bonus: <strong>+{resolvedMastery.timeBonus}</strong>
         </span>
       </div>
 
       {/* Stat grid: this level vs run total */}
-      <table style={{ borderCollapse: 'collapse', margin: '0.5rem auto', textAlign: 'right' }}>
+      <table style={{ borderCollapse: 'collapse', margin: '0.2rem auto', textAlign: 'right' }}>
         <thead>
           <tr>
-            <th style={{ padding: '0.25rem 1rem', textAlign: 'left' }} />
-            <th style={{ padding: '0.25rem 1rem', color: '#4dd' }}>This Level</th>
-            <th style={{ padding: '0.25rem 1rem', color: '#ffd' }}>Run Total</th>
+            <th style={{ padding: '0.22rem 1rem', textAlign: 'left' }} />
+            <th style={{ padding: '0.22rem 1rem', color: '#4dd' }}>This Level</th>
+            <th style={{ padding: '0.22rem 1rem', color: '#ffd' }}>Run Total</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Score</td>
-            <td style={{ padding: '0.25rem 1rem', fontWeight: 'bold' }}>{result.earnedThisLevel}</td>
-            <td style={{ padding: '0.25rem 1rem', fontWeight: 'bold' }}>{result.runTotalScore}</td>
+            <td style={{ padding: '0.22rem 1rem', textAlign: 'left', opacity: 0.8 }}>Score</td>
+            <td style={{ padding: '0.22rem 1rem', fontWeight: 'bold' }}>{result.earnedThisLevel}</td>
+            <td style={{ padding: '0.22rem 1rem', fontWeight: 'bold' }}>{result.runTotalScore}</td>
           </tr>
           <tr>
-            <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>WPM</td>
-            <td style={{ padding: '0.25rem 1rem' }}>{result.wpm.toFixed(1)}</td>
-            <td style={{ padding: '0.25rem 1rem' }}>{result.bestWpm.toFixed(1)}</td>
+            <td style={{ padding: '0.22rem 1rem', textAlign: 'left', opacity: 0.8 }}>Clear Time</td>
+            <td style={{ padding: '0.22rem 1rem' }}>{formatClearTime(result.clearTimeSec)}</td>
+            <td style={{ padding: '0.22rem 1rem' }}>{formatClearTime(result.totalClearTimeSec)}</td>
           </tr>
           <tr>
-            <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Accuracy</td>
-            <td style={{ padding: '0.25rem 1rem' }}>{fmtPct(result.accuracy)}</td>
-            <td style={{ padding: '0.25rem 1rem' }}>{fmtPct(result.cumulativeAccuracy)}</td>
+            <td style={{ padding: '0.22rem 1rem', textAlign: 'left', opacity: 0.8 }}>Accuracy</td>
+            <td style={{ padding: '0.22rem 1rem' }}>{fmtPct(result.accuracy)}</td>
+            <td style={{ padding: '0.22rem 1rem' }}>{fmtPct(result.cumulativeAccuracy)}</td>
           </tr>
         </tbody>
       </table>
@@ -166,7 +227,7 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
       </div>
 
       {isFinalLevel && (
-        <p style={{ marginTop: '0.75rem', opacity: 0.6 }}>
+        <p style={{ marginTop: '0.35rem', marginBottom: 0, opacity: 0.75 }}>
           🎉 You completed all 30 levels! Amazing run!
         </p>
       )}

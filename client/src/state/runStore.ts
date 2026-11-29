@@ -28,7 +28,8 @@ function sanitizeStarsMap(raw: unknown): Record<number, 1 | 2 | 3> {
 
 /**
  * Backward-compatibly loads persisted `levelStars` (and optional `highestUnlocked`
- * from `typing_shark_run_v1` if present) without failing on legacy or malformed JSON.
+ * from `typing_shark_run_v1` if present, ignoring obsolete legacy fields such as `bestWpm`)
+ * without failing on legacy or malformed JSON.
  */
 export function loadPersistedRunMeta(): {
   levelStars: Record<number, 1 | 2 | 3>;
@@ -92,22 +93,23 @@ function savePersistedStars(levelStars: Record<number, 1 | 2 | 3>): void {
 }
 
 export interface RunState {
-  runId: string;                           // unique ID per run for leaderboard upsert
-  score: number;                           // sum of best per-level scores in this run
-  levelBestScores: Record<number, number>; // guards against replay score inflation
-  bonusBestScores: Record<number, number>; // best Clam & Pearl Bonus score per depth zone (1..6)
-  levelStars: Record<number, 1 | 2 | 3>;   // persistent best 1–3 star mastery per level
-  levelIndex: number;                      // 1..30, current level number
-  highestUnlocked: number;                 // highest level the user can play (= max won + 1)
-  bestWpm: number;
+  runId: string;                              // unique ID per run for leaderboard upsert
+  score: number;                              // sum of best per-level + bonus scores in this run
+  levelBestScores: Record<number, number>;    // guards against replay score inflation
+  bonusBestScores: Record<number, number>;    // best Clam & Pearl Bonus score per depth zone (1..6)
+  levelBestClearTimes: Record<number, number>; // best clear time (sec) per cleared level in this run
+  totalClearTimeSec: number;                  // sum of best per-level clear times in this run
+  levelStars: Record<number, 1 | 2 | 3>;      // persistent best 1–3 star mastery per level
+  levelIndex: number;                         // 1..30, current level number
+  highestUnlocked: number;                    // highest level the user can play (= max won + 1)
   totalCorrectChars: number;
   totalKeystrokes: number;
 
-  startRun: () => void;                    // resets run stats & mints fresh runId (keeps levelStars)
-  resetStars: () => void;                  // clears persisted levelStars (used by tests)
+  startRun: () => void;                       // resets run stats & mints fresh runId (keeps levelStars)
+  resetStars: () => void;                     // clears persisted levelStars (used by tests)
   recordLevelWin: (
     earned: number,
-    wpm: number,
+    clearTimeSec: number,
     correctChars: number,
     keystrokes: number,
     stars?: 1 | 2 | 3,
@@ -126,10 +128,11 @@ function createInitialRunData(
     score: 0,
     levelBestScores: {} as Record<number, number>,
     bonusBestScores: {} as Record<number, number>,
+    levelBestClearTimes: {} as Record<number, number>,
+    totalClearTimeSec: 0,
     levelStars: preserveStars ? { ...preserveStars } : ({} as Record<number, 1 | 2 | 3>),
     levelIndex: 1,
     highestUnlocked: initialHighestUnlocked,
-    bestWpm: 0,
     totalCorrectChars: 0,
     totalKeystrokes: 0,
   };
@@ -156,7 +159,7 @@ export const useRunStore = create<RunState>((set, get) => ({
 
   recordLevelWin: (
     earned: number,
-    wpm: number,
+    clearTimeSec: number,
     correctChars: number,
     keystrokes: number,
     stars: 1 | 2 | 3 = 1,
@@ -165,6 +168,19 @@ export const useRunStore = create<RunState>((set, get) => ({
       const prevBest = state.levelBestScores[state.levelIndex] ?? 0;
       const nextBest = Math.max(prevBest, earned);
       const scoreDelta = nextBest - prevBest;
+
+      const safeClearSec = Number.isFinite(clearTimeSec) ? Math.max(0, clearTimeSec) : 0;
+      const prevClearTime = state.levelBestClearTimes[state.levelIndex];
+      const nextBestClearTime =
+        prevClearTime === undefined ? safeClearSec : Math.min(prevClearTime, safeClearSec);
+      const nextLevelBestClearTimes: Record<number, number> = {
+        ...state.levelBestClearTimes,
+        [state.levelIndex]: nextBestClearTime,
+      };
+      const totalClearTimeSec = Object.values(nextLevelBestClearTimes).reduce(
+        (sum, t) => sum + t,
+        0,
+      );
 
       const clampedStars = Math.min(3, Math.max(1, Math.round(stars))) as 1 | 2 | 3;
       const prevStars = state.levelStars[state.levelIndex] ?? 0;
@@ -181,8 +197,9 @@ export const useRunStore = create<RunState>((set, get) => ({
           ...state.levelBestScores,
           [state.levelIndex]: nextBest,
         },
+        levelBestClearTimes: nextLevelBestClearTimes,
+        totalClearTimeSec,
         levelStars: nextLevelStars,
-        bestWpm: Math.max(state.bestWpm, wpm),
         totalCorrectChars: state.totalCorrectChars + correctChars,
         totalKeystrokes: state.totalKeystrokes + keystrokes,
         highestUnlocked: Math.min(30, Math.max(state.highestUnlocked, state.levelIndex + 1)),

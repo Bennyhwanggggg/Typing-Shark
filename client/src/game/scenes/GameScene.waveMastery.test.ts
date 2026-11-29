@@ -524,7 +524,7 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     }
   });
 
-  it('computes monotonic bathymetric depth across all 6 zones (0m -> 4000m) and accurate 1–3 Star Mastery + persistence', () => {
+  it('computes monotonic bathymetric depth across all 6 zones (0m -> 4000m) and accurate Clear-Time + Precision 1–3 Star Mastery + persistence', () => {
     expect(computeLevelDepthMeters(1, 0)).toBe(0);
     expect(computeLevelDepthMeters(5, 1)).toBe(15);
     expect(computeLevelDepthMeters(10, 1)).toBe(40);
@@ -533,24 +533,24 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     expect(computeLevelDepthMeters(25, 1)).toBe(1000);
     expect(computeLevelDepthMeters(30, 1)).toBe(4000);
 
-    // 3★ Flawless (+600 accuracy + WPM bonus)
+    // 3★ Flawless (+600 accuracy + Time Bonus when <= 3★ par clear time)
     const m3 = calculateStageMastery({
       combatScore: 200,
-      wpm: 40,
+      clearTimeSec: 18.0,
       accuracy: 1.0,
       charsTyped: 20,
       livesRemaining: 3,
-      levelNumber: 1, // Zone 1, targetWpm = 15
+      levelNumber: 1, // Zone 1, 3★ par <= 23s, 2★ par <= 34s
     });
     expect(m3.stars).toBe(3);
     expect(m3.accuracyBonus).toBe(600);
-    expect(m3.wpmBonus).toBe(200); // 40 * 5 * 1
-    expect(m3.totalScore).toBe(1000);
+    expect(m3.timeBonus).toBeGreaterThanOrEqual(250);
+    expect(m3.totalScore).toBe(200 + 600 + m3.timeBonus);
 
-    // 2★ when lives lost (< 3 lives) even at >=95% accuracy (+250 precision bonus)
+    // 2★ when clear time is between 3★ and 2★ par with >=95% accuracy (+250 precision bonus)
     const m2 = calculateStageMastery({
       combatScore: 200,
-      wpm: 40,
+      clearTimeSec: 28.0,
       accuracy: 0.96,
       charsTyped: 25,
       livesRemaining: 2,
@@ -558,14 +558,15 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     });
     expect(m2.stars).toBe(2);
     expect(m2.accuracyBonus).toBe(250);
+    expect(m2.timeBonus).toBeGreaterThanOrEqual(100);
 
-    // 1★ when below 90% accuracy and below targetWpm
+    // 1★ when accuracy is below 90% even with a fast clear time (accuracy gating!)
     const m1 = calculateStageMastery({
       combatScore: 200,
-      wpm: 10,
+      clearTimeSec: 17.5,
       accuracy: 0.82,
       charsTyped: 25,
-      livesRemaining: 1,
+      livesRemaining: 3,
       levelNumber: 1,
     });
     expect(m1.stars).toBe(1);
@@ -574,20 +575,78 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     // Backward-compatible localStorage loading & upgrade-only star persistence
     localStorage.setItem(
       LEGACY_RUN_STORAGE_KEY,
-      JSON.stringify({ state: { levelStars: { '1': 2, '99': 5 }, highestUnlocked: 6 }, version: 0 }),
+      JSON.stringify({
+        state: { levelStars: { '1': 2, '99': 5 }, highestUnlocked: 6, bestWpm: 64.2 },
+        version: 0,
+      }),
     );
     const meta = loadPersistedRunMeta();
     expect(meta.levelStars).toEqual({ 1: 2 });
     expect(meta.highestUnlocked).toBe(6);
 
     useRunStore.getState().setLevelIndex(1);
-    useRunStore.getState().recordLevelWin(400, 30, 20, 20, 3);
+    useRunStore.getState().recordLevelWin(400, 18.2, 20, 20, 3);
     expect(useRunStore.getState().levelStars[1]).toBe(3);
 
     // Replaying with 1★ must NOT downgrade earned 3★, and startRun() preserves levelStars
-    useRunStore.getState().recordLevelWin(200, 10, 15, 20, 1);
+    useRunStore.getState().recordLevelWin(200, 42.0, 15, 20, 1);
     expect(useRunStore.getState().levelStars[1]).toBe(3);
     useRunStore.getState().startRun();
     expect(useRunStore.getState().levelStars[1]).toBe(3);
+  });
+
+  it('does NOT inflate clearTimeSec when browser tab hides and Phaser time.now jumps ahead by +15s', () => {
+    const scoreEvents: Array<{ clearTimeSec: number }> = [];
+    const onScore = (p: { clearTimeSec: number }) => scoreEvents.push(p);
+    eventBus.on('match:scoreChanged', onScore);
+
+    try {
+      const scene = new GameScene();
+      scene.init({
+        level: {
+          id: 'level-1',
+          name: 'Surface Shallows 1',
+          durationSeconds: 60,
+          spawnRate: 0.46,
+          fishQuota: 5,
+          baseSpeed: 54,
+          maxActive: 2,
+          words: ['sea', 'fin', 'oar', 'bay', 'ray'],
+        },
+      });
+      let fakeNow = 1000;
+      attachFakePhaserScene(scene, 1000);
+      Object.defineProperty(scene.time, 'now', {
+        get: () => fakeNow,
+      });
+      scene.create();
+
+      // Advance 1.0s of active play (20 frames * 50ms)
+      for (let i = 0; i < 20; i++) {
+        fakeNow += 50;
+        scene.update(fakeNow, 50);
+      }
+
+      // Simulate user hiding browser tab for 15.0 seconds without pressing Escape:
+      // RAF freezes during hidden interval, then resumes with time.now jumping +15,016ms!
+      fakeNow += 15_016;
+      scene.update(fakeNow, 15_016);
+
+      // Step 3 * 50ms more (reaching next 100ms throttled scoreChanged boundary at 1.20s)
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+
+      const latest = scoreEvents[scoreEvents.length - 1];
+      expect(latest).toBeDefined();
+      // 20*50ms + clamped 50ms + 3*50ms = 1.20s emitted on 100ms boundary, NEVER ~16.2s!
+      expect(latest.clearTimeSec).toBeCloseTo(1.20, 2);
+      expect(latest.clearTimeSec).toBeLessThan(2.0);
+    } finally {
+      eventBus.off('match:scoreChanged', onScore);
+    }
   });
 });

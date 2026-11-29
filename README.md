@@ -11,7 +11,7 @@ A browser-based typing arcade game inspired by the classic *Typing Shark*. Sea c
 
 - **100% Static TypeScript SPA (`client/`)** — Vite 5 + React 18 + TypeScript 5 + **Phaser 3** + Zustand. Zero backend server required to run locally or on **GitHub Pages**.
 - **Deterministic 30-Level Campaign (`client/src/catalog/`)** — 2,301 curated unique English words (`SHORT`, `MEDIUM`, `LONG`, `XLONG`) partitioned deterministically across 30 levels (*Surface Shallows* 1–10, *Reef Run* 11–20, *Twilight Trench* 21–30) with strict cross-level word uniqueness, culminating in a **Megalodon Final Boss** deflection duel.
-- **High-Score Leaderboard (`client/src/leaderboard/`)** — Persists top local runs (`score`, `WPM`, `accuracy`, `maxLevel`, `date`) in `localStorage` behind an async `LeaderboardRepository` interface ready for Phase 2 **Cloudflare Workers + D1** global leaderboards and **Cloudflare Durable Objects** multiplayer races.
+- **High-Score Leaderboard (`client/src/leaderboard/`)** — Persists top local runs (`score`, `clearTimeSec`, `accuracy`, `maxLevel`, `date`) in `localStorage` (backwards-compatible with pre-existing saved entries) behind an async `LeaderboardRepository` interface ready for Phase 2 **Cloudflare Workers + D1** global leaderboards and **Cloudflare Durable Objects** multiplayer races.
 - **Specs & Architecture (`product_specs/`, `architecture/`, `AGENTS.md`, `CI_CD.md`)** — Full product design, deployment plan, CI/CD pipeline, and agent engineering harness (`.agents/`).
 
 ---

@@ -28,7 +28,7 @@ vi.mock('./game/PhaserGame', () => ({
   }: {
     level: { id: string; name: string };
     active?: boolean;
-    onEnd: (r: { won: boolean; score: number; wpm: number; accuracy: number }) => void;
+    onEnd: (r: { won: boolean; score: number; clearTimeSec: number; accuracy: number }) => void;
   }) => {
     if (active === false) {
       return <div data-testid="phaser-paused-warm" data-level={level.id} />;
@@ -37,7 +37,7 @@ vi.mock('./game/PhaserGame', () => ({
       <div data-testid="phaser-active" data-level={level.id}>
         <button
           type="button"
-          onClick={() => onEnd({ won: true, score: 600, wpm: 62, accuracy: 0.96 })}
+          onClick={() => onEnd({ won: true, score: 600, clearTimeSec: 28.4, accuracy: 0.96 })}
         >
           Trigger Level Win
         </button>

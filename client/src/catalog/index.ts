@@ -31,11 +31,20 @@ export {
   ZONE_PROFILES,
   getZoneProfileForLevel,
   computeLevelDepthMeters,
-  getTargetWpmForLevel,
   getAllowedCreaturesForLevel,
   splitQuotaAcrossWaves,
   buildWaveScript,
 } from './waveScripts';
+
+export {
+  TWO_STAR_MIN_ACCURACY,
+  THREE_STAR_MIN_ACCURACY,
+  formatClearTime,
+  formatParTime,
+  computeStarTargetsFromLevel,
+  getStarTargetsForLevel,
+  getBossStarTargets,
+} from './starTargets';
 
 export {
   LevelRepository,

@@ -26,41 +26,85 @@ export function compareLeaderboardEntries(
   const bossDiff = (b.defeatedBoss ? 1 : 0) - (a.defeatedBoss ? 1 : 0);
   if (bossDiff !== 0) return bossDiff;
   if (b.maxLevel !== a.maxLevel) return b.maxLevel - a.maxLevel;
-  if (b.wpm !== a.wpm) return b.wpm - a.wpm;
   if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
+  if (
+    typeof a.clearTimeSec === 'number' &&
+    a.clearTimeSec > 0 &&
+    typeof b.clearTimeSec === 'number' &&
+    b.clearTimeSec > 0 &&
+    a.clearTimeSec !== b.clearTimeSec
+  ) {
+    return a.clearTimeSec - b.clearTimeSec;
+  }
   return b.date.localeCompare(a.date);
 }
 
-function isValidEntry(raw: unknown): raw is LeaderboardEntry {
-  if (!raw || typeof raw !== 'object') return false;
+/**
+ * Parses and normalizes both current `LeaderboardEntry` records (with `clearTimeSec`)
+ * and legacy `localStorage` records (which lacked `clearTimeSec` and stored a legacy
+ * speed field) without throwing or dropping valid saved runs.
+ */
+function parseStoredEntry(raw: unknown): LeaderboardEntry | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const candidate = raw as Record<string, unknown>;
-  return (
-    typeof candidate.runId === 'string' &&
-    candidate.runId.length > 0 &&
-    typeof candidate.score === 'number' &&
-    Number.isFinite(candidate.score) &&
-    typeof candidate.wpm === 'number' &&
-    Number.isFinite(candidate.wpm) &&
-    typeof candidate.accuracy === 'number' &&
-    Number.isFinite(candidate.accuracy) &&
-    typeof candidate.maxLevel === 'number' &&
-    Number.isFinite(candidate.maxLevel) &&
-    typeof candidate.date === 'string' &&
-    candidate.date.length > 0
-  );
+  if (
+    typeof candidate.runId !== 'string' ||
+    candidate.runId.length === 0 ||
+    typeof candidate.score !== 'number' ||
+    !Number.isFinite(candidate.score) ||
+    typeof candidate.accuracy !== 'number' ||
+    !Number.isFinite(candidate.accuracy) ||
+    typeof candidate.maxLevel !== 'number' ||
+    !Number.isFinite(candidate.maxLevel) ||
+    typeof candidate.date !== 'string' ||
+    candidate.date.length === 0
+  ) {
+    return null;
+  }
+
+  const clearTimeSec =
+    typeof candidate.clearTimeSec === 'number' &&
+    Number.isFinite(candidate.clearTimeSec) &&
+    candidate.clearTimeSec >= 0
+      ? Number(candidate.clearTimeSec.toFixed(1))
+      : undefined;
+
+  const entry: LeaderboardEntry = {
+    runId: candidate.runId,
+    playerName:
+      typeof candidate.playerName === 'string' && candidate.playerName.trim().length > 0
+        ? candidate.playerName.trim()
+        : 'Diver',
+    score: Math.max(0, Math.round(candidate.score)),
+    accuracy: Math.min(1, Math.max(0, candidate.accuracy)),
+    maxLevel: Math.min(30, Math.max(1, Math.round(candidate.maxLevel))),
+    defeatedBoss: Boolean(candidate.defeatedBoss),
+    date: candidate.date,
+  };
+  if (clearTimeSec !== undefined) {
+    entry.clearTimeSec = clearTimeSec;
+  }
+  return entry;
 }
 
 function normalizeEntry(input: NewLeaderboardEntry): LeaderboardEntry {
-  return {
+  const entry: LeaderboardEntry = {
     runId: input.runId && input.runId.trim().length > 0 ? input.runId : createRunId(),
     playerName: input.playerName?.trim() || 'Diver',
     score: Math.max(0, Math.round(input.score)),
-    wpm: Math.max(0, Number(input.wpm.toFixed(1))),
     accuracy: Math.min(1, Math.max(0, input.accuracy)),
     maxLevel: Math.min(30, Math.max(1, Math.round(input.maxLevel))),
     defeatedBoss: Boolean(input.defeatedBoss),
     date: input.date ?? new Date().toISOString(),
   };
+  if (
+    typeof input.clearTimeSec === 'number' &&
+    Number.isFinite(input.clearTimeSec) &&
+    input.clearTimeSec >= 0
+  ) {
+    entry.clearTimeSec = Number(input.clearTimeSec.toFixed(1));
+  }
+  return entry;
 }
 
 function resolveDefaultStorage(): StorageLike | null {
@@ -104,7 +148,12 @@ export class LocalStorageLeaderboardRepository implements LeaderboardRepository 
       if (!raw) return [];
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(isValidEntry).sort(compareLeaderboardEntries);
+      const valid: LeaderboardEntry[] = [];
+      for (const item of parsed) {
+        const entry = parseStoredEntry(item);
+        if (entry) valid.push(entry);
+      }
+      return valid.sort(compareLeaderboardEntries);
     } catch {
       return [...this.memoryFallback];
     }
@@ -137,15 +186,26 @@ export class LocalStorageLeaderboardRepository implements LeaderboardRepository 
     if (existingIdx >= 0) {
       const prev = existingList[existingIdx];
       const nextScore = Math.max(prev.score, incoming.score);
+      const nextClearTimeSec =
+        incoming.clearTimeSec !== undefined
+          ? incoming.maxLevel > prev.maxLevel || incoming.score >= prev.score
+            ? incoming.clearTimeSec
+            : (prev.clearTimeSec ?? incoming.clearTimeSec)
+          : prev.clearTimeSec;
+
       saved = {
         ...prev,
         ...incoming,
         score: nextScore,
-        wpm: Math.max(prev.wpm, incoming.wpm),
         accuracy: incoming.score >= prev.score ? incoming.accuracy : prev.accuracy,
         maxLevel: Math.max(prev.maxLevel, incoming.maxLevel),
         defeatedBoss: Boolean(prev.defeatedBoss || incoming.defeatedBoss),
       };
+      if (nextClearTimeSec !== undefined) {
+        saved.clearTimeSec = nextClearTimeSec;
+      } else {
+        delete saved.clearTimeSec;
+      }
       existingList[existingIdx] = saved;
     } else {
       saved = incoming;

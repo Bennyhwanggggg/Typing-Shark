@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Menu } from './ui/Menu';
 import { HUD } from './ui/HUD';
 import { GameOver } from './ui/GameOver';
-import { WinScreen } from './ui/WinScreen';
+import { WinScreen, formatStarGlyphs } from './ui/WinScreen';
 import { DiveTransition } from './ui/DiveTransition';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { BonusSummaryModal } from './ui/BonusSummaryModal';
@@ -15,6 +15,7 @@ import {
   isBonusMilestoneLevel,
 } from './game/systems/ClamBonus';
 import { calculateStageMastery } from './game/systems/ScoringSystem';
+import { formatClearTime, formatParTime } from './catalog/starTargets';
 import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
@@ -44,8 +45,10 @@ const FINAL_LEVEL = 30;
 interface MatchResult {
   won: boolean;
   score: number;
-  wpm: number;
+  clearTimeSec: number;
   accuracy: number;
+  charsCorrect?: number;
+  charsTyped?: number;
   livesRemaining?: number;
   mastery?: StageMasteryBreakdown;
 }
@@ -54,10 +57,10 @@ export interface WinResult {
   levelName: string;
   levelNumber: number;
   earnedThisLevel: number;
-  wpm: number;
+  clearTimeSec: number;
   accuracy: number;
   runTotalScore: number;
-  bestWpm: number;
+  totalClearTimeSec: number;
   cumulativeAccuracy: number;
   stars: 1 | 2 | 3;
   mastery?: StageMasteryBreakdown;
@@ -80,6 +83,22 @@ interface CompletedBonusState {
   summary: BonusStageSummary;
   runTotalScore: number;
   nextLevelNumber: number | null;
+}
+
+function resolveKeystrokes(r: MatchResult): { correct: number; typed: number } {
+  if (typeof r.charsTyped === 'number' && r.charsTyped >= 0) {
+    const typed = Math.round(r.charsTyped);
+    const correct =
+      typeof r.charsCorrect === 'number'
+        ? Math.min(typed, Math.max(0, Math.round(r.charsCorrect)))
+        : Math.round(typed * r.accuracy);
+    return { correct, typed };
+  }
+  const fallbackTyped = r.score > 0 ? Math.max(1, Math.round(r.score / 25)) : 0;
+  return {
+    correct: Math.round(fallbackTyped * r.accuracy),
+    typed: fallbackTyped,
+  };
 }
 
 export function App() {
@@ -153,21 +172,23 @@ export function App() {
     // Guard against ghost callbacks if the player already quit to Menu or left 'playing'.
     if (appStateRef.current !== 'playing') return;
 
-    const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
-    const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
+    const { correct, typed } = resolveKeystrokes(r);
 
     if (r.won) {
-      const fallbackStars = calculateStageMastery({
-        combatScore: r.score,
-        wpm: r.wpm,
-        accuracy: r.accuracy,
-        livesRemaining: r.livesRemaining ?? 3,
-        levelNumber: runLevelIndex,
-      }).stars;
-      const earnedStars = r.mastery?.stars ?? fallbackStars;
+      const resolvedMastery =
+        r.mastery ??
+        calculateStageMastery({
+          combatScore: r.score,
+          clearTimeSec: r.clearTimeSec,
+          accuracy: r.accuracy,
+          charsTyped: r.charsTyped,
+          livesRemaining: r.livesRemaining ?? 3,
+          levelNumber: runLevelIndex,
+        });
+      const earnedStars = resolvedMastery.stars;
 
       // GameScene folds mastery bonuses into r.score once, avoiding double-counting.
-      recordLevelWin(r.score, r.wpm, approxCorrect, approxKeystrokes, earnedStars);
+      recordLevelWin(r.score, r.clearTimeSec, correct, typed, earnedStars);
       const updatedRun = useRunStore.getState();
       const cumAcc = updatedRun.cumulativeAccuracy();
 
@@ -175,18 +196,18 @@ export function App() {
         levelName: level?.name ?? '',
         levelNumber: runLevelIndex,
         earnedThisLevel: r.score,
-        wpm: r.wpm,
+        clearTimeSec: r.clearTimeSec,
         accuracy: r.accuracy,
         runTotalScore: updatedRun.score,
-        bestWpm: updatedRun.bestWpm,
+        totalClearTimeSec: updatedRun.totalClearTimeSec,
         cumulativeAccuracy: cumAcc,
         stars: earnedStars,
-        mastery: r.mastery,
+        mastery: resolvedMastery,
       };
       void leaderboardService.recordRun({
         runId: updatedRun.runId,
         score: wr.runTotalScore,
-        wpm: wr.bestWpm,
+        clearTimeSec: wr.totalClearTimeSec,
         accuracy: wr.cumulativeAccuracy,
         maxLevel: Math.max(wr.levelNumber, Object.keys(updatedRun.levelBestScores).length),
       });
@@ -198,16 +219,16 @@ export function App() {
       const stateSnapshot = useRunStore.getState();
       const prevLevelBest = stateSnapshot.levelBestScores[runLevelIndex] ?? 0;
       const unbankedDelta = Math.max(0, r.score - prevLevelBest);
-      const totalKeys = stateSnapshot.totalKeystrokes + approxKeystrokes;
+      const totalKeys = stateSnapshot.totalKeystrokes + typed;
       const blendedAccuracy =
         totalKeys > 0
-          ? (stateSnapshot.totalCorrectChars + approxCorrect) / totalKeys
+          ? (stateSnapshot.totalCorrectChars + correct) / totalKeys
           : r.accuracy;
 
       void leaderboardService.recordRun({
         runId: stateSnapshot.runId,
         score: stateSnapshot.score + unbankedDelta,
-        wpm: Math.max(stateSnapshot.bestWpm, r.wpm),
+        clearTimeSec: stateSnapshot.totalClearTimeSec + Math.max(0, r.clearTimeSec),
         accuracy: blendedAccuracy,
         maxLevel: Math.max(runLevelIndex, stateSnapshot.highestUnlocked),
       });
@@ -221,19 +242,31 @@ export function App() {
   const handleBossEnd = (r: MatchResult) => {
     if (appStateRef.current !== 'boss') return;
 
-    const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
-    const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
+    const { correct, typed } = resolveKeystrokes(r);
     const stateSnapshot = useRunStore.getState();
-    const totalKeys = stateSnapshot.totalKeystrokes + approxKeystrokes;
+    const totalKeys = stateSnapshot.totalKeystrokes + typed;
     const blendedAccuracy =
       totalKeys > 0
-        ? (stateSnapshot.totalCorrectChars + approxCorrect) / totalKeys
+        ? (stateSnapshot.totalCorrectChars + correct) / totalKeys
         : r.accuracy;
+
+    const bossMastery = r.won
+      ? (r.mastery ??
+        calculateStageMastery({
+          combatScore: r.score,
+          clearTimeSec: r.clearTimeSec,
+          accuracy: r.accuracy,
+          charsTyped: r.charsTyped,
+          livesRemaining: r.livesRemaining ?? 3,
+          levelNumber: FINAL_LEVEL,
+          isBoss: true,
+        }))
+      : undefined;
 
     void leaderboardService.recordRun({
       runId: stateSnapshot.runId,
       score: stateSnapshot.score + r.score,
-      wpm: Math.max(stateSnapshot.bestWpm, r.wpm),
+      clearTimeSec: stateSnapshot.totalClearTimeSec + Math.max(0, r.clearTimeSec),
       accuracy: blendedAccuracy,
       maxLevel: FINAL_LEVEL,
       defeatedBoss: r.won,
@@ -241,7 +274,7 @@ export function App() {
 
     resetMatch();
     if (r.won) {
-      setGameOverResult(r);
+      setGameOverResult({ ...r, mastery: bossMastery });
       setAppState('champion');
     } else {
       setGameOverResult(r);
@@ -324,7 +357,7 @@ export function App() {
       void leaderboardService.recordRun({
         runId: updatedRun.runId,
         score: updatedRun.score,
-        wpm: updatedRun.bestWpm,
+        clearTimeSec: updatedRun.totalClearTimeSec,
         accuracy: updatedRun.cumulativeAccuracy(),
         maxLevel: Math.max(updatedRun.levelIndex, updatedRun.highestUnlocked),
       });
@@ -612,17 +645,115 @@ export function App() {
   }
 
   if (appState === 'champion' && gameOverResult) {
+    const bossMastery =
+      gameOverResult.mastery ??
+      calculateStageMastery({
+        combatScore: gameOverResult.score,
+        clearTimeSec: gameOverResult.clearTimeSec,
+        accuracy: gameOverResult.accuracy,
+        livesRemaining: gameOverResult.livesRemaining ?? 3,
+        levelNumber: FINAL_LEVEL,
+        isBoss: true,
+      });
+
     return (
-      <div className="menu">
+      <div className="menu" style={{ gap: '0.7rem' }}>
         <h1>🏆👑 CHAMPION!</h1>
-        <p style={{ opacity: 0.85 }}>
+        <p style={{ opacity: 0.85, margin: 0 }}>
           You defeated the Megalodon and conquered all 30 levels of the deep.
         </p>
-        <table style={{ margin: '1rem auto', textAlign: 'right' }}>
+
+        <div
+          data-testid="boss-stars"
+          aria-label={`${bossMastery.stars} of 3 stars`}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '0.28rem',
+            padding: '0.55rem 1.25rem',
+            borderRadius: '10px',
+            background: 'rgba(12, 36, 72, 0.82)',
+            border: '1px solid rgba(255, 209, 102, 0.45)',
+            minWidth: 'min(92vw, 430px)',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '1.85rem',
+              letterSpacing: '0.2em',
+              color: '#ffd166',
+              textShadow: '0 0 12px rgba(255, 209, 102, 0.45)',
+            }}
+          >
+            {formatStarGlyphs(bossMastery.stars)}
+          </span>
+          <span style={{ fontSize: '0.8rem', color: '#bae6fd' }}>
+            {bossMastery.stars} / 3 Boss Mastery Stars
+          </span>
+          <div
+            data-testid="boss-star-criteria"
+            style={{
+              width: '100%',
+              paddingTop: '0.3rem',
+              borderTop: '1px solid rgba(148, 163, 184, 0.22)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.16rem',
+              fontSize: '0.75rem',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#86efac' }}>
+              <span>★ Defeat Megalodon</span>
+              <strong>✓ Earned</strong>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                color: bossMastery.stars >= 2 ? '#86efac' : '#cbd5e1',
+              }}
+            >
+              <span>
+                ★★ Time ≤ {formatParTime(bossMastery.twoStarMaxClearSec)} &amp; Precision ≥{' '}
+                {Math.round(bossMastery.twoStarMinAccuracy * 100)}%
+              </span>
+              <strong>
+                Time {bossMastery.metTwoStarTime ? '✓' : '✗'} · Acc{' '}
+                {bossMastery.metTwoStarAccuracy ? '✓' : '✗'}
+              </strong>
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                color: bossMastery.stars >= 3 ? '#fde68a' : '#cbd5e1',
+              }}
+            >
+              <span>
+                ★★★ Time ≤ {formatParTime(bossMastery.threeStarMaxClearSec)} &amp; Precision ≥{' '}
+                {Math.round(bossMastery.threeStarMinAccuracy * 100)}%
+              </span>
+              <strong>
+                Time {bossMastery.metThreeStarTime ? '✓' : '✗'} · Acc{' '}
+                {bossMastery.metThreeStarAccuracy ? '✓' : '✗'}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <table style={{ margin: '0.35rem auto', textAlign: 'right' }}>
           <tbody>
             <tr>
-              <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss WPM</td>
-              <td style={{ padding: '0.25rem 1rem' }}>{gameOverResult.wpm.toFixed(1)}</td>
+              <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss Score</td>
+              <td style={{ padding: '0.25rem 1rem', fontWeight: 'bold' }}>{gameOverResult.score}</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss Clear Time</td>
+              <td style={{ padding: '0.25rem 1rem' }}>
+                {formatClearTime(gameOverResult.clearTimeSec)}
+              </td>
             </tr>
             <tr>
               <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss Accuracy</td>

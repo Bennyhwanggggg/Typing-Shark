@@ -30,10 +30,10 @@
 The frontend `LeaderboardRepository` (`client/src/leaderboard/types.ts`) already models the exact payload shape required by D1:
 
 ### Endpoints
-- `GET /api/leaderboard?limit=10` — returns the top `N` `LeaderboardEntry` records ordered by `score DESC, defeated_boss DESC, max_level DESC, wpm DESC`.
+- `GET /api/leaderboard?limit=10` — returns the top `N` `LeaderboardEntry` records ordered by `score DESC, defeated_boss DESC, max_level DESC, accuracy DESC, clear_time_sec ASC`.
 - `POST /api/leaderboard` — validates and upserts a `NewLeaderboardEntry` by `runId`:
-  - Rejects implausible metrics (`score < 0`, `wpm > 300`, `accuracy < 0 || accuracy > 1`, `maxLevel < 1 || maxLevel > 30`).
-  - Upserts on `run_id` keeping `MAX(score)`, `MAX(wpm)`, `MAX(max_level)`, and `MAX(defeated_boss)` so a single campaign run updates in place as the player clears levels.
+  - Rejects implausible metrics (`score < 0`, `clearTimeSec < 0`, `accuracy < 0 || accuracy > 1`, `maxLevel < 1 || maxLevel > 30`).
+  - Upserts on `run_id` keeping `MAX(score)`, latest/best `clear_time_sec`, `MAX(max_level)`, and `MAX(defeated_boss)` so a single campaign run updates in place as the player clears levels.
 
 ### CORS Policy
 - `Access-Control-Allow-Origin`: locked to the production GitHub Pages origin (plus `http://localhost:5173` / `http://localhost:4173` in dev environments).
