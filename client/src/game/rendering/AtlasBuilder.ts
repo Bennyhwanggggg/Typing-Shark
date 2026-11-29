@@ -33,7 +33,58 @@ export const SHARED_FX_FRAMES = [
 
 export type SharedFxFrame = (typeof SHARED_FX_FRAMES)[number];
 
-export const DIVER_PART_FRAMES = ['diver_torso', 'diver_fin'] as const;
+export const DIVER_PART_FRAMES = [
+  'diver_torso',
+  'diver_leg_back',
+  'diver_leg_front',
+  'diver_fin_back',
+  'diver_fin',
+  'diver_speargun',
+] as const;
+
+export const DIVER_JOINT_SPEC = {
+  torso: {
+    w: 86,
+    h: 56,
+    hipX: 26,
+    hipY: 31.5,
+    hipSocketRadius: 12.2,
+    shoulderX: 56,
+    shoulderY: 30.5,
+    shoulderSocketRadius: 6.8,
+    regulatorX: 73.5,
+    regulatorY: 26,
+    packX: 41,
+    packY: 14,
+  },
+  leg: {
+    w: 50,
+    h: 26,
+    hipOriginX: 38,
+    hipOriginY: 13,
+    hipBallRadius: 11.4,
+    ankleX: 9,
+    ankleY: 13.3,
+    ankleBallRadius: 5.5,
+  },
+  fin: {
+    w: 42,
+    h: 22,
+    ankleOriginX: 35,
+    ankleOriginY: 11,
+    ankleCuffRadius: 5.3,
+    bladeTipX: 2,
+  },
+  speargun: {
+    w: 58,
+    h: 20,
+    shoulderOriginX: 8,
+    shoulderOriginY: 10,
+    shoulderBallRadius: 6.2,
+    spearTipX: 50.5,
+    spearTipY: 10,
+  },
+} as const;
 
 export type SpeciesShapeKind =
   | 'shark'
@@ -359,18 +410,18 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
   },
   {
     key: SPRITE_KEYS.diver,
-    w: 72,
-    h: 44,
+    w: 154,
+    h: 66,
     kind: 'diver',
-    dorsalColor: '#0ea5e9',
+    dorsalColor: '#38bdf8',
     flankColor: '#0284c7',
-    ventralColor: '#0f172a',
+    ventralColor: '#0369a1',
     finColor: '#38bdf8',
     accentColor: '#facc15',
     eyeColor: '#bae6fd',
-    swimAmp: 2.0,
-    swimWaves: 0.6,
-    surgeAmp: 0,
+    swimAmp: 3.4,
+    swimWaves: 0.72,
+    surgeAmp: 0.06,
   },
 ] as const;
 
@@ -417,8 +468,12 @@ const FX_LOGICAL_SIZES: Record<SharedFxFrame, { w: number; h: number }> = {
 };
 
 const DIVER_PART_SIZES: Record<(typeof DIVER_PART_FRAMES)[number], { w: number; h: number }> = {
-  diver_torso: { w: 68, h: 40 },
-  diver_fin: { w: 30, h: 13 },
+  diver_torso: { w: DIVER_JOINT_SPEC.torso.w, h: DIVER_JOINT_SPEC.torso.h },
+  diver_leg_back: { w: DIVER_JOINT_SPEC.leg.w, h: DIVER_JOINT_SPEC.leg.h },
+  diver_leg_front: { w: DIVER_JOINT_SPEC.leg.w, h: DIVER_JOINT_SPEC.leg.h },
+  diver_fin_back: { w: DIVER_JOINT_SPEC.fin.w, h: DIVER_JOINT_SPEC.fin.h },
+  diver_fin: { w: DIVER_JOINT_SPEC.fin.w, h: DIVER_JOINT_SPEC.fin.h },
+  diver_speargun: { w: DIVER_JOINT_SPEC.speargun.w, h: DIVER_JOINT_SPEC.speargun.h },
 };
 
 /**
@@ -748,14 +803,17 @@ function drawPelagicSharkBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasS
   ctx.stroke();
   ctx.restore();
 
-  // 4. Swept pectoral fin (translucent membrane + rays)
+  // 4. Swept pectoral fin (translucent membrane + rays, strictly bounded inside [0, h - 1.5])
+  const pecCtrl1Y = Math.min(cy + bodyH + h * 0.12, h - 3.5);
+  const pecCtrl2Y = Math.min(cy + bodyH + h * 0.17, h - 1.2);
+  const pecTipY = Math.min(cy + bodyH + h * 0.14, h - 1.6);
   ctx.save();
   ctx.fillStyle = spec.finColor;
   ctx.globalAlpha = 0.9;
   ctx.beginPath();
   ctx.moveTo(w * 0.28, cy + bodyH * 0.42);
-  ctx.bezierCurveTo(w * 0.33, cy + bodyH + h * 0.16, w * 0.42, cy + bodyH + h * 0.24, w * 0.46, cy + bodyH + h * 0.20);
-  ctx.bezierCurveTo(w * 0.43, cy + bodyH * 0.95, w * 0.39, cy + bodyH * 0.65, w * 0.37, cy + bodyH * 0.48);
+  ctx.bezierCurveTo(w * 0.33, pecCtrl1Y, w * 0.42, pecCtrl2Y, w * 0.46, pecTipY);
+  ctx.bezierCurveTo(w * 0.43, cy + bodyH * 0.92, w * 0.39, cy + bodyH * 0.65, w * 0.37, cy + bodyH * 0.48);
   ctx.closePath();
   ctx.fill();
   drawFinRays(
@@ -763,7 +821,7 @@ function drawPelagicSharkBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasS
     w * 0.29,
     cy + bodyH * 0.45,
     w * 0.45,
-    cy + bodyH + h * 0.19,
+    Math.max(cy + bodyH * 0.5, pecTipY - 0.8),
     w * 0.36,
     cy + bodyH * 0.48,
     4,
@@ -1282,113 +1340,421 @@ function drawAnglerfishBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpe
   drawCatchlightEye(ctx, w * 0.25, cy - h * 0.14, 2.5, '#082f49', spec.accentColor);
 }
 
-function drawDiverTorsoOnly(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  const cy = h * 0.54;
-  // Scuba cylinder on back
-  const tankGrad = ctx.createLinearGradient(0, cy - 12, 0, cy + 2);
-  tankGrad.addColorStop(0, '#f8fafc');
-  tankGrad.addColorStop(0.5, '#94a3b8');
-  tankGrad.addColorStop(1, '#475569');
-  ctx.fillStyle = tankGrad;
-  ctx.beginPath();
-  ctx.roundRect(w * 0.22, cy - 13, w * 0.30, 8.5, 4);
-  ctx.fill();
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(w * 0.46, cy - 12.5, 3, 7.5);
+function drawDiverTorsoOnly(ctx: CanvasRenderingContext2D): void {
+  const { hipX, hipY, hipSocketRadius } = DIVER_JOINT_SPEC.torso;
 
-  // Sleek streamlined horizontal wetsuit torso + legs stub
-  const suitGrad = ctx.createLinearGradient(0, cy - 8, 0, cy + 12);
-  suitGrad.addColorStop(0, '#38bdf8');
-  suitGrad.addColorStop(0.45, '#0284c7');
-  suitGrad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = suitGrad;
+  // 1. Tucked far-side stabilizing forearm below chest for 3D depth
+  ctx.save();
+  ctx.strokeStyle = '#0369a1';
+  ctx.lineWidth = 5.6;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(w * 0.16, cy + 4);
-  ctx.bezierCurveTo(w * 0.26, cy - 7, w * 0.52, cy - 8, w * 0.66, cy - 2);
-  ctx.bezierCurveTo(w * 0.66, cy + 8, w * 0.45, cy + 11, w * 0.16, cy + 8);
+  ctx.moveTo(52, 35);
+  ctx.quadraticCurveTo(60, 38.5, 67, 35.2);
+  ctx.stroke();
+  ctx.restore();
+
+  // 2. High-visibility yellow aluminum scuba cylinder nestled snugly onto upper back
+  ctx.save();
+  const tankGrad = ctx.createLinearGradient(0, 8, 0, 21.5);
+  tankGrad.addColorStop(0, '#fef9c3');
+  tankGrad.addColorStop(0.28, '#facc15');
+  tankGrad.addColorStop(0.72, '#eab308');
+  tankGrad.addColorStop(1, '#a16207');
+  ctx.fillStyle = tankGrad;
+  ctx.strokeStyle = '#854d0e';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.roundRect(24, 8.2, 30.5, 12.6, 5.8);
+  ctx.fill();
+  ctx.stroke();
+
+  // Slate tank boot cap (left) & chrome DIN valve (right)
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.roundRect(23.5, 8.5, 5.5, 12.0, 4.2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(49.2, 8.8, 2.4, 11.4);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.roundRect(54, 11.2, 5.2, 5.8, 1.8);
+  ctx.fill();
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.arc(56.8, 11.8, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Curved silver low-pressure regulator hose looping into mouthpiece
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(58.5, 13.8);
+  ctx.bezierCurveTo(68, 5.8, 81, 11.4, 74.2, 26.0);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(58.5, 13.6);
+  ctx.bezierCurveTo(68, 5.6, 80.8, 11.2, 74.0, 25.8);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4. Sculptural S-curved swimmer wetsuit torso in high-contrast deep slate-charcoal
+  //    neoprene with luminous cyan dorsal rim & scuba-yellow lateral stripe so the
+  //    body and legs NEVER camouflage into blue ocean water in any depth zone!
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(7.5, hipY + 0.5);
+  ctx.bezierCurveTo(7.5, hipY - 11.2, 15.5, hipY - hipSocketRadius - 0.8, hipX + 4, 19.2);
+  ctx.bezierCurveTo(37, 19.4, 47, 17.2, 59, 18.8);
+  ctx.bezierCurveTo(65.5, 20.2, 67.5, 26.2, 64.5, 34.2);
+  ctx.bezierCurveTo(59.5, 41.0, 45.5, 42.6, hipX + 3, hipY + hipSocketRadius + 0.4);
+  ctx.bezierCurveTo(15.0, hipY + hipSocketRadius + 0.8, 7.5, hipY + 11.2, 7.5, hipY + 0.5);
+  ctx.closePath();
+
+  const suitGrad = ctx.createLinearGradient(0, 17.5, 0, 44);
+  suitGrad.addColorStop(0, '#475569');
+  suitGrad.addColorStop(0.45, '#334155');
+  suitGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = suitGrad;
+  ctx.fill();
+
+  ctx.clip();
+
+  // Sleek cyan dorsal wetsuit panel for bright rim readability in dark abyssal zones
+  ctx.fillStyle = '#0ea5e9';
+  ctx.globalAlpha = 0.88;
+  ctx.beginPath();
+  ctx.moveTo(7, 17);
+  ctx.lineTo(66, 17);
+  ctx.lineTo(66, 26.5);
+  ctx.bezierCurveTo(48, 25.0, 27, 26.8, 7, 28.5);
   ctx.closePath();
   ctx.fill();
 
-  // Cyan wetsuit racing stripe
-  ctx.strokeStyle = '#7dd3fc';
-  ctx.lineWidth = 1.6;
+  // BCD harness straps confined to upper chest
+  ctx.globalAlpha = 0.9;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 2.8;
+  for (const sx of [36.5, 47.5]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, 17.5);
+    ctx.quadraticCurveTo(sx + 1.2, 27.5, sx - 0.4, 38.5);
+    ctx.stroke();
+  }
+
+  // Bold high-visibility scuba-yellow + electric-cyan lateral stripe flowing into hip & thigh!
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(w * 0.22, cy + 3);
-  ctx.quadraticCurveTo(w * 0.44, cy - 1, w * 0.62, cy + 2);
+  ctx.moveTo(8.0, hipY - 0.5);
+  ctx.bezierCurveTo(26, 28.5, 44, 25.8, 60, 27.8);
   ctx.stroke();
 
-  // Hooded head + panoramic diving mask (facing right)
-  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = '#5ffbf1';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(w * 0.68, cy - 4, 8.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f5c6a5';
+  ctx.moveTo(8.0, hipY - 2.4);
+  ctx.bezierCurveTo(26, 26.6, 44, 24.0, 60, 26.0);
+  ctx.stroke();
+
+  // Crisp bright rim outline so silhouette pops against both shallow blue and deep dark water
+  ctx.globalAlpha = 0.72;
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(w * 0.70, cy - 3.5, 6.2, -0.9, 1.1);
+  ctx.moveTo(10, 21.2);
+  ctx.bezierCurveTo(30, 18.8, 46, 18.0, 59, 19.6);
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. Neoprene diving hood + diver profile + glowing cyan panoramic visor + regulator
+  ctx.save();
+  const hoodGrad = ctx.createRadialGradient(65, 18.5, 2, 67, 22.5, 12);
+  hoodGrad.addColorStop(0, '#334155');
+  hoodGrad.addColorStop(0.58, '#0f172a');
+  hoodGrad.addColorStop(1, '#090d16');
+  ctx.fillStyle = hoodGrad;
+  ctx.beginPath();
+  ctx.arc(67.2, 22.5, 10.6, 0, Math.PI * 2);
   ctx.fill();
 
-  const maskGrad = ctx.createLinearGradient(w * 0.67, cy - 8, w * 0.78, cy);
-  maskGrad.addColorStop(0, '#e0f2fe');
-  maskGrad.addColorStop(0.5, '#38bdf8');
+  ctx.fillStyle = '#f5c6a5';
+  ctx.beginPath();
+  ctx.arc(69.8, 23.3, 7.6, -0.85, 1.15);
+  ctx.fill();
+
+  const visorHalo = ctx.createRadialGradient(73.5, 20.0, 1.5, 73.5, 20.0, 11.8);
+  visorHalo.addColorStop(0, 'rgba(126, 249, 255, 0.48)');
+  visorHalo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = visorHalo;
+  ctx.beginPath();
+  ctx.arc(73.5, 20.0, 11.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(57.2, 21.0);
+  ctx.lineTo(67.5, 20.0);
+  ctx.stroke();
+
+  const maskGrad = ctx.createLinearGradient(66.5, 15.0, 79.5, 24.6);
+  maskGrad.addColorStop(0, '#ecfeff');
+  maskGrad.addColorStop(0.38, '#5ffbf1');
+  maskGrad.addColorStop(0.75, '#0ea5e9');
   maskGrad.addColorStop(1, '#0369a1');
   ctx.fillStyle = maskGrad;
   ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 1.1;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(w * 0.67, cy - 7.8, 9.5, 6.8, 2.5);
+  ctx.roundRect(66.5, 15.5, 12.6, 8.8, 3.4);
   ctx.fill();
   ctx.stroke();
 
-  // Regulator hose curving from tank to mouthpiece
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.52, cy - 9);
-  ctx.bezierCurveTo(w * 0.62, cy - 14, w * 0.75, cy - 10, w * 0.74, cy - 1);
-  ctx.stroke();
-
-  // Extended arm & sleek harpoon speargun pointing right
-  ctx.strokeStyle = '#0284c7';
-  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(w * 0.58, cy + 3);
-  ctx.lineTo(w * 0.78, cy + 3);
+  ctx.moveTo(69.0, 17.3);
+  ctx.lineTo(73.5, 17.3);
   ctx.stroke();
 
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#1e293b';
   ctx.beginPath();
-  ctx.moveTo(w * 0.74, cy + 2.5);
-  ctx.lineTo(w * 0.95, cy + 2.5);
-  ctx.stroke();
-
-  // Glowing cyan harpoon spearhead tip
-  ctx.fillStyle = '#7ef9ff';
-  ctx.beginPath();
-  ctx.moveTo(w * 0.99, cy + 2.5);
-  ctx.lineTo(w * 0.92, cy - 1);
-  ctx.lineTo(w * 0.935, cy + 2.5);
-  ctx.lineTo(w * 0.92, cy + 6);
-  ctx.closePath();
+  ctx.arc(73.5, 26.6, 3.1, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(74.2, 26.6, 1.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
-function drawDiverFinOnly(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  const cy = h * 0.5;
-  const finGrad = ctx.createLinearGradient(0, 0, w, 0);
-  finGrad.addColorStop(0, '#38bdf8');
-  finGrad.addColorStop(0.65, '#0284c7');
-  finGrad.addColorStop(1, '#0f172a');
+function drawDiverLeg(
+  ctx: CanvasRenderingContext2D,
+  isBackLeg: boolean,
+): void {
+  const { hipOriginX, hipOriginY, hipBallRadius, ankleX, ankleY, ankleBallRadius } =
+    DIVER_JOINT_SPEC.leg;
+
+  ctx.save();
+  ctx.beginPath();
+  // Muscular full-thickness neoprene thigh (`R = 11.4px`) -> sculpted knee -> thick calf (`R = 5.5px` -> `6.4px` visual)
+  const calfR = ankleBallRadius + 0.9;
+  ctx.arc(hipOriginX, hipOriginY, hipBallRadius, -Math.PI * 0.52, Math.PI * 0.52);
+  ctx.bezierCurveTo(
+    29,
+    hipOriginY + hipBallRadius * 0.96,
+    19.5,
+    20.6,
+    ankleX,
+    ankleY + calfR,
+  );
+  ctx.arc(ankleX, ankleY, calfR, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.bezierCurveTo(
+    19.5,
+    6.2,
+    28.5,
+    hipOriginY - hipBallRadius * 0.96,
+    hipOriginX,
+    hipOriginY - hipBallRadius,
+  );
+  ctx.closePath();
+
+  const legGrad = ctx.createLinearGradient(0, 2, 0, 24);
+  if (isBackLeg) {
+    legGrad.addColorStop(0, '#334155');
+    legGrad.addColorStop(0.55, '#1e293b');
+    legGrad.addColorStop(1, '#0f172a');
+  } else {
+    legGrad.addColorStop(0, '#475569');
+    legGrad.addColorStop(0.5, '#334155');
+    legGrad.addColorStop(1, '#1e293b');
+  }
+  ctx.fillStyle = legGrad;
+  ctx.fill();
+
+  // Crisp cyan rim edge so BOTH front and back legs stay unmistakably visible against blue water!
+  ctx.strokeStyle = isBackLeg ? '#38bdf8' : '#7dd3fc';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  ctx.clip();
+
+  // Continuous high-vis lateral racing stripe connecting hip -> knee -> ankle fin boot!
+  ctx.strokeStyle = isBackLeg ? '#38bdf8' : '#facc15';
+  ctx.lineWidth = isBackLeg ? 2.0 : 2.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(hipOriginX + 8, hipOriginY - 0.5);
+  ctx.quadraticCurveTo(23, 12.2, ankleX - 1, ankleY - 0.3);
+  ctx.stroke();
+
+  if (!isBackLeg) {
+    ctx.strokeStyle = '#5ffbf1';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(hipOriginX + 8, hipOriginY - 2.3);
+    ctx.quadraticCurveTo(23, 10.4, ankleX - 1, ankleY - 2.0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawDiverFinOnly(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  isBackFin = false,
+): void {
+  const { ankleOriginX, ankleOriginY, ankleCuffRadius, bladeTipX } = DIVER_JOINT_SPEC.fin;
+  const cy = w === DIVER_JOINT_SPEC.fin.w ? ankleOriginY : h * 0.5;
+  const cuffX = w === DIVER_JOINT_SPEC.fin.w ? ankleOriginX : w * 0.86;
+  const cuffR = w === DIVER_JOINT_SPEC.fin.w ? ankleCuffRadius + 0.6 : h * 0.34;
+  const tipX = w === DIVER_JOINT_SPEC.fin.w ? bladeTipX : 1.5;
+
+  ctx.save();
+  // Dark neoprene foot-pocket seamlessly transitioning into bright cyan & yellow hydrofoil fin!
+  const finGrad = ctx.createLinearGradient(tipX, 0, cuffX + cuffR, 0);
+  if (isBackFin) {
+    finGrad.addColorStop(0, '#38bdf8');
+    finGrad.addColorStop(0.55, '#0284c7');
+    finGrad.addColorStop(1, '#0f172a');
+  } else {
+    finGrad.addColorStop(0, '#5ffbf1');
+    finGrad.addColorStop(0.42, '#38bdf8');
+    finGrad.addColorStop(0.75, '#1e293b');
+    finGrad.addColorStop(1, '#0f172a');
+  }
+
   ctx.fillStyle = finGrad;
   ctx.beginPath();
-  ctx.moveTo(w * 0.92, cy - 2);
-  ctx.bezierCurveTo(w * 0.60, cy - 5.5, w * 0.22, cy - 6, 1.5, cy - 4.5);
-  ctx.quadraticCurveTo(4, cy, 1.5, cy + 4.5);
-  ctx.bezierCurveTo(w * 0.22, cy + 6, w * 0.60, cy + 5.5, w * 0.92, cy + 2);
+  ctx.arc(cuffX, cy, cuffR, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.bezierCurveTo(cuffX - 8, cy + cuffR * 1.15, w * 0.34, cy + h * 0.45, tipX, cy + h * 0.40);
+  ctx.quadraticCurveTo(tipX + 4.2, cy + 1.2, tipX + 5.2, cy);
+  ctx.quadraticCurveTo(tipX + 4.2, cy - 1.2, tipX, cy - h * 0.40);
+  ctx.bezierCurveTo(w * 0.34, cy - h * 0.45, cuffX - 8, cy - cuffR * 1.15, cuffX, cy - cuffR);
   ctx.closePath();
   ctx.fill();
-  drawFinRays(ctx, w * 0.85, cy - 1.5, 2, cy, w * 0.85, cy + 1.5, 3, 'rgba(224,242,254,0.45)');
+
+  // Bold dark-rubber & scuba-yellow side rails so both fins pop during alternating scissor strokes
+  ctx.strokeStyle = isBackFin ? '#38bdf8' : '#facc15';
+  ctx.lineWidth = isBackFin ? 1.5 : 1.8;
+  ctx.beginPath();
+  ctx.moveTo(cuffX, cy - cuffR * 0.65);
+  ctx.quadraticCurveTo(w * 0.42, cy - h * 0.38, tipX + 0.8, cy - h * 0.36);
+  ctx.moveTo(cuffX, cy + cuffR * 0.65);
+  ctx.quadraticCurveTo(w * 0.42, cy + h * 0.38, tipX + 0.8, cy + h * 0.36);
+  ctx.stroke();
+
+  drawFinRays(
+    ctx,
+    cuffX - 3,
+    cy - cuffR * 0.45,
+    tipX + 2,
+    cy,
+    cuffX - 3,
+    cy + cuffR * 0.45,
+    3,
+    isBackFin ? 'rgba(186,230,253,0.45)' : 'rgba(255,255,255,0.68)',
+  );
+  ctx.restore();
+}
+
+function drawDiverSpeargun(ctx: CanvasRenderingContext2D): void {
+  const { shoulderOriginX, shoulderOriginY, shoulderBallRadius, spearTipX, spearTipY } =
+    DIVER_JOINT_SPEC.speargun;
+
+  ctx.save();
+  // 1. Anodized gunmetal pneumatic speargun stock, handle & power band
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.roundRect(21.5, spearTipY + 0.5, 4.2, 6.2, 1.4);
+  ctx.fill();
+
+  const gunGrad = ctx.createLinearGradient(0, spearTipY - 3, 0, spearTipY + 3);
+  gunGrad.addColorStop(0, '#e2e8f0');
+  gunGrad.addColorStop(0.5, '#64748b');
+  gunGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = gunGrad;
+  ctx.beginPath();
+  ctx.roundRect(19, spearTipY - 2.3, 21.5, 4.2, 1.8);
+  ctx.fill();
+
+  // Yellow muzzle collar & power band
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(36.8, spearTipY - 2.4, 2.8, 4.4);
+
+  // Loaded steel harpoon shaft + glowing electric-cyan barbed tip
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(39.5, spearTipY - 0.2);
+  ctx.lineTo(spearTipX - 3.5, spearTipY - 0.2);
+  ctx.stroke();
+
+  const tipHalo = ctx.createRadialGradient(
+    spearTipX - 2,
+    spearTipY,
+    0.5,
+    spearTipX - 2,
+    spearTipY,
+    7.5,
+  );
+  tipHalo.addColorStop(0, 'rgba(126, 249, 255, 0.65)');
+  tipHalo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = tipHalo;
+  ctx.beginPath();
+  ctx.arc(spearTipX - 2, spearTipY, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#7ef9ff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(spearTipX + 1.0, spearTipY - 0.2);
+  ctx.lineTo(spearTipX - 6.8, spearTipY - 4.0);
+  ctx.lineTo(spearTipX - 4.8, spearTipY - 0.2);
+  ctx.lineTo(spearTipX - 6.8, spearTipY + 3.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 2. Concentric shoulder-socketed wetsuit arm + dark neoprene diving glove
+  const armGrad = ctx.createLinearGradient(0, shoulderOriginY - 6, 0, shoulderOriginY + 6);
+  armGrad.addColorStop(0, '#38bdf8');
+  armGrad.addColorStop(0.55, '#0284c7');
+  armGrad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = armGrad;
+  ctx.beginPath();
+  ctx.arc(shoulderOriginX, shoulderOriginY, shoulderBallRadius, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.bezierCurveTo(13, shoulderOriginY - 5.4, 19, shoulderOriginY - 4.2, 24.5, shoulderOriginY - 2.8);
+  ctx.lineTo(24.5, shoulderOriginY + 3.4);
+  ctx.bezierCurveTo(19, shoulderOriginY + 4.8, 13, shoulderOriginY + 5.6, shoulderOriginX, shoulderOriginY + shoulderBallRadius);
+  ctx.closePath();
+  ctx.fill();
+
+  // Raglan shoulder seam accent + neoprene glove gripping speargun
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(shoulderOriginX + 1.5, shoulderOriginY - 1.5);
+  ctx.lineTo(21.5, shoulderOriginY - 0.8);
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(24.2, shoulderOriginY + 0.5, 3.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawSpeciesBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec): void {
@@ -1423,17 +1789,54 @@ function drawSpeciesBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec):
       drawAnglerfishBody(ctx, spec);
       return;
     case 'diver': {
+      const torsoX = 44;
+      const torsoY = 5;
+      const hipWorldX = torsoX + DIVER_JOINT_SPEC.torso.hipX;
+      const hipWorldY = torsoY + DIVER_JOINT_SPEC.torso.hipY;
+
+      // Back fin + back leg (tucked slightly higher for scissor-kick silhouette)
+      const backLegX = hipWorldX - 1 - DIVER_JOINT_SPEC.leg.hipOriginX;
+      const backLegY = hipWorldY - 4 - DIVER_JOINT_SPEC.leg.hipOriginY;
       ctx.save();
-      ctx.translate(2, 6);
-      drawDiverFinOnly(ctx, 26, 12);
+      ctx.translate(
+        backLegX + DIVER_JOINT_SPEC.leg.ankleX - DIVER_JOINT_SPEC.fin.ankleOriginX,
+        backLegY + DIVER_JOINT_SPEC.leg.ankleY - DIVER_JOINT_SPEC.fin.ankleOriginY,
+      );
+      drawDiverFinOnly(ctx, DIVER_JOINT_SPEC.fin.w, DIVER_JOINT_SPEC.fin.h, true);
       ctx.restore();
       ctx.save();
-      ctx.translate(4, 18);
-      drawDiverFinOnly(ctx, 26, 12);
+      ctx.translate(backLegX, backLegY);
+      drawDiverLeg(ctx, true);
+      ctx.restore();
+
+      // Front fin + front leg (concentrically socketed at hipWorldX, hipWorldY)
+      const frontLegX = hipWorldX - DIVER_JOINT_SPEC.leg.hipOriginX;
+      const frontLegY = hipWorldY + 2 - DIVER_JOINT_SPEC.leg.hipOriginY;
+      ctx.save();
+      ctx.translate(
+        frontLegX + DIVER_JOINT_SPEC.leg.ankleX - DIVER_JOINT_SPEC.fin.ankleOriginX,
+        frontLegY + DIVER_JOINT_SPEC.leg.ankleY - DIVER_JOINT_SPEC.fin.ankleOriginY,
+      );
+      drawDiverFinOnly(ctx, DIVER_JOINT_SPEC.fin.w, DIVER_JOINT_SPEC.fin.h, false);
       ctx.restore();
       ctx.save();
-      ctx.translate(6, 2);
-      drawDiverTorsoOnly(ctx, spec.w - 6, spec.h - 4);
+      ctx.translate(frontLegX, frontLegY);
+      drawDiverLeg(ctx, false);
+      ctx.restore();
+
+      // Wetsuit torso + tank + mask covering both hip balls seamlessly
+      ctx.save();
+      ctx.translate(torsoX, torsoY);
+      drawDiverTorsoOnly(ctx);
+      ctx.restore();
+
+      // Shoulder-socketed speargun arm
+      ctx.save();
+      ctx.translate(
+        torsoX + DIVER_JOINT_SPEC.torso.shoulderX - DIVER_JOINT_SPEC.speargun.shoulderOriginX,
+        torsoY + DIVER_JOINT_SPEC.torso.shoulderY - DIVER_JOINT_SPEC.speargun.shoulderOriginY,
+      );
+      drawDiverSpeargun(ctx);
       ctx.restore();
       return;
     }
@@ -1684,6 +2087,11 @@ export function paintAtlas(ctx: CanvasRenderingContext2D, layout: AtlasLayout = 
     ctx.save();
     ctx.translate(frame.x, frame.y);
     ctx.scale(layout.dpr, layout.dpr);
+    if (typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
+      ctx.beginPath();
+      ctx.rect(0, 0, frame.logicalW, frame.logicalH);
+      ctx.clip();
+    }
 
     if (frame.kind === 'body' && frame.species) {
       drawSpeciesBody(ctx, frame.species);
@@ -1691,9 +2099,17 @@ export function paintAtlas(ctx: CanvasRenderingContext2D, layout: AtlasLayout = 
       drawSpeciesXray(ctx, frame.species);
     } else if (frame.kind === 'diverPart') {
       if (frame.name === 'diver_torso') {
-        drawDiverTorsoOnly(ctx, frame.logicalW, frame.logicalH);
+        drawDiverTorsoOnly(ctx);
+      } else if (frame.name === 'diver_leg_back') {
+        drawDiverLeg(ctx, true);
+      } else if (frame.name === 'diver_leg_front') {
+        drawDiverLeg(ctx, false);
+      } else if (frame.name === 'diver_fin_back') {
+        drawDiverFinOnly(ctx, frame.logicalW, frame.logicalH, true);
       } else if (frame.name === 'diver_fin') {
-        drawDiverFinOnly(ctx, frame.logicalW, frame.logicalH);
+        drawDiverFinOnly(ctx, frame.logicalW, frame.logicalH, false);
+      } else if (frame.name === 'diver_speargun') {
+        drawDiverSpeargun(ctx);
       }
     } else if (frame.kind === 'fx') {
       drawSharedFx(ctx, frame.name as SharedFxFrame, frame.logicalW, frame.logicalH);
