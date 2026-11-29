@@ -116,8 +116,11 @@ export class BossScene extends Phaser.Scene {
     const h = this.scale.height || FALLBACK_HEIGHT;
     this.bossBaseY = h / 2;
 
-    // Zone 6 Hadal Trench backdrop with hydrothermal seafloor vent plumes
-    this.backdrop = new UnderwaterBackdrop(this, { zoneOverride: 6 });
+    // Zone 6 Hadal Trench ocean floor with seabed & hydrothermal vent plumes
+    this.backdrop = new UnderwaterBackdrop(this, {
+      zoneOverride: 6,
+      showSeabed: true,
+    });
 
     this.diver = createDiver(this, DIVER_X, h / 2);
 
@@ -385,6 +388,11 @@ export class BossScene extends Phaser.Scene {
   /** @testOnly — exposes current typedPrefix for Playwright / unit tests. */
   public getTypedPrefixForTest(): string {
     return this.typingSystem.typedPrefix;
+  }
+
+  /** @testOnly — exposes ocean backdrop compositor for seabed/zone verification. */
+  public getBackdropForTest(): UnderwaterBackdrop | undefined {
+    return this.backdrop;
   }
 
   private deflectToBoss(p: Projectile): void {

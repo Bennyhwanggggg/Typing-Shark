@@ -3,6 +3,7 @@ import { Menu } from './ui/Menu';
 import { HUD } from './ui/HUD';
 import { GameOver } from './ui/GameOver';
 import { WinScreen } from './ui/WinScreen';
+import { DiveTransition } from './ui/DiveTransition';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { UnsupportedDevice } from './ui/UnsupportedDevice';
 import { PhaserGame } from './game/PhaserGame';
@@ -15,7 +16,14 @@ import { soundEngine } from './audio';
 import { FALLBACK_LEVEL } from './game/levels';
 import type { Level } from './types/dto';
 
-type AppState = 'menu' | 'playing' | 'win' | 'gameover' | 'boss' | 'champion';
+type AppState =
+  | 'menu'
+  | 'playing'
+  | 'win'
+  | 'diving'
+  | 'gameover'
+  | 'boss'
+  | 'champion';
 
 /** Levels 1–30 are normal; clearing level 30 unlocks the final boss. */
 const FINAL_LEVEL = 30;
@@ -38,16 +46,27 @@ interface WinResult {
   cumulativeAccuracy: number;
 }
 
+interface PendingDive {
+  fromLevel: number;
+  toLevel: number;
+  nextLevel: Level | null;
+  isBossDescent: boolean;
+}
+
 export function App() {
   const [appState, setAppState] = useState<AppState>('menu');
   const [level, setLevel] = useState<Level | null>(null);
   const [matchKey, setMatchKey] = useState(0);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
+  const [pendingDive, setPendingDive] = useState<PendingDive | null>(null);
   const [gameOverResult, setGameOverResult] = useState<MatchResult | null>(null);
   const [lostToBoss, setLostToBoss] = useState(false);
 
   const appStateRef = useRef<AppState>(appState);
   appStateRef.current = appState;
+
+  const pendingDiveRef = useRef<PendingDive | null>(pendingDive);
+  pendingDiveRef.current = pendingDive;
 
   const resetMatch = useMatchStore((s) => s.reset);
 
@@ -88,6 +107,7 @@ export function App() {
   }
 
   const handlePlay = (l: Level) => {
+    setPendingDive(null);
     resetMatch();
     setLevel(l);
     setMatchKey((k) => k + 1);
@@ -126,7 +146,7 @@ export function App() {
 
       setWinResult(wr);
       resetMatch();
-      setAppState(runLevelIndex >= FINAL_LEVEL ? 'boss' : 'win');
+      setAppState('win');
     } else {
       const stateSnapshot = useRunStore.getState();
       const prevLevelBest = stateSnapshot.levelBestScores[runLevelIndex] ?? 0;
@@ -189,9 +209,9 @@ export function App() {
   };
 
   const handleNextLevel = async () => {
-    soundEngine.playDiveDeeper();
+    const fromLevel = runLevelIndex;
     const nextIndex = runLevelIndex + 1;
-    const clampedIndex = Math.min(nextIndex, 30);
+    const clampedIndex = Math.min(nextIndex, FINAL_LEVEL);
     setLevelIndex(clampedIndex);
 
     let nextLevel: Level;
@@ -200,13 +220,47 @@ export function App() {
     } catch {
       nextLevel = { ...FALLBACK_LEVEL, id: `level-${clampedIndex}` };
     }
+    if (appStateRef.current !== 'win') return;
+
+    setPendingDive({
+      fromLevel,
+      toLevel: clampedIndex,
+      nextLevel,
+      isBossDescent: false,
+    });
+    setAppState('diving');
+  };
+
+  const handleDescendToBoss = () => {
+    setPendingDive({
+      fromLevel: FINAL_LEVEL,
+      toLevel: FINAL_LEVEL + 1,
+      nextLevel: null,
+      isBossDescent: true,
+    });
+    setLevel(null);
+    setAppState('diving');
+  };
+
+  const handleDiveComplete = () => {
+    const dive = pendingDiveRef.current;
+    if (appStateRef.current !== 'diving' || !dive) return;
+
+    setPendingDive(null);
     resetMatch();
-    setLevel(nextLevel);
-    setMatchKey((k) => k + 1);
-    setAppState('playing');
+    if (dive.isBossDescent) {
+      setAppState('boss');
+      return;
+    }
+    if (dive.nextLevel) {
+      setLevel(dive.nextLevel);
+      setMatchKey((k) => k + 1);
+      setAppState('playing');
+    }
   };
 
   const handleQuit = () => {
+    setPendingDive(null);
     resetMatch();
     setLevel(null);
     setAppState('menu');
@@ -214,6 +268,7 @@ export function App() {
 
   const handleReplay = () => {
     if (level) {
+      setPendingDive(null);
       resetMatch();
       setMatchKey((k) => k + 1);
       setAppState('playing');
@@ -221,6 +276,7 @@ export function App() {
   };
 
   const handleMenu = () => {
+    setPendingDive(null);
     resetMatch();
     setLevel(null);
     startRun();
@@ -228,6 +284,7 @@ export function App() {
   };
 
   const handleBossDev = () => {
+    setPendingDive(null);
     resetMatch();
     setLevel(null);
     startRun();
@@ -238,12 +295,13 @@ export function App() {
     return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
   }
 
-  // Keep PhaserGame mounted across playing / win / non-boss gameover (NEVER on
-  // menu!) so Next Level and Play Again reuse the warm WebGL context & atlas.
+  // Keep PhaserGame mounted across playing / win / level-dive / non-boss gameover
+  // (NEVER on menu!) so Next Level and Play Again reuse the warm WebGL context & atlas.
   const keepOceanCanvas =
     Boolean(level) &&
     (appState === 'playing' ||
       appState === 'win' ||
+      (appState === 'diving' && !pendingDive?.isBossDescent) ||
       (appState === 'gameover' && !lostToBoss));
 
   if (keepOceanCanvas && level) {
@@ -272,6 +330,10 @@ export function App() {
               zIndex: 30,
               background: 'rgba(5, 16, 34, 0.78)',
               backdropFilter: 'blur(4px)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <WinScreen
@@ -281,7 +343,30 @@ export function App() {
               onReplay={handleReplay}
               onMenu={handleMenu}
             />
+            {runLevelIndex >= FINAL_LEVEL && (
+              <button
+                onClick={handleDescendToBoss}
+                style={{
+                  fontWeight: 'bold',
+                  marginTop: '-1.25rem',
+                  background: '#9a3412',
+                  borderColor: '#fb923c',
+                }}
+              >
+                Descend to Ocean Floor (Final Boss)
+              </button>
+            )}
           </div>
+        )}
+
+        {appState === 'diving' && pendingDive && (
+          <DiveTransition
+            fromLevel={pendingDive.fromLevel}
+            toLevel={pendingDive.toLevel}
+            nextLevelName={pendingDive.nextLevel?.name}
+            isBossDescent={pendingDive.isBossDescent}
+            onComplete={handleDiveComplete}
+          />
         )}
 
         {appState === 'gameover' && gameOverResult && (
@@ -302,6 +387,18 @@ export function App() {
           </div>
         )}
       </div>
+    );
+  }
+
+  if (appState === 'diving' && pendingDive) {
+    return (
+      <DiveTransition
+        fromLevel={pendingDive.fromLevel}
+        toLevel={pendingDive.toLevel}
+        nextLevelName={pendingDive.nextLevel?.name}
+        isBossDescent={pendingDive.isBossDescent}
+        onComplete={handleDiveComplete}
+      />
     );
   }
 
