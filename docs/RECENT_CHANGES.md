@@ -12,6 +12,7 @@ One line per `change_log/` entry, newest first. Read the linked
 
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
 - [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
+- [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
 - [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
 - [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
 - [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0015-levels-v2-backend-word-catalog`](../change_log/0015-levels-v2-backend-word-catalog/change_summary.md) — 0015 — Levels v2: backend word catalog & 30-level generation
 - [`0014-levels-v2-spawn-system-run-store`](../change_log/0014-levels-v2-spawn-system-run-store/change_summary.md) — 0014 — Levels v2: SpawnSystem rewrite + runStore + DTO updates
 - [`0014-levels-v2-spawn-system-and-store`](../change_log/0014-levels-v2-spawn-system-and-store/change_summary.md) — 0014 — Levels v2: SpawnSystem variants + matchStore.fishProcessed
-- [`0013-levels-v2-ui-win-screen`](../change_log/0013-levels-v2-ui-win-screen/change_summary.md) — 0013 — Levels v2: UI flow, WinScreen, and app state changes
 
 ## Git commits (last 20)
 
@@ -37,7 +37,10 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+93e681d  2026-11-29  Merge pull request #29 from Bennyhwanggggg/cursor/diving-background-transition-3bdf
+a3b1946  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
+b4f6682  2026-11-29  feat(ocean): add active diving background, per-level darkening, DiveTransition, and boss seabed
 dff2c53  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 f9b5d26  2026-11-29  Merge pull request #28 from Bennyhwanggggg/cursor/underwater-audio-boss-music-a340
 8595636  2026-11-29  feat(audio): add procedural Web Audio SFX, underwater ambience, and Megalodon boss music
@@ -54,7 +57,4 @@ b98da59  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 05ebb97  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 8faa23f  2026-11-29  Merge pull request #19 from Bennyhwanggggg/cursor/multi-word-prefix-matching-706c
 8419e60  2026-11-29  feat(gameplay): implement multi-word prefix matching across active targets
-5c08e13  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
-2fe6f41  2026-07-18  Merge deploy-ready config for Vercel + Cloud Run
-ec46224  2026-07-18  Make repo deploy-ready for Vercel + Cloud Run (config only)
 ```
