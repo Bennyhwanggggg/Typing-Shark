@@ -81,6 +81,7 @@ export function createShark(
     },
     stopMotion() {
       rig.stopMotion();
+      pill.container.setVisible?.(false);
     },
     destroy() {
       rig.destroy();

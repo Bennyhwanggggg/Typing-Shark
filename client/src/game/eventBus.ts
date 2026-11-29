@@ -19,6 +19,14 @@ export type AudioSfxName =
   | 'champion'
   | 'game_over';
 
+export type AudioSfxPayload =
+  | AudioSfxName
+  | { sfx: AudioSfxName; typedLength?: number };
+
+export function extractAudioSfxName(payload: AudioSfxPayload): AudioSfxName {
+  return typeof payload === 'string' ? payload : payload.sfx;
+}
+
 export type GameEvents = {
   'match:scoreChanged': {
     score: number;
@@ -53,8 +61,21 @@ class EventBus {
     this.listeners.get(event)?.delete(handler as Handler<unknown>);
   }
 
-  emit<K extends keyof GameEvents>(event: K, payload: GameEvents[K]): void {
-    this.listeners.get(event)?.forEach((h) => h(payload));
+  emit(event: 'audio:sfx', payload: AudioSfxPayload): void;
+  emit<K extends keyof GameEvents>(event: K, payload: GameEvents[K]): void;
+  emit<K extends keyof GameEvents>(
+    event: K,
+    payload: GameEvents[K] | AudioSfxPayload,
+  ): void {
+    const normalized =
+      event === 'audio:sfx' && typeof payload === 'string'
+        ? ({ sfx: payload } as GameEvents[K])
+        : (payload as GameEvents[K]);
+    this.listeners.get(event)?.forEach((h) => h(normalized));
+  }
+
+  listenerCount<K extends keyof GameEvents>(event: K): number {
+    return this.listeners.get(event)?.size ?? 0;
   }
 }
 

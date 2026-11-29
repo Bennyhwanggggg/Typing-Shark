@@ -146,7 +146,8 @@ All sprites and FX are generated procedurally at runtime into a synchronous `204
 **Creatures & Spine-Mesh Rig (`CreatureRig.ts`):**
 - Rendered via a 16-slice WebGL `Phaser.GameObjects.Rope` (with automatic `Phaser.GameObjects.Image` fallback in `Phaser.CANVAS` / headless tests).
 - Driven by clamped frame delta (`dtSec <= 0.05 s`), anterior-to-posterior travelling wave `sin(swimPhase - 2π·waves·u)`, and phase-locked `2 * swimPhase` hydrodynamic horizontal surge + decaying knockback impulse.
-- **Mercy Pushback:** When an enemy chomps the diver, a crimson vignette + `6 px` camera shake fires and nearby threats within `140 px` of the diver are pushed back `+90 px`.
+- **X-Ray Skeleton Zap Death:** Completing a creature's final word plate (or discharging Shark Zapper `Space`) immediately detaches the creature from active targets, swaps its frame to `${species}_xray` (with `rope.updateUVs()` + `rope.setDirty()`), and vibrates rapidly (`±4.5 px` at `41–44 Hz`) while shrinking smoothly (`scale 1.0 -> 0.05` over `450 ms`) before vanishing with a puff of rising bubbles.
+- **Creature Bite Lunge, Red Diver Flash & Mercy Pushback:** When an enemy reaches the diver (`x <= 110`), it detaches from active targets and plays a `310 ms` chomp lunge (`scaleX: 1.22, scaleY: 0.86` stretch -> `0.94, 1.15` snap -> fade), while the diver flashes `0xff4444` crimson in 2 subtle pulses over `380 ms` with `-7 px` recoil, a soft perimeter vignette, a subtle `'diver_wounded'` audio cue, and a `+90 px` mercy pushback wave for threats within `140 px`.
 
 **Word pill (`WordPill`):** Stationary integer-aligned label positioned above each creature with zero vertical container bob tween and a fixed left anchor measured once per word so glyphs never twitch horizontally per keystroke. Highlights the closest match in electric cyan (`primary`) and additional prefix matches in warm gold (`candidate`).
 

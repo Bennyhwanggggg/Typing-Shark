@@ -658,17 +658,34 @@ export class CreatureRig {
       const rope = this.view as Phaser.GameObjects.Rope;
       rope.setTintFill?.(false);
       rope.setColors?.(0xffffff);
+      if (enabled) {
+        rope.setAlpha?.(1);
+      }
       rope.setFrame?.(frameName);
-      // Rope only refreshes UVs automatically during anim frame steps; force
+      // R7: Rope only refreshes UVs automatically during anim frame steps; force
       // UV + vertex dirty update immediately on manual frame swap.
       (rope as unknown as { updateUVs?: () => void }).updateUVs?.();
       rope.setDirty?.();
     } else {
       const img = this.view as Phaser.GameObjects.Image;
       img.clearTint?.();
+      if (enabled) {
+        img.setAlpha?.(1);
+      }
       if (img.texture?.key === CREATURES_ATLAS_KEY || !img.texture) {
         img.setFrame?.(frameName);
       }
+    }
+  }
+
+  /**
+   * Drives a high-frequency electric spine micro-shiver while the rig is frozen
+   * in `${species}_xray` mode during zap electrocution.
+   */
+  applyElectricJolt(phaseRad: number): void {
+    this.recoilAmp = Math.sin(phaseRad * 1.35) * 2.2;
+    if (this.mode === 'rope') {
+      this.deformRopePoints();
     }
   }
 

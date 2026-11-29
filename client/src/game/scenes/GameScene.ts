@@ -15,11 +15,14 @@ import { ensureCreatureAtlas } from '../rendering/AtlasBuilder';
 import { clampDeltaSec } from '../rendering/CreatureRig';
 import {
   buildLightningBolt,
+  clearCombatFx,
   drawJaggedLightning,
   emitAtlasSparks,
   fireHarpoonPulse,
+  getActiveCombatFxCounts,
   playDiverChompAndMercyWave,
   playZapperDischarge,
+  stepCombatFx,
 } from '../rendering/CombatFx';
 import { UnderwaterBackdrop } from '../rendering/UnderwaterBackdrop';
 import {
@@ -104,6 +107,7 @@ export class GameScene extends Phaser.Scene {
     // R2 defensive guard: if Phaser auto-started us without data, do nothing.
     if (!data?.level) return;
     this.level = data.level;
+    clearCombatFx(this);
     this.enemies = [];
     this.lives = 3;
     this.paused = false;
@@ -188,6 +192,7 @@ export class GameScene extends Phaser.Scene {
     this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
+      clearCombatFx(this);
       for (const enemy of this.enemies) {
         enemy.destroy();
       }
@@ -221,6 +226,7 @@ export class GameScene extends Phaser.Scene {
 
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
+    stepCombatFx(this, dtSec);
 
     // ── 1. Spawn (including ALL remaining queued armor plates in activeWords) ─
     const activeWords = this.enemies.flatMap((e) =>
@@ -260,8 +266,13 @@ export class GameScene extends Phaser.Scene {
         this.schoolTracker.onMemberReachedDiver(enemy.schoolId);
         this.scoringSystem.onEnemyReachedDiver();
 
-        // Detach biting enemy first, then fire jaw-chomp + crimson shake + +90 px mercy pushback
+        // Detach biting enemy from active targetable list FIRST so TypingSystem
+        // never targets a creature mid-bite, then play 310 ms chomp lunge +
+        // 2-pulse 0xff4444 diver flash + 'diver_wounded' cue + +90 px mercy wave.
         this.enemies.splice(i, 1);
+        this.typingSystem.onEnemyRemoved(removedId, this.enemies);
+        this.syncHighlights();
+
         const diverY =
           this.diver?.container.y ?? (this.scale.height || FALLBACK_HEIGHT) / 2;
         playDiverChompAndMercyWave(
@@ -270,14 +281,10 @@ export class GameScene extends Phaser.Scene {
           diverY,
           enemy,
           this.enemies,
-          this.diver?.rig,
+          this.diver,
         );
-        enemy.destroy();
 
-        this.typingSystem.onEnemyRemoved(removedId, this.enemies);
-        this.syncHighlights();
         this.lives--;
-        eventBus.emit('audio:sfx', { sfx: 'diver_wounded' });
         eventBus.emit('match:livesChanged', { lives: this.lives });
         if (this.lives <= 0) {
           this.endMatch(false);
@@ -741,9 +748,15 @@ export class GameScene extends Phaser.Scene {
     return this.lastBannerText;
   }
 
+  /** @testOnly — exposes active frame-stepped zap/bite/vignette FX counts. */
+  public getActiveCombatFxCountsForTest(): ReturnType<typeof getActiveCombatFxCounts> {
+    return getActiveCombatFxCounts(this);
+  }
+
   private zapEnemyAt(index: number): void {
     const enemy = this.enemies[index];
     this.enemies.splice(index, 1);
+    this.typingSystem.onEnemyRemoved(enemy.id, this.enemies);
     const packOrigin = this.diver?.rig.getPackOrigin() ?? {
       x: DIVER_X - 4,
       y: (this.scale.height || FALLBACK_HEIGHT) / 2 - 8,

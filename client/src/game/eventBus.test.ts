@@ -30,4 +30,20 @@ describe('eventBus', () => {
     eventBus.off('match:ended', h1);
     eventBus.off('match:ended', h2);
   });
+
+  it('tracks listenerCount accurately and supports audio:sfx string or structured payloads', () => {
+    expect(eventBus.listenerCount('audio:sfx')).toBe(0);
+    const onSfx = vi.fn();
+    eventBus.on('audio:sfx', onSfx);
+    expect(eventBus.listenerCount('audio:sfx')).toBe(1);
+
+    eventBus.emit('audio:sfx', 'diver_wounded');
+    eventBus.emit('audio:sfx', { sfx: 'word_zap', typedLength: 5 });
+    expect(onSfx).toHaveBeenCalledTimes(2);
+    expect(onSfx).toHaveBeenNthCalledWith(1, { sfx: 'diver_wounded' });
+    expect(onSfx).toHaveBeenNthCalledWith(2, { sfx: 'word_zap', typedLength: 5 });
+
+    eventBus.off('audio:sfx', onSfx);
+    expect(eventBus.listenerCount('audio:sfx')).toBe(0);
+  });
 });
