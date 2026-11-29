@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0042-species-accurate-swim-animations`](../change_log/0042-species-accurate-swim-animations/change_summary.md) — 0042 — Species-Accurate Multi-Frame Sprite Sheets & Marine Locomotion
 - [`0041-clear-time-and-precision-stars`](../change_log/0041-clear-time-and-precision-stars/change_summary.md) — 0041 — Clear-Time + Precision 1–3 Star Mastery & WPM Removal
 - [`0040-creature-vertical-bounds-enforcement`](../change_log/0040-creature-vertical-bounds-enforcement/change_summary.md) — 0040 — Deterministic Creature Vertical Bounds Enforcement
 - [`0040-clam-pearl-bonus-level`](../change_log/0040-clam-pearl-bonus-level/change_summary.md) — 0040 — Clam & Pearl Bonus Stage
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
-- [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+f3076d7  2026-11-29  Merge pull request #39 from Bennyhwanggggg/cursor/species-swim-locomotion-016e
+cb16ddb  2026-11-29  feat(rendering): add 6-frame species-accurate swim sprite sheets and marine locomotion profiles
+0bf6889  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 c81dab8  2026-11-29  Merge pull request #36 from Bennyhwanggggg/cursor/clear-time-precision-stars-d7f2
 df5eacc  2026-11-29  fix(mastery,scenes): calibrate L12-30 maxActive par times and harden battle clocks against hidden-tab jumps
 8768e87  2026-11-29  feat(mastery,ui): replace WPM with calibrated Clear-Time + Precision 1-3 Star system
@@ -54,7 +57,4 @@ ad6b02b  2026-11-29  fix(e2e): stabilize headless WebGL Chromium flags and 2-vCP
 ac97f46  2026-11-29  ci(pages): configure gated automatic CI/CD and /Typing-Shark/ SPA build
 863f8cf  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 86f5a48  2026-11-29  Merge pull request #32 from Bennyhwanggggg/cursor/larger-text-creature-scale-652b
-e3ef3e4  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
-e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-1cf6173  2026-11-29  Merge pull request #33 from Bennyhwanggggg/cursor/boss-megalodon-intro-helpers-ef83
 ```
