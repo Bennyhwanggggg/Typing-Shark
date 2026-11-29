@@ -37,7 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
-2745877  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
+86f5a48  2026-11-29  Merge pull request #32 from Bennyhwanggggg/cursor/larger-text-creature-scale-652b
+e3ef3e4  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
 e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 1cf6173  2026-11-29  Merge pull request #33 from Bennyhwanggggg/cursor/boss-megalodon-intro-helpers-ef83
 6b27ea8  2026-11-29  fix(boss): align intro diver swim-in and scale check with DiverSwimRig
@@ -56,5 +57,4 @@ e79c896  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 93e681d  2026-11-29  Merge pull request #29 from Bennyhwanggggg/cursor/diving-background-transition-3bdf
 a3b1946  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
-b4f6682  2026-11-29  feat(ocean): add active diving background, per-level darkening, DiveTransition, and boss seabed
 ```
