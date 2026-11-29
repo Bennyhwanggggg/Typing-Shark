@@ -1,6 +1,6 @@
 # CI/CD Pipeline
 
-> This document describes the GitHub Actions CI/CD setup for **Typing Shark Web Edition** — a 100% static TypeScript frontend deployed directly to **GitHub Pages**.
+> This document describes the GitHub Actions CI/CD setup for **Typing Shark Web Edition** — a 100% static TypeScript frontend deployed automatically to **GitHub Pages** (`https://bennyhwanggggg.github.io/Typing-Shark/`).
 
 ---
 
@@ -8,29 +8,31 @@
 
 | Principle | How it is applied |
 |---|---|
-| **Shift-left** | Lint, type-check, unit tests, production build, and bundle-budget checks run on every PR touching `client/**`. |
-| **Fast feedback** | Yarn cache keyed on `client/yarn.lock` keeps CI wall-clock time under ~2–4 minutes; concurrency groups cancel superseded PR runs. |
+| **Shift-left** | Lint, type-check, Vitest unit tests, root + `/Typing-Shark/` production builds, bundle-budget checks, and headless Playwright WebGL E2E suites run on every PR targeting `main` and every push to `main`. |
+| **Fast & deterministic** | Yarn cache (`client/yarn.lock`), Playwright Chromium cache (`~/.cache/ms-playwright`), and bounded-concurrency E2E execution (`client/scripts/run-e2e.mjs`) keep full CI runtime fast and reproducible. |
 | **Idempotent & reproducible** | `yarn install --frozen-lockfile` and `client/.nvmrc` pin exact Node and Yarn Classic (`1.22.22`) versions. |
-| **Single build artifact** | `yarn build` bundles all 30 deterministic levels in TypeScript with relative asset paths (`base: './'`), eliminating `VITE_OFFLINE_DEMO` divergences. |
-| **Least privilege** | Workflows default to `permissions: contents: read`; Pages deployment elevates `pages: write` and `id-token: write` only on the `deploy` job. |
+| **Subpath-safe SPA bundle** | Production Pages deploys build with `VITE_BASE_PATH=/Typing-Shark/ yarn build` and emit `index.html`, `404.html` (SPA deep-link fallback), and `.nojekyll` via `client/vite.config.ts`. |
+| **Gated non-cancelling CD** | `deploy-pages.yml` deploys only after `verify-and-build` passes, uses `concurrency: { group: pages, cancel-in-progress: false }` so `[skip ci]` digest commits from `update-recent-changes.yml` never cancel an in-flight Pages deployment, and scopes `pages: write` + `id-token: write` strictly to the `deploy` job. |
 
 ---
 
 ## 2. Pipeline Map
 
 ```
-Developer pushes branch / opens PR
+Developer pushes branch / opens PR targeting main
         │
         └─► Frontend CI (.github/workflows/frontend-ci.yml)
-              install → lint → tsc → vitest → build → bundle-budget → dist artifact
+              install → lint → tsc → vitest → root build + budget
+              → /Typing-Shark/ build + budget → Playwright WebGL E2E → dist artifact
 
-Merge to main
+Merge / push to main (or manual workflow_dispatch)
         │
         ├─► Frontend CI (re-runs on main)
-        ├─► Pages Deploy (.github/workflows/deploy-pages.yml)
-        │     install → yarn build → bundle-budget → GitHub Pages deploy
+        ├─► Pages Deploy (.github/workflows/deploy-pages.yml) [cancel-in-progress: false]
+        │     verify-and-build (lint → tsc → vitest → /Typing-Shark/ build → budget → E2E → upload-pages-artifact@v3)
+        │           └─► deploy (configure-pages@v5 → deploy-pages@v4)
         └─► Update Recent Changes (.github/workflows/update-recent-changes.yml)
-              regenerates docs/RECENT_CHANGES.md [skip ci]
+              regenerates docs/RECENT_CHANGES.md [skip ci] (skipped by CI/CD guards; never cancels Pages)
 ```
 
 ---
@@ -38,7 +40,7 @@ Merge to main
 ## 3. Frontend CI Pipeline
 
 **File:** `.github/workflows/frontend-ci.yml`
-**Trigger:** push to `main` or PR touching `client/**` or `.github/workflows/frontend-ci.yml`.
+**Trigger:** `push` to `main`, `pull_request` targeting `main`, or `workflow_dispatch`.
 
 | Step | Command / Action | Purpose |
 |---|---|---|
@@ -49,8 +51,9 @@ Merge to main
 | Lint | `yarn lint` | ESLint over `client/src` (`.ts`, `.tsx`) |
 | Type-check | `yarn tsc --noEmit` | Full TypeScript verification |
 | Unit tests | `yarn test` | Vitest suite (catalog invariants, leaderboard, systems, UI) |
-| Build | `yarn build` | Production static bundle in `client/dist` |
-| Bundle budget | `node scripts/check-bundle-size.mjs dist` | Enforces `<= 1.6 MB` gzipped max per `.js` chunk |
+| Root build + budget | `yarn build && node scripts/check-bundle-size.mjs dist` | Verifies portable `./` build and `<= 1.6 MB` gzipped chunk cap |
+| Pages build + budget | `VITE_BASE_PATH=/Typing-Shark/ yarn build && node scripts/check-bundle-size.mjs dist` | Verifies `/Typing-Shark/` subpath bundle, `404.html`, and `.nojekyll` |
+| Playwright WebGL E2E | `npx playwright install --with-deps chromium && yarn test:e2e` | Runs all 11 headless WebGL E2E suites including `vite preview` at `/Typing-Shark/` |
 | Upload artifact | `actions/upload-artifact@v4` | Retains `client/dist` for 14 days |
 
 ---
@@ -58,14 +61,14 @@ Merge to main
 ## 4. GitHub Pages Deployment Pipeline
 
 **File:** `.github/workflows/deploy-pages.yml`
-**Trigger:** push to `main` (`client/**`, `.github/workflows/deploy-pages.yml`) or manual `workflow_dispatch`.
+**Trigger:** `push` to `main` or manual `workflow_dispatch`.
 
-- Builds the full 30-level game (`yarn build`) with zero environment flags needed (`client/vite.config.ts` defaults `base` to `'./'`).
-- Runs `node scripts/check-bundle-size.mjs dist` before publishing.
-- Deploys `client/dist` to GitHub Pages via `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
+- **Job 1 (`verify-and-build`):** Runs `lint`, `tsc --noEmit`, `vitest`, `VITE_BASE_PATH=/Typing-Shark/ yarn build`, `check-bundle-size.mjs dist`, and `yarn test:e2e`, then archives `client/dist` via `actions/upload-pages-artifact@v3`.
+- **Job 2 (`deploy`, `needs: verify-and-build`):** Runs `actions/configure-pages@v5` and `actions/deploy-pages@v4` against the `github-pages` environment.
+- **Interaction with `update-recent-changes.yml`:** Automated `chore(docs): regenerate recent-changes digest [skip ci]` commits are ignored by both `[skip ci]` and job `if:` guards, and `cancel-in-progress: false` ensures an active Pages deployment is never aborted.
 
 ### Required Repository Settings
-1. **Settings → Pages → Source:** `GitHub Actions`.
+1. **Settings → Pages → Build and deployment → Source:** `GitHub Actions` (note: on GitHub Free personal accounts, the repository visibility must be Public to enable GitHub Pages; GitHub Pro supports private Pages).
 2. **Branch protection (`main`):** require `Frontend CI / lint-test-build` to pass before merging.
 
 ---
@@ -81,5 +84,8 @@ yarn tsc --noEmit
 yarn test
 yarn build
 node scripts/check-bundle-size.mjs dist
+VITE_BASE_PATH=/Typing-Shark/ yarn build
+node scripts/check-bundle-size.mjs dist
+npx playwright install --with-deps chromium
 yarn test:e2e
 ```
