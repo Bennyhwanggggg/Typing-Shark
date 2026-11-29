@@ -20,17 +20,21 @@ vi.mock('phaser', () => ({
 
 // Mock the PhaserGame component so the playing screen doesn't try to
 // instantiate a real Phaser.Game inside jsdom.
+let latestCapturedOnEnd: ((r: { won: boolean; score: number; wpm: number; accuracy: number }) => void) | null = null;
 vi.mock('./game/PhaserGame', () => ({
-  PhaserGame: ({ onEnd }: { onEnd: (r: { won: boolean; score: number; wpm: number; accuracy: number }) => void }) => (
-    <div>
-      <button onClick={() => onEnd({ won: true, score: 500, wpm: 60, accuracy: 0.95 })}>
-        Trigger Win
-      </button>
-      <button onClick={() => onEnd({ won: false, score: 100, wpm: 30, accuracy: 0.7 })}>
-        Trigger Lose
-      </button>
-    </div>
-  ),
+  PhaserGame: ({ onEnd }: { onEnd: (r: { won: boolean; score: number; wpm: number; accuracy: number }) => void }) => {
+    latestCapturedOnEnd = onEnd;
+    return (
+      <div>
+        <button onClick={() => onEnd({ won: true, score: 500, wpm: 60, accuracy: 0.95 })}>
+          Trigger Win
+        </button>
+        <button onClick={() => onEnd({ won: false, score: 100, wpm: 30, accuracy: 0.7 })}>
+          Trigger Lose
+        </button>
+      </div>
+    );
+  },
 }));
 
 afterEach(async () => {
@@ -235,5 +239,34 @@ describe('<App /> win/lose & single-row-per-run leaderboard flow', () => {
     const entries = await leaderboardService.getTopRuns(10);
     expect(entries).toHaveLength(1);
     expect(entries[0].score).toBe(500);
+  });
+
+  it('clicking "Quit" mid-level unmounts PhaserGame cleanly and never records phantom GameOver on Menu', async () => {
+    const { App } = await import('./App');
+    render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByTitle('Surface Shallows 1'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /quit/i })).toBeInTheDocument(),
+    );
+    const staleOnEnd = latestCapturedOnEnd;
+    expect(staleOnEnd).not.toBeNull();
+
+    // Quit mid-level back to Menu
+    await userEvent.click(screen.getByRole('button', { name: /quit/i }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /new run/i })).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('button', { name: /trigger lose/i })).not.toBeInTheDocument();
+
+    // Even if a stale callback fires after quitting, Menu stays active and 0 phantom runs are saved
+    staleOnEnd?.({ won: false, score: 0, wpm: 0, accuracy: 0 });
+    expect(screen.queryByText(/game over/i)).not.toBeInTheDocument();
+    expect(await leaderboardService.getTopRuns(10)).toHaveLength(0);
   });
 });

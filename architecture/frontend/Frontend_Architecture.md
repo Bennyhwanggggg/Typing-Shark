@@ -56,7 +56,8 @@ types/ (dto.ts)
 client/
 ├── e2e/
 │   ├── multi-word-prefix.e2e.mjs   # Live-canvas prefix matching E2E
-│   └── static-catalog.e2e.mjs      # Static 30-level GitHub Pages build & leaderboard E2E
+│   ├── static-catalog.e2e.mjs      # Static 30-level GitHub Pages build & leaderboard E2E
+│   └── animation-backdrop.e2e.mjs  # WebGL Rope spine rig, 2x atlas, hitch clamp & 6-zone ocean E2E
 ├── scripts/
 │   └── check-bundle-size.mjs       # Hard <= 1.6 MB gzipped JS chunk gate
 ├── src/
@@ -68,6 +69,7 @@ client/
 │   ├── ui/                         # Menu, HUD, WinScreen, GameOver, PauseOverlay, UnsupportedDevice
 │   ├── game/
 │   │   ├── entities/               # Diver, Shark, Piranha, zapFx
+│   │   ├── rendering/              # AtlasBuilder (2x HiDPI), CreatureRig (16-slice Rope + WordPill), CombatFx, UnderwaterBackdrop
 │   │   ├── scenes/                 # BootScene, PreloadScene, GameScene, BossScene
 │   │   ├── sprites/                # Procedural SVG generators, variant mapping, texture loader
 │   │   ├── systems/                # TypingSystem, SpawnSystem, ScoringSystem, ZapperSystem

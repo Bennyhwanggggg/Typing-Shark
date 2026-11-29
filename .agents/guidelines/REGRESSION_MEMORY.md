@@ -77,10 +77,34 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
   offscreen canvas measures `0` width and WebGL skips uploading a zero-sized
   texture, leaving the prior GPU texture quad visible.
 - **Guard:** always toggle `textObj.setVisible(str.length > 0)` alongside
-  `setText(str)` and treat `width` as `0` when hidden (`Shark.ts`, `Piranha.ts`,
-  `BossScene.ts`).
+  `setText(str)` and treat `width` as `0` when hidden (`CreatureRig.ts`
+  `WordPill`, `BossScene.ts`).
 - **Ref:** `change_log/0026-multi-word-prefix-matching/` · E2E
   `client/e2e/multi-word-prefix.e2e.mjs`.
+
+### R7 — `Phaser.GameObjects.Rope.setFrame()` skips UV buffer refresh
+- **Symptom:** swapping a `Rope` from `${species}_body` to `${species}_xray`
+  during electrocution leaves the normal body texture visible.
+- **Root cause:** `Rope.preUpdate` only calls `updateUVs()` when `anims` steps a
+  frame; manual `setFrame()` mutates `this.frame` without refreshing `this.uv`.
+- **Guard:** always call `rope.updateUVs()` + `rope.setDirty()` immediately
+  after `rope.setFrame(...)` (`CreatureRig.setXrayMode`), and launch headless
+  Chromium E2E with `--enable-unsafe-swiftshader` so Chrome 137+ exercises the
+  real WebGL `Rope` pipeline rather than silently falling back to `CANVAS`.
+- **Ref:** `change_log/0028-spine-animation-ocean-backdrop/` · test
+  `client/src/game/rendering/CreatureRig.test.ts`,
+  `client/e2e/animation-backdrop.e2e.mjs`.
+
+### R8 — Keeping `<PhaserGame>` mounted on `Menu` causes ghost simulation
+- **Symptom:** clicking **Quit** mid-level returns to `Menu`, then seconds later
+  the screen unexpectedly jumps to `GameOver` and records a phantom run.
+- **Root cause:** keeping `<PhaserGame>` mounted while `appState === 'menu'`
+  leaves `GameScene.update()` spawning enemies until 3 reach the diver.
+- **Guard:** only keep `<PhaserGame>` warm across `playing | win | gameover`
+  (`active={appState === 'playing'}` pauses `GameScene` under overlays), unmount
+  completely on `menu`, and guard `handleEnd` with `appStateRef.current === 'playing'`.
+- **Ref:** `change_log/0028-spine-animation-ocean-backdrop/` · test
+  `client/src/App.test.tsx`.
 
 ---
 

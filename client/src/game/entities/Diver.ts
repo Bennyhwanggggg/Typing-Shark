@@ -1,12 +1,15 @@
 /**
- * Diver — factory that builds a Container with the procedural diver sprite
- * and an idle vertical bob tween.
+ * Diver — factory wrapping `DiverRig` (continuous scissor flipper-kick,
+ * buoyancy float, spear recoil, hurt flicker, and 2.8s regulator bubbles).
  */
 import Phaser from 'phaser';
-import { SPRITE_KEYS } from '../sprites/svg';
+import { DiverRig } from '../rendering/CombatFx';
 
 export interface DiverEntity {
   container: Phaser.GameObjects.Container;
+  rig: DiverRig;
+  tick(dtSec: number): void;
+  setBaseY(y: number): void;
   destroy(): void;
 }
 
@@ -15,26 +18,19 @@ export function createDiver(
   x: number,
   y: number,
 ): DiverEntity {
-  const image = scene.add.image(0, 0, SPRITE_KEYS.diver);
-
-  const container = scene.add.container(x, y, [image]);
-
-  const bob = scene.tweens.add({
-    targets: container,
-    y: { from: y - 4, to: y + 4 },
-    duration: 1200,
-    yoyo: true,
-    repeat: -1,
-    ease: 'Sine.easeInOut',
-  });
+  const rig = new DiverRig(scene, x, y);
 
   return {
-    container,
+    container: rig.container,
+    rig,
+    tick(dtSec: number) {
+      rig.tick(dtSec);
+    },
+    setBaseY(nextY: number) {
+      rig.setBaseY(nextY);
+    },
     destroy() {
-      bob.stop();
-      scene.tweens.killTweensOf(container);
-      scene.tweens.killTweensOf(image);
-      container.destroy(true);
+      rig.destroy();
     },
   };
 }
