@@ -50,6 +50,7 @@ export function createPiranha(
     word: letter,
     x: spawnX,
     type: 'piranha',
+    spriteKey: SPRITE_KEYS.piranha,
     speed,
     visual: container,
     highlightedLength: 0,

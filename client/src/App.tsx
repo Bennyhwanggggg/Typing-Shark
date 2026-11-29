@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu } from './ui/Menu';
 import { HUD } from './ui/HUD';
 import { GameOver } from './ui/GameOver';
@@ -11,6 +11,7 @@ import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
 import { leaderboardService } from './leaderboard';
+import { soundEngine } from './audio';
 import { FALLBACK_LEVEL } from './game/levels';
 import type { Level } from './types/dto';
 
@@ -56,6 +57,32 @@ export function App() {
   const startRun = useRunStore((s) => s.startRun);
 
   const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+
+  useEffect(() => {
+    if (isCoarsePointer) return undefined;
+    if (appState === 'playing') {
+      soundEngine.startAmbience();
+      return () => {
+        soundEngine.stopAmbience();
+      };
+    }
+    if (appState === 'boss') {
+      soundEngine.startBossMusic(12);
+      return () => {
+        soundEngine.stopBossMusic();
+      };
+    }
+    soundEngine.stopAllLoops();
+    if (appState === 'win') {
+      soundEngine.playLevelWin();
+    } else if (appState === 'champion') {
+      soundEngine.playLevelWin({ champion: true });
+    } else if (appState === 'gameover') {
+      soundEngine.playGameOver();
+    }
+    return undefined;
+  }, [appState, isCoarsePointer]);
+
   if (isCoarsePointer) {
     return <UnsupportedDevice />;
   }
@@ -162,6 +189,7 @@ export function App() {
   };
 
   const handleNextLevel = async () => {
+    soundEngine.playDiveDeeper();
     const nextIndex = runLevelIndex + 1;
     const clampedIndex = Math.min(nextIndex, 30);
     setLevelIndex(clampedIndex);
@@ -282,6 +310,7 @@ export function App() {
       <div style={{ position: 'relative' }}>
         <HUD onQuit={handleQuit} />
         <BossGame onEnd={handleBossEnd} />
+        <PauseOverlay />
       </div>
     );
   }

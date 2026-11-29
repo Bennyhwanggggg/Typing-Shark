@@ -159,6 +159,7 @@ export class BossScene extends Phaser.Scene {
     eventBus.emit('match:livesChanged', { lives: this.lives });
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
     eventBus.emit('boss:hpChanged', { hpPct: 100 });
+    eventBus.emit('audio:sfx', { sfx: 'boss_intro' });
     this.emitScore();
   }
 
@@ -258,6 +259,7 @@ export class BossScene extends Phaser.Scene {
     if (this.typingSystem.typedPrefix.length > 0) {
       this.syncHighlights();
     }
+    eventBus.emit('audio:sfx', { sfx: 'torpedo_launch' });
   }
 
   private onKey = (event: KeyboardEvent): void => {
@@ -273,6 +275,9 @@ export class BossScene extends Phaser.Scene {
 
     if (event.key === 'Tab') {
       event.preventDefault();
+      if (this.typingSystem.typedPrefix.length > 0) {
+        eventBus.emit('audio:sfx', { sfx: 'backspace' });
+      }
       this.typingSystem.clearPrefix();
       this.syncHighlights();
       return;
@@ -280,6 +285,7 @@ export class BossScene extends Phaser.Scene {
     if (event.key === 'Backspace') {
       this.typingSystem.backspace(this.projectiles);
       this.syncHighlights();
+      eventBus.emit('audio:sfx', { sfx: 'backspace' });
       return;
     }
     if (event.key.length === 1 && /^[a-zA-Z]$/.test(event.key)) {
@@ -294,6 +300,10 @@ export class BossScene extends Phaser.Scene {
         this.scoringSystem.onCorrectChar();
         this.diver?.rig.triggerSpearRecoil();
         this.syncHighlights();
+        eventBus.emit('audio:sfx', {
+          sfx: 'key_match',
+          typedLength: this.typingSystem.typedPrefix.length,
+        });
         break;
       case 'complete': {
         this.scoringSystem.onCorrectChar();
@@ -313,6 +323,7 @@ export class BossScene extends Phaser.Scene {
         this.scoringSystem.onMiss();
         const primary = this.syncHighlights();
         primary?.pill?.flashTypo();
+        eventBus.emit('audio:sfx', { sfx: 'key_miss' });
         this.emitScore();
         break;
       }
@@ -377,6 +388,7 @@ export class BossScene extends Phaser.Scene {
   }
 
   private deflectToBoss(p: Projectile): void {
+    eventBus.emit('audio:sfx', { sfx: 'torpedo_deflect' });
     const targetX = (this.boss?.x ?? this.scale.width) - 40;
     const targetY = this.boss?.y ?? p.container.y;
     if (p.pill) {
@@ -405,6 +417,7 @@ export class BossScene extends Phaser.Scene {
   private damageBoss(): void {
     if (this.gameEnded) return;
     this.hp = Math.max(0, this.hp - 1);
+    eventBus.emit('audio:sfx', { sfx: 'boss_impact' });
     eventBus.emit('boss:hpChanged', { hpPct: (this.hp / BOSS_MAX_HP) * 100 });
 
     if (this.boss) {
@@ -463,6 +476,7 @@ export class BossScene extends Phaser.Scene {
     this.cameras?.main?.shake?.(160, 0.006);
     this.diver?.rig.triggerHurtFlicker();
     this.flashScreen(0xdc2626, 0.28, 190);
+    eventBus.emit('audio:sfx', { sfx: 'diver_wounded' });
     eventBus.emit('match:livesChanged', { lives: this.lives });
     if (this.lives <= 0) this.endMatch(false);
   }

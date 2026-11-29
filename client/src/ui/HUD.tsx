@@ -1,5 +1,6 @@
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
+import { useAudioStore } from '../state/audioStore';
 
 interface HUDProps {
   onQuit: () => void;
@@ -19,6 +20,8 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
 
   const runScore = useRunStore((s) => s.score);
   const levelIndex = useRunStore((s) => s.levelIndex);
+  const muted = useAudioStore((s) => s.muted);
+  const toggleMute = useAudioStore((s) => s.toggleMute);
 
   const handleQuit = () => {
     resetMatch();
@@ -56,7 +59,30 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
         <span className="hud-combo">x{multiplier} ({combo} kills)</span>
       )}
 
-      <button onClick={handleQuit}>Quit to menu</button>
+      <button
+        type="button"
+        className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
+        data-testid="hud-mute-toggle"
+        aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+        aria-pressed={muted}
+        tabIndex={-1}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          toggleMute();
+        }}
+      >
+        {muted ? '🔇 Muted' : '🔊 Sound On'}
+      </button>
+
+      <button
+        type="button"
+        tabIndex={-1}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={handleQuit}
+      >
+        Quit to menu
+      </button>
     </div>
   );
 }

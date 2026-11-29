@@ -45,3 +45,24 @@ button {
 button:hover {
   background: #2a5aaa;
 }
+
+.audio-toggle-btn {
+  background: #134a78;
+  border-color: #48a8e8;
+  font-weight: 600;
+}
+
+.audio-toggle-btn:hover {
+  background: #1c629c;
+}
+
+.audio-toggle-btn.is-muted {
+  background: #3a2e46;
+  border-color: #9e7bb8;
+  color: #f2d9ff;
+}
+
+.hud-audio-btn {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.9rem;
+}

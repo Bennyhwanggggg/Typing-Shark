@@ -4,6 +4,7 @@ import { getLevel, getLevels } from '../net/api';
 import { leaderboardService, type LeaderboardEntry } from '../leaderboard';
 import { FALLBACK_LEVEL } from '../game/levels';
 import { useRunStore } from '../state/runStore';
+import { useAudioStore } from '../state/audioStore';
 
 interface MenuProps {
   onPlay: (level: Level) => void;
@@ -52,6 +53,8 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
   const highestUnlocked = useRunStore((s) => s.highestUnlocked);
   const startRun = useRunStore((s) => s.startRun);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
+  const muted = useAudioStore((s) => s.muted);
+  const toggleMute = useAudioStore((s) => s.toggleMute);
 
   useEffect(() => {
     let active = true;
@@ -104,6 +107,21 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
       <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginBottom: '0.75rem' }}>
         <button onClick={handleNewRun} style={{ background: '#1a7acc', fontWeight: 'bold' }}>
           New Run
+        </button>
+        <button
+          type="button"
+          className={`audio-toggle-btn${muted ? ' is-muted' : ''}`}
+          data-testid="menu-mute-toggle"
+          aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+          aria-pressed={muted}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleMute();
+          }}
+        >
+          {muted ? '🔇 Muted' : '🔊 Sound On'}
         </button>
         {import.meta.env.DEV && onBoss && (
           <button onClick={onBoss} style={{ background: '#a02020' }} title="DEV only">
