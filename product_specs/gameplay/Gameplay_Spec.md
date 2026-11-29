@@ -10,14 +10,22 @@ Survive the entire level duration (default 60 s for Level 1) without losing all 
 
 ---
 
-## 2. Enemy Types
+## 2. Sea Creature Roster (8 Depth-Zone Archetypes)
 
-| Type | Word | Speed | Points |
-|---|---|---|---|
-| **Shark** | Multi-letter word from the level word list | `40–60 px/s` (ramps over the level) | `10 × word.length × multiplier` |
-| **Piranha** | Single random letter `a–z` | `90–120 px/s` | `5 × multiplier` (base; zapper kills use base only) |
+Sea creatures unlock progressively across the 6 Depth Zones (`client/src/game/creatures/archetypes.ts`):
 
-- **Spawn ratio:** ~75 % sharks, ~25 % piranhas.
+| Archetype | Unlock | Speed (`× baseSpeed`) | Words / Armor | Signature Behavior & Rewards |
+|---|---|---|---|---|
+| **Reef Shark** (`reef_shark`) | L1 (Zone 1) | `1.00×` | 1 word (`short`/`medium`) | Baseline pelagic cruiser with black-tipped fins |
+| **Piranha School** (`piranha`) | L2 (Zone 1) | `1.45×` (`3.8 Hz`) | 1 unique key (`a`–`z`) per fish | Spawns in coordinated V-echelon schools of 3–5 fish; **`+25` pts `"SCHOOL CLEARED! +25"`** bonus if all members are killed by the player (tainted if any hits diver) |
+| **Electric Jellyfish** (`electric_jellyfish`) | L4 (Zone 1) | `0.45×–1.30×` pulse | 1 word (`short`/`medium`) | Pulsatile upward-diagonal jet drift; **non-lethal top exit (`y < -40`)**; zapping grants **`+12%` Shark Zapper** + **`0.5s` nearby `0.45×` shock-slow** |
+| **Barracuda** (`barracuda`) | L6 (Zone 2) | `1.65×` sprint → `1.10×` cruise | 1 word (`medium`) | **Stealth Ambush lunge** across outer 35 % of viewport with bubble wake before settling into cruise |
+| **Great White Shark** (`great_white`) | L8 (Zone 2) | `1.05×` (`+15%` surge) | 1 word (`long`/`xlong`) | Heavy countershaded apex cruiser |
+| **Hammerhead Shark** (`hammerhead`) | L11 (Zone 3) | `0.90×` | **2 sequential words** (`[● ○]` → `[✓ ●]`) | Sinusoidal S-lane weave (`±18 px`); Plate 1 break triggers **`+35 px` viewport-clamped knockback stagger** (`0.3s`) + **`+4%` Zapper** |
+| **Tiger Shark** (`tiger_shark`) | L16 (Zone 4) | `0.78×` (`+8%`/plate) | **3 sequential words** (`[● ○ ○]`) | `+30 px` viewport-clamped knockback per plate; **`1.5×` score bonus** + **`+12%` Zapper** on final kill |
+| **Deep-Sea Anglerfish** (`anglerfish`) | L21 (Zone 5) | `0.72×` | 1 word (`long`/`xlong`) | Articulated cyan-lime lantern lure (`ADD` halo) + **Ghost-Lure Cloak** (`2.6s` breathing down to `0.30` alpha; snaps instantly to `1.0` when prefix-matched or within `280 px` of diver) |
+
+- **7-lane spawn de-confliction:** `pickSpawnY` scores 7 soft vertical lanes inside `[75, viewportH - 75]` against active enemies near `spawnX` (`x > viewportW - 260`) so sprites and `WordPill`s never stack.
 - **Spawn rate** ramps from `baseSpawnRate` × 1.0 at t=0 s to × 2.0 at t=120 s (capped).
 
 ---

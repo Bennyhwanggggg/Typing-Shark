@@ -6,22 +6,30 @@ import type { SpawnRequest } from '../systems/SpawnSystem';
 import { TypingSystem } from '../systems/TypingSystem';
 import { ScoringSystem } from '../systems/ScoringSystem';
 import { ZapperSystem } from '../systems/ZapperSystem';
-import { createShark } from '../entities/Shark';
-import { createPiranha } from '../entities/Piranha';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
 import type { Enemy } from '../entities/Enemy';
 import { playZapDeath } from '../entities/zapFx';
-import { resolveEnemyVisual } from '../sprites/variants';
 import { useMatchStore } from '../../state/matchStore';
 import { ensureCreatureAtlas } from '../rendering/AtlasBuilder';
 import { clampDeltaSec } from '../rendering/CreatureRig';
 import {
+  buildLightningBolt,
+  drawJaggedLightning,
+  emitAtlasSparks,
   fireHarpoonPulse,
   playDiverChompAndMercyWave,
   playZapperDischarge,
 } from '../rendering/CombatFx';
 import { UnderwaterBackdrop } from '../rendering/UnderwaterBackdrop';
+import {
+  CREATURE_ARCHETYPES,
+  parseLevelNumber,
+  type CreatureArchetypeKey,
+} from '../creatures/archetypes';
+import { createCreatureEntity } from '../creatures/CreatureEntity';
+import { buildPiranhaSchoolSlots, pickSpawnY } from '../creatures/lanePicker';
+import { PiranhaSchoolTracker } from '../creatures/schoolTracker';
 
 const DIVER_X = 80;
 const FALLBACK_HEIGHT = 600;
@@ -44,48 +52,22 @@ function setSceneParticlesPaused(scene: Phaser.Scene, paused: boolean): void {
 }
 
 /**
- * Selects a spawn lane Y in `[68, viewportH - 68]` maximizing vertical
- * clearance from active enemies near the right margin so sprites and word
- * pills never spawn stacked on top of each other.
+ * Selects a de-conflicted spawn lane Y across the 7 soft horizontal lanes,
+ * maximizing clearance from active enemies near the right spawn margin
+ * (`x > viewportW - 260`).
  */
 export function pickDeconflictedSpawnY(
   viewportH: number,
   viewportW: number,
-  existingEnemies: readonly { x: number; visual: { y: number } }[],
+  existingEnemies: readonly { x: number; visual: { y: number }; rig?: { logicalHeight?: number } }[],
   rng: () => number = Math.random,
 ): number {
-  const minY = 68;
-  const maxY = Math.max(minY + 40, viewportH - 68);
-  const laneCount = 7;
-  const recentNearSpawn = existingEnemies.filter((e) => e.x > viewportW - 260);
-
-  if (recentNearSpawn.length === 0) {
-    return Math.round(minY + rng() * (maxY - minY));
-  }
-
-  let bestLaneY = Math.round((minY + maxY) / 2);
-  let bestClearance = -1;
-  const startOffset = Math.floor(rng() * laneCount);
-
-  for (let k = 0; k < laneCount; k++) {
-    const idx = (startOffset + k) % laneCount;
-    const baseLaneY = minY + ((idx + 0.5) / laneCount) * (maxY - minY);
-    const jitter = (rng() * 2 - 1) * 10;
-    const candidateY = Math.max(minY, Math.min(maxY, Math.round(baseLaneY + jitter)));
-
-    let minDist = Infinity;
-    for (const other of recentNearSpawn) {
-      const d = Math.abs(other.visual.y - candidateY);
-      if (d < minDist) minDist = d;
-    }
-
-    if (minDist > bestClearance) {
-      bestClearance = minDist;
-      bestLaneY = candidateY;
-    }
-  }
-
-  return bestLaneY;
+  const occupants = existingEnemies.map((e) => ({
+    x: e.x,
+    y: e.visual.y,
+    halfHeight: ((e.rig?.logicalHeight ?? 42) / 2) + 14,
+  }));
+  return pickSpawnY(viewportW, viewportH, occupants, rng).y;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -96,6 +78,9 @@ export class GameScene extends Phaser.Scene {
   private typingSystem!: TypingSystem;
   private scoringSystem!: ScoringSystem;
   private zapperSystem!: ZapperSystem;
+  private schoolTracker = new PiranhaSchoolTracker(
+    CREATURE_ARCHETYPES.piranha.schoolClearBonusPts,
+  );
 
   private lives = 3;
   private paused = false;
@@ -104,6 +89,7 @@ export class GameScene extends Phaser.Scene {
   private startTime = 0;
   private lastScoreEmit = 0;
   private nextEnemyId = 1;
+  private lastBannerText = '';
   // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
 
@@ -126,6 +112,8 @@ export class GameScene extends Phaser.Scene {
     this.startTime = 0;
     this.lastScoreEmit = 0;
     this.nextEnemyId = 1;
+    this.lastBannerText = '';
+    this.schoolTracker.reset();
 
     useMatchStore.getState().setFishProcessed(0);
 
@@ -159,6 +147,10 @@ export class GameScene extends Phaser.Scene {
       baseSpawnRate: this.level.spawnRate,
       fishQuota: this.level.fishQuota ?? 15,
       maxActive: this.level.maxActive ?? 6,
+      levelNumber: parseLevelNumber(this.level.id),
+      archetypeWeights: this.level.archetypeWeights as
+        | Partial<Record<CreatureArchetypeKey, number>>
+        | undefined,
     });
     this.typingSystem = new TypingSystem();
     this.scoringSystem = new ScoringSystem();
@@ -177,6 +169,7 @@ export class GameScene extends Phaser.Scene {
     this.pausedAt = -1;
     if (this.time) this.time.paused = false;
     this.spawnSystem.reset();
+    this.schoolTracker.reset();
 
     // ── Vibrant 6-Zone Underwater Compositor ───────────────────────────────
     this.backdrop = new UnderwaterBackdrop(this, { levelId: this.level?.id });
@@ -195,6 +188,12 @@ export class GameScene extends Phaser.Scene {
     this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
+      for (const enemy of this.enemies) {
+        enemy.destroy();
+      }
+      this.enemies = [];
+      this.diver?.destroy();
+      this.diver = undefined;
       this.backdrop?.destroy();
       this.backdrop = undefined;
     });
@@ -223,18 +222,20 @@ export class GameScene extends Phaser.Scene {
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
 
-    // ── 1. Spawn (passing activeWords for PR #19 prefix collision avoidance) ─
-    const activeWords = this.enemies.map((e) => e.word);
+    // ── 1. Spawn (including ALL remaining queued armor plates in activeWords) ─
+    const activeWords = this.enemies.flatMap((e) =>
+      typeof e.remainingWords === 'function' ? e.remainingWords() : [e.word],
+    );
     const requests = this.spawnSystem.tick(
       clampedDeltaMs,
       this.enemies.length,
       activeWords,
     );
-    for (const req of requests) {
-      this.spawnEnemy(req);
+    if (requests.length > 0) {
+      this.spawnBatch(requests);
     }
 
-    // ── 2. Advance CreatureRig spine waves & 2*swimPhase thrust surge ──────
+    // ── 2. Advance CreatureRig spine waves, special mechanics & collisions ──
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       if (typeof enemy.tick === 'function') {
@@ -244,8 +245,19 @@ export class GameScene extends Phaser.Scene {
         enemy.x = enemy.visual.x;
       }
 
+      // Electric Jellyfish non-lethal top-edge exit (y < -40): zero life/combo penalty
+      if (enemy.exitedTopNonLethally?.()) {
+        const removedId = enemy.id;
+        this.enemies.splice(i, 1);
+        enemy.destroy();
+        this.typingSystem.onEnemyRemoved(removedId, this.enemies);
+        this.syncHighlights();
+        continue;
+      }
+
       if (enemy.visual.x <= DIVER_X + 30) {
         const removedId = enemy.id;
+        this.schoolTracker.onMemberReachedDiver(enemy.schoolId);
         this.scoringSystem.onEnemyReachedDiver();
 
         // Detach biting enemy first, then fire jaw-chomp + crimson shake + +90 px mercy pushback
@@ -342,13 +354,74 @@ export class GameScene extends Phaser.Scene {
         const idx = this.enemies.findIndex((e) => e.id === result.enemyId);
         if (idx !== -1) {
           const enemy = this.enemies[idx];
-          enemy.setProgress(enemy.word.length, 'primary');
+          const completedWord = enemy.word;
+          enemy.setProgress(completedWord.length, 'primary');
           this.fireHarpoonAtEnemy(enemy);
-          this.scoringSystem.onZap(enemy.word, enemy.type);
-          this.zapperSystem.gainOnZap(enemy.word);
-          this.zapEnemyAt(idx);
-          const prev = useMatchStore.getState().fishProcessed;
-          useMatchStore.getState().setFishProcessed(prev + 1);
+
+          if (typeof enemy.onPlateCompleted === 'function') {
+            const viewportW = this.scale?.width || 800;
+            const plateRes = enemy.onPlateCompleted(viewportW);
+
+            if (!plateRes.destroyed) {
+              // Multi-word Hammerhead / Tiger Shark intermediate armor plate break
+              this.scoringSystem.onZap(completedWord, enemy.type, 1.0);
+              this.zapperSystem.gainAmount(plateRes.zapperGainPct);
+
+              const packOrigin = this.diver?.rig.getPackOrigin() ?? {
+                x: DIVER_X - 4,
+                y: (this.scale?.height || FALLBACK_HEIGHT) / 2 - 8,
+              };
+              const bolt = buildLightningBolt(
+                packOrigin.x,
+                packOrigin.y,
+                enemy.x,
+                enemy.visual.y,
+                5,
+                14,
+                enemy.id,
+              );
+              drawJaggedLightning(this, bolt, 150);
+            } else {
+              this.scoringSystem.onZap(
+                completedWord,
+                enemy.type,
+                plateRes.scoreMultiplier,
+              );
+              this.zapperSystem.gainOnZap(completedWord, plateRes.zapperGainPct);
+
+              const killX = enemy.x;
+              const killY = enemy.visual.y;
+              const killedArchetype = enemy.archetype;
+              const killedSchoolId = enemy.schoolId;
+
+              this.zapEnemyAt(idx);
+
+              if (killedArchetype === 'electric_jellyfish') {
+                this.dischargeJellyfishShockSlow(killX, killY);
+              }
+              if (killedArchetype === 'piranha') {
+                const schoolRes =
+                  this.schoolTracker.onMemberKilledByPlayer(killedSchoolId);
+                if (schoolRes.schoolClearedBonus) {
+                  this.scoringSystem.awardBonus(schoolRes.bonusPoints);
+                  this.spawnFloatingBanner(
+                    `SCHOOL CLEARED! +${schoolRes.bonusPoints}`,
+                    killX,
+                    killY - 26,
+                  );
+                }
+              }
+
+              const prev = useMatchStore.getState().fishProcessed;
+              useMatchStore.getState().setFishProcessed(prev + 1);
+            }
+          } else {
+            this.scoringSystem.onZap(completedWord, enemy.type);
+            this.zapperSystem.gainOnZap(completedWord);
+            this.zapEnemyAt(idx);
+            const prev = useMatchStore.getState().fishProcessed;
+            useMatchStore.getState().setFishProcessed(prev + 1);
+          }
         }
         this.syncHighlights();
         eventBus.emit('match:zapperChanged', {
@@ -371,6 +444,60 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Zapping an Electric Jellyfish arcs cyan lightning to nearby threats within
+   * `320 px` and applies a `0.5s` `0.45x` shock-slow.
+   */
+  private dischargeJellyfishShockSlow(jellyX: number, jellyY: number): void {
+    const cfg = CREATURE_ARCHETYPES.electric_jellyfish.pulseDrift!;
+    for (const other of this.enemies) {
+      const dist = Math.hypot(other.x - jellyX, other.visual.y - jellyY);
+      if (dist <= cfg.shockRadiusPx) {
+        other.applyShockSlow?.(cfg.shockDurationMs / 1000, cfg.shockSlowMult);
+        const arc = buildLightningBolt(
+          jellyX,
+          jellyY,
+          other.x,
+          other.visual.y,
+          5,
+          12,
+          other.id,
+        );
+        drawJaggedLightning(this, arc, 220);
+        emitAtlasSparks(this, other.x, other.visual.y, 6, 0x5ffbf1);
+      }
+    }
+  }
+
+  private spawnFloatingBanner(label: string, x: number, y: number): void {
+    this.lastBannerText = label;
+    if (typeof this.add?.text !== 'function') return;
+    const w = this.scale?.width || 800;
+    const clampedX = Math.max(120, Math.min(w - 120, Math.round(x)));
+    const clampedY = Math.max(48, Math.round(y));
+
+    const banner = this.add.text(clampedX, clampedY, label, {
+      fontSize: '16px',
+      fontFamily:
+        '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+      fontStyle: 'bold',
+      color: '#FFD166',
+      stroke: '#081c30',
+      strokeThickness: 4,
+    });
+    banner.setOrigin?.(0.5, 0.5);
+    banner.setDepth?.(60);
+
+    this.tweens?.add?.({
+      targets: banner,
+      y: clampedY - 34,
+      alpha: 0,
+      duration: 900,
+      ease: 'Cubic.easeOut',
+      onComplete: () => banner.destroy?.(),
+    });
+  }
+
   private fireHarpoonAtEnemy(target: Enemy): void {
     this.diver?.rig.triggerSpearRecoil();
     const tip = this.diver?.rig.getSpearTip() ?? {
@@ -391,8 +518,24 @@ export class GameScene extends Phaser.Scene {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
+      const killX = enemy.x;
+      const killY = enemy.visual.y;
+      const schoolId = enemy.schoolId;
+
       this.scoringSystem.awardZapperKill(enemy.word, enemy.type);
       this.zapEnemyAt(i);
+
+      if (enemy.archetype === 'piranha' && schoolId !== undefined) {
+        const schoolRes = this.schoolTracker.onMemberKilledByPlayer(schoolId);
+        if (schoolRes.schoolClearedBonus) {
+          this.scoringSystem.awardBonus(schoolRes.bonusPoints);
+          this.spawnFloatingBanner(
+            `SCHOOL CLEARED! +${schoolRes.bonusPoints}`,
+            killX,
+            killY - 26,
+          );
+        }
+      }
     }
     this.typingSystem.clearPrefix();
 
@@ -445,25 +588,84 @@ export class GameScene extends Phaser.Scene {
     return matches[0];
   }
 
+  private computeBaseRampSpeed(): number {
+    const elapsedSec =
+      this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
+    const ramp = Math.min(1 + 0.25 * (elapsedSec / 60), 1.6);
+    const jitter = 0.92 + Math.random() * 0.16;
+    return (this.level.baseSpeed ?? 60) * jitter * ramp;
+  }
+
+  private spawnBatch(requests: readonly SpawnRequest[]): void {
+    const w = this.scale?.width || 800;
+    const h = this.scale?.height || FALLBACK_HEIGHT;
+    const baseSpawnX = w + 42;
+
+    // Partition coordinated piranha schools from standalone spawns
+    const schoolGroups = new Map<number, SpawnRequest[]>();
+    const standalone: SpawnRequest[] = [];
+
+    for (const req of requests) {
+      if (req.type === 'piranha' && req.schoolId !== undefined) {
+        const list = schoolGroups.get(req.schoolId) ?? [];
+        list.push(req);
+        schoolGroups.set(req.schoolId, list);
+      } else {
+        standalone.push(req);
+      }
+    }
+
+    for (const [schoolId, members] of schoolGroups.entries()) {
+      this.schoolTracker.registerSchool(schoolId, members.length);
+      const centerY = pickDeconflictedSpawnY(h, w, this.enemies);
+      const slots = buildPiranhaSchoolSlots(members.length, baseSpawnX, centerY, h);
+      const schoolBaseSpeed = this.computeBaseRampSpeed();
+
+      for (let i = 0; i < members.length; i++) {
+        const req = members[i];
+        const slot = slots[i];
+        const id = this.nextEnemyId++;
+        const entity = createCreatureEntity(this, {
+          id,
+          archetype: 'piranha',
+          wordsQueue: req.wordsQueue,
+          y: slot.y,
+          baseLevelSpeed: schoolBaseSpeed,
+          spawnX: slot.spawnX,
+          diverX: DIVER_X,
+          schoolId,
+        });
+        this.enemies.push(entity);
+      }
+    }
+
+    for (const req of standalone) {
+      this.spawnEnemy(req);
+    }
+
+    if (this.typingSystem.typedPrefix.length > 0) {
+      this.syncHighlights();
+    }
+  }
+
   private spawnEnemy(req: SpawnRequest): void {
     const id = this.nextEnemyId++;
-    const w = this.scale.width || 800;
-    const h = this.scale.height || FALLBACK_HEIGHT;
+    const w = this.scale?.width || 800;
+    const h = this.scale?.height || FALLBACK_HEIGHT;
     const y = pickDeconflictedSpawnY(h, w, this.enemies);
     const spawnX = w + 42;
-    let enemy: Enemy;
+    const baseLevelSpeed = this.computeBaseRampSpeed();
 
-    if (req.type === 'shark') {
-      const { spriteKey } = resolveEnemyVisual(req.variant, id);
-      const elapsedSec =
-        this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
-      const ramp = Math.min(1 + 0.25 * (elapsedSec / 60), 1.6);
-      const speed = (this.level.baseSpeed ?? 60) * (0.85 + Math.random() * 0.3) * ramp;
-      enemy = createShark(this, id, req.word, y, speed, spawnX, spriteKey);
-    } else {
-      const speed = 90 + Math.random() * 30;
-      enemy = createPiranha(this, id, req.word, y, speed, spawnX);
-    }
+    const enemy = createCreatureEntity(this, {
+      id,
+      archetype: req.archetype,
+      wordsQueue: req.wordsQueue,
+      y,
+      baseLevelSpeed,
+      spawnX,
+      diverX: DIVER_X,
+      schoolId: req.type === 'piranha' ? req.schoolId : undefined,
+    });
 
     this.enemies.push(enemy);
     if (this.typingSystem.typedPrefix.length > 0) {
@@ -494,6 +696,21 @@ export class GameScene extends Phaser.Scene {
   /** @testOnly — exposes pause flag for deterministic tests. */
   public isPausedForTest(): boolean {
     return this.paused;
+  }
+
+  /** @testOnly — exposes Shark Zapper charge (0..100) for tests. */
+  public getZapperChargeForTest(): number {
+    return this.zapperSystem.chargePct();
+  }
+
+  /** @testOnly — exposes current remaining lives for tests. */
+  public getLivesForTest(): number {
+    return this.lives;
+  }
+
+  /** @testOnly — exposes most recent floating callout banner text. */
+  public getLastBannerTextForTest(): string {
+    return this.lastBannerText;
   }
 
   private zapEnemyAt(index: number): void {

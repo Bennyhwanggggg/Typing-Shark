@@ -53,4 +53,12 @@ describe('ZapperSystem', () => {
     z.charge = 55;
     expect(z.chargePct()).toBe(55);
   });
+
+  it('gainOnZap supports explicit +12% archetype override (Electric Jellyfish & Tiger Shark)', () => {
+    const z = new ZapperSystem();
+    z.gainOnZap('ray', 12);
+    expect(z.charge).toBe(12);
+    z.gainAmount(4); // multi-word armor plate break
+    expect(z.charge).toBe(16);
+  });
 });

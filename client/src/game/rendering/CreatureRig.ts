@@ -22,6 +22,7 @@ import {
   getSpeciesAtlasSpec,
   xrayFrameKey,
 } from './AtlasBuilder';
+import { formatArmorPips } from '../creatures/archetypes';
 
 export const ROPE_SLICE_COUNT = 16;
 export const MAX_DELTA_MS = 50;
@@ -181,6 +182,11 @@ export class WordPill {
   private pillWidth = 32;
   private typoResetTimer = 0;
   private popScale = 1;
+  private cloakAlpha = 1;
+  private armorTotal = 1;
+  private armorBroken = 0;
+  private armorPipsLabel = '';
+  private armorPipsText?: Phaser.GameObjects.Text;
   private pipObjects: Phaser.GameObjects.Arc[] = [];
 
   constructor(scene: Phaser.Scene, initialWord: string, opts: WordPillOptions) {
@@ -289,25 +295,63 @@ export class WordPill {
   setArmorPips(total: number, broken: number): void {
     for (const p of this.pipObjects) p.destroy();
     this.pipObjects = [];
-    if (total <= 1 || typeof this.scene.add?.circle !== 'function') return;
+    this.armorTotal = Math.max(1, total);
+    this.armorBroken = Math.max(0, Math.min(total - 1, broken));
 
-    const spacing = 8;
-    const startX = -((total - 1) * spacing) / 2;
-    const pipY = -Math.round(this.pillHeight / 2) - 6;
-
-    for (let i = 0; i < total; i++) {
-      const filled = i >= broken;
-      const pip = this.scene.add.circle(
-        startX + i * spacing,
-        pipY,
-        2.6,
-        filled ? 0x38bdf8 : 0x1e293b,
-        filled ? 0.95 : 0.65,
-      );
-      pip.setStrokeStyle?.(1, filled ? 0xe0f2fe : 0x475569, 0.9);
-      this.container.add?.(pip);
-      this.pipObjects.push(pip);
+    if (total <= 1) {
+      this.armorPipsLabel = '';
+      this.armorPipsText?.destroy?.();
+      this.armorPipsText = undefined;
+      return;
     }
+
+    const inner = formatArmorPips(total, this.armorBroken);
+    this.armorPipsLabel = `[${inner}]`;
+    const pipY = -Math.round(this.pillHeight / 2) - 9;
+
+    if (!this.armorPipsText && typeof this.scene.add?.text === 'function') {
+      this.armorPipsText = this.scene.add
+        .text(0, pipY, this.armorPipsLabel, {
+          fontSize: '12px',
+          fontFamily:
+            '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontStyle: 'bold',
+          color: '#7EF9FF',
+        })
+        .setOrigin?.(0.5, 0.5) ?? undefined;
+      if (this.armorPipsText) {
+        // Appended after [bg, typedText, remainText] so container.list[0..2] stays invariant
+        this.container.add?.(this.armorPipsText);
+      }
+    } else if (this.armorPipsText) {
+      this.armorPipsText.setText?.(this.armorPipsLabel);
+      this.armorPipsText.setVisible?.(true);
+    }
+  }
+
+  getArmorPipsLabel(): string {
+    return this.armorPipsLabel;
+  }
+
+  getArmorTotal(): number {
+    return this.armorTotal;
+  }
+
+  getArmorBroken(): number {
+    return this.armorBroken;
+  }
+
+  /** Modulates untyped remainder & pill background opacity for Anglerfish Ghost-Lure Cloak. */
+  setCloakAlpha(alpha: number): void {
+    const clamped = Math.max(0.05, Math.min(1, alpha));
+    this.cloakAlpha = clamped;
+    const style = ROLE_STYLE[this.role];
+    this.remainText.setAlpha?.(clamped);
+    this.bg.setFillStyle?.(style.bgColor, style.bgAlpha * clamped);
+  }
+
+  getCloakAlpha(): number {
+    return this.cloakAlpha;
   }
 
   tick(dtSec: number): void {
@@ -348,14 +392,18 @@ export class WordPill {
   private applyRoleStyle(role: WordPillRole): void {
     const style = ROLE_STYLE[role];
     this.typedText.setColor?.(style.prefixColor);
+    this.typedText.setAlpha?.(1);
     this.remainText.setColor?.(style.remainColor);
-    this.bg.setFillStyle?.(style.bgColor, style.bgAlpha);
+    this.remainText.setAlpha?.(this.cloakAlpha);
+    this.bg.setFillStyle?.(style.bgColor, style.bgAlpha * this.cloakAlpha);
     this.bg.setStrokeStyle?.(style.borderWidth, style.borderColor);
   }
 
   destroy(): void {
     for (const p of this.pipObjects) p.destroy();
     this.pipObjects = [];
+    this.armorPipsText?.destroy?.();
+    this.armorPipsText = undefined;
     this.container.destroy?.(true);
   }
 }
