@@ -66,15 +66,14 @@ describe('<Menu />', () => {
   it('renders level tiles without obsolete "Ping server" button', async () => {
     const { Menu } = await import('./Menu');
     render(<Menu onPlay={vi.fn()} />);
-    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
-    expect(screen.getByTitle('Level 1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
   });
 
   it('locked levels (> highestUnlocked=1) are disabled', async () => {
     const { Menu } = await import('./Menu');
     render(<Menu onPlay={vi.fn()} />);
-    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
 
     const lockedBtns = screen.getAllByTitle(/locked/i);
     expect(lockedBtns.length).toBeGreaterThan(0);
@@ -85,7 +84,7 @@ describe('<Menu />', () => {
     const onPlay = vi.fn();
     const { Menu } = await import('./Menu');
     render(<Menu onPlay={onPlay} />);
-    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
 
     const disabledBtns = screen.getAllByRole('button').filter((b) => b.hasAttribute('disabled'));
     expect(disabledBtns.length).toBeGreaterThan(0);
@@ -97,7 +96,7 @@ describe('<Menu />', () => {
     const onPlay = vi.fn();
     const { Menu } = await import('./Menu');
     render(<Menu onPlay={onPlay} />);
-    await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
 
     await userEvent.click(screen.getByTitle('Level 1'));
     await waitFor(() => expect(onPlay).toHaveBeenCalledOnce());
