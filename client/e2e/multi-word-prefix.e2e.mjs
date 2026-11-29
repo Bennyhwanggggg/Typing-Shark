@@ -2,10 +2,11 @@
  * Playwright E2E test for multi-word prefix matching in the live Phaser GameScene.
  *
  * Boots an in-process Vite dev server on an ephemeral port, launches headless
- * Chromium, intercepts /api/levels with a shared-prefix word pool, drives real
- * browser keystrokes, and asserts both scene state and rendered Phaser word-pill
- * Text objects across simultaneous matching, narrowing, wrong-key miss
- * preservation, Backspace widening, Tab clear, and exact word completion.
+ * Chromium, injects a shared-prefix level fixture via the DEV in-memory catalog
+ * hook (zero HTTP backend calls), drives real browser keystrokes, and asserts
+ * both scene state and rendered Phaser word-pill Text objects across simultaneous
+ * matching, narrowing, wrong-key miss preservation, Backspace widening, Tab
+ * clear, and exact word completion.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -44,6 +45,14 @@ const TEST_LEVEL = {
 const TEST_SUMMARIES = [
   { id: 'level-1', name: 'Prefix Reef', difficulty: 'easy', fishQuota: 10 },
 ];
+
+async function launchBrowser() {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch {
+    return await chromium.launch({ channel: 'chrome', headless: true });
+  }
+}
 
 /** Read live GameScene state + rendered Phaser word-pill text objects. */
 async function readSceneSnapshot(page) {
@@ -90,7 +99,7 @@ async function run() {
   const port = typeof address === 'object' && address ? address.port : 5173;
   const baseUrl = `http://localhost:${port}`;
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchBrowser();
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -99,21 +108,15 @@ async function run() {
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err));
 
-    await page.route('**/api/levels', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(TEST_SUMMARIES),
-      });
-    });
-
-    await page.route('**/api/levels/level-1', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(TEST_LEVEL),
-      });
-    });
+    await page.addInitScript(
+      ({ summaries, level }) => {
+        window.__TYPING_SHARK_TEST_CATALOG__ = {
+          summaries,
+          levels: { 'level-1': level },
+        };
+      },
+      { summaries: TEST_SUMMARIES, level: TEST_LEVEL },
+    );
 
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
 

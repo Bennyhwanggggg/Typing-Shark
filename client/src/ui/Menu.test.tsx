@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { leaderboardService } from '../leaderboard';
 
 // Mock api module
 vi.mock('../net/api', () => ({
@@ -8,25 +9,24 @@ vi.mock('../net/api', () => ({
   getLevel: vi.fn(),
 }));
 
-// Mock ws module
-vi.mock('../net/ws', () => ({
-  pingEcho: vi.fn(),
-}));
-
 // Mock runStore so we can inspect calls
-vi.mock('../state/runStore', () => {
+vi.mock('../state/runStore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../state/runStore')>();
   const startRun = vi.fn();
   const setLevelIndex = vi.fn();
   let highestUnlocked = 1;
 
   return {
+    ...actual,
     useRunStore: (selector: (s: {
       highestUnlocked: number;
       startRun: typeof startRun;
       setLevelIndex: typeof setLevelIndex;
     }) => unknown) =>
       selector({ highestUnlocked, startRun, setLevelIndex }),
-    __setHighestUnlocked: (n: number) => { highestUnlocked = n; },
+    __setHighestUnlocked: (n: number) => {
+      highestUnlocked = n;
+    },
     __getStartRun: () => startRun,
     __getSetLevelIndex: () => setLevelIndex,
   };
@@ -36,18 +36,20 @@ import { getLevels, getLevel } from '../net/api';
 import type { LevelSummary } from '../types/dto';
 
 const mockSummaries: LevelSummary[] = [
-  { id: 'level-1', name: 'Level 1', difficulty: 'easy', fishQuota: 15 },
-  { id: 'level-2', name: 'Level 2', difficulty: 'easy', fishQuota: 17 },
-  { id: 'level-3', name: 'Level 3', difficulty: 'easy', fishQuota: 19 },
+  { id: 'level-1', name: 'Level 1', difficulty: 'easy', fishQuota: 10 },
+  { id: 'level-2', name: 'Level 2', difficulty: 'easy', fishQuota: 12 },
+  { id: 'level-3', name: 'Level 3', difficulty: 'easy', fishQuota: 14 },
 ];
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await leaderboardService.clear();
   vi.clearAllMocks();
 });
 
 describe('<Menu />', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await leaderboardService.clear();
     vi.mocked(getLevels).mockResolvedValue(mockSummaries);
     vi.mocked(getLevel).mockResolvedValue({
       id: 'level-1',
@@ -58,12 +60,12 @@ describe('<Menu />', () => {
     });
   });
 
-  it('renders level tiles after loading', async () => {
+  it('renders level tiles without obsolete "Ping server" button', async () => {
     const { Menu } = await import('./Menu');
     render(<Menu onPlay={vi.fn()} />);
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
-    // Level 1 tile should be present
     expect(screen.getByTitle('Level 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
   });
 
   it('locked levels (> highestUnlocked=1) are disabled', async () => {
@@ -71,7 +73,6 @@ describe('<Menu />', () => {
     render(<Menu onPlay={vi.fn()} />);
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
 
-    // Level 2 and 3 should be locked (disabled) — use getAllByTitle since multiple are locked
     const lockedBtns = screen.getAllByTitle(/locked/i);
     expect(lockedBtns.length).toBeGreaterThan(0);
     expect(lockedBtns[0]).toBeDisabled();
@@ -83,7 +84,6 @@ describe('<Menu />', () => {
     render(<Menu onPlay={onPlay} />);
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
 
-    // Find all disabled buttons (locked levels)
     const disabledBtns = screen.getAllByRole('button').filter((b) => b.hasAttribute('disabled'));
     expect(disabledBtns.length).toBeGreaterThan(0);
     await userEvent.click(disabledBtns[0]);
@@ -96,7 +96,6 @@ describe('<Menu />', () => {
     render(<Menu onPlay={onPlay} />);
     await waitFor(() => expect(screen.getAllByRole('button').length).toBeGreaterThan(1));
 
-    // Level 1 tile (highestUnlocked=1)
     await userEvent.click(screen.getByTitle('Level 1'));
     await waitFor(() => expect(onPlay).toHaveBeenCalledOnce());
   });
@@ -111,5 +110,32 @@ describe('<Menu />', () => {
     const newRunBtn = screen.getByRole('button', { name: /new run/i });
     await userEvent.click(newRunBtn);
     expect(startRun).toHaveBeenCalledOnce();
+  });
+
+  it('renders empty state then saved local high-score rows on the Menu leaderboard', async () => {
+    const { Menu } = await import('./Menu');
+    const { unmount } = render(<Menu onPlay={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.getByText(/no runs recorded yet/i)).toBeInTheDocument(),
+    );
+    unmount();
+
+    await leaderboardService.recordRun({
+      runId: 'menu-test-run',
+      score: 1280,
+      wpm: 72.5,
+      accuracy: 0.964,
+      maxLevel: 8,
+      date: '2026-11-29T00:00:00.000Z',
+    });
+
+    render(<Menu onPlay={vi.fn()} />);
+    await waitFor(() =>
+      expect(screen.getByRole('table', { name: /high scores/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByText('1280')).toBeInTheDocument();
+    expect(screen.getByText('72.5')).toBeInTheDocument();
+    expect(screen.getByText('96.4%')).toBeInTheDocument();
+    expect(screen.getByText('Lv 8')).toBeInTheDocument();
   });
 });

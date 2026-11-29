@@ -1,19 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Backend target for the dev proxy. Defaults to the standard local backend, but
-// can be overridden (e.g. VITE_API_TARGET=http://localhost:8090) when 8080 is
-// occupied by another process.
-const apiTarget = process.env.VITE_API_TARGET ?? 'http://localhost:8080';
+// Default to relative asset paths (`./`) so a single static build runs cleanly
+// on GitHub Pages subpaths (`/Typing-Shark/`), custom domains, Vercel, and
+// local `vite preview` without special build-time flags.
+const basePath = process.env.VITE_BASE_PATH ?? './';
 
 export default defineConfig({
+  base: basePath,
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: {
-      '/api': { target: apiTarget, changeOrigin: true },
-      '/ws':  { target: apiTarget, changeOrigin: true, ws: true },
-    },
   },
   test: {
     environment: 'jsdom',

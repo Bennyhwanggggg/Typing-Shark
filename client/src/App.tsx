@@ -10,6 +10,7 @@ import { BossGame } from './game/BossGame';
 import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
+import { leaderboardService } from './leaderboard';
 import { FALLBACK_LEVEL } from './game/levels';
 import type { Level } from './types/dto';
 
@@ -45,13 +46,10 @@ export function App() {
 
   const resetMatch = useMatchStore((s) => s.reset);
 
-  const runScore = useRunStore((s) => s.score);
   const runLevelIndex = useRunStore((s) => s.levelIndex);
-  const runBestWpm = useRunStore((s) => s.bestWpm);
   const recordLevelWin = useRunStore((s) => s.recordLevelWin);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const startRun = useRunStore((s) => s.startRun);
-  const cumulativeAccuracy = useRunStore((s) => s.cumulativeAccuracy);
 
   const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
   if (isCoarsePointer) {
@@ -65,14 +63,13 @@ export function App() {
   };
 
   const handleEnd = (r: MatchResult) => {
+    const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
+    const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
+
     if (r.won) {
-      // Estimate correctChars and keystrokes from accuracy/wpm for runStore
-      const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
-      const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
-
       recordLevelWin(r.score, r.wpm, approxCorrect, approxKeystrokes);
-
-      const cumAcc = cumulativeAccuracy();
+      const updatedRun = useRunStore.getState();
+      const cumAcc = updatedRun.cumulativeAccuracy();
 
       const wr: WinResult = {
         levelName: level?.name ?? '',
@@ -80,16 +77,41 @@ export function App() {
         earnedThisLevel: r.score,
         wpm: r.wpm,
         accuracy: r.accuracy,
-        runTotalScore: runScore + r.score,
-        bestWpm: Math.max(runBestWpm, r.wpm),
+        runTotalScore: updatedRun.score,
+        bestWpm: updatedRun.bestWpm,
         cumulativeAccuracy: cumAcc,
       };
+      void leaderboardService.recordRun({
+        runId: updatedRun.runId,
+        score: wr.runTotalScore,
+        wpm: wr.bestWpm,
+        accuracy: wr.cumulativeAccuracy,
+        maxLevel: Math.max(wr.levelNumber, Object.keys(updatedRun.levelBestScores).length),
+      });
+
       setWinResult(wr);
       resetMatch();
       // Clearing the final level launches the boss encounter instead of the
       // normal level-complete screen.
       setAppState(runLevelIndex >= FINAL_LEVEL ? 'boss' : 'win');
     } else {
+      const stateSnapshot = useRunStore.getState();
+      const prevLevelBest = stateSnapshot.levelBestScores[runLevelIndex] ?? 0;
+      const unbankedDelta = Math.max(0, r.score - prevLevelBest);
+      const totalKeys = stateSnapshot.totalKeystrokes + approxKeystrokes;
+      const blendedAccuracy =
+        totalKeys > 0
+          ? (stateSnapshot.totalCorrectChars + approxCorrect) / totalKeys
+          : r.accuracy;
+
+      void leaderboardService.recordRun({
+        runId: stateSnapshot.runId,
+        score: stateSnapshot.score + unbankedDelta,
+        wpm: Math.max(stateSnapshot.bestWpm, r.wpm),
+        accuracy: blendedAccuracy,
+        maxLevel: Math.max(runLevelIndex, stateSnapshot.highestUnlocked),
+      });
+
       setGameOverResult(r);
       setLostToBoss(false);
       setAppState('gameover');
@@ -97,6 +119,24 @@ export function App() {
   };
 
   const handleBossEnd = (r: MatchResult) => {
+    const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
+    const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
+    const stateSnapshot = useRunStore.getState();
+    const totalKeys = stateSnapshot.totalKeystrokes + approxKeystrokes;
+    const blendedAccuracy =
+      totalKeys > 0
+        ? (stateSnapshot.totalCorrectChars + approxCorrect) / totalKeys
+        : r.accuracy;
+
+    void leaderboardService.recordRun({
+      runId: stateSnapshot.runId,
+      score: stateSnapshot.score + r.score,
+      wpm: Math.max(stateSnapshot.bestWpm, r.wpm),
+      accuracy: blendedAccuracy,
+      maxLevel: FINAL_LEVEL,
+      defeatedBoss: r.won,
+    });
+
     resetMatch();
     if (r.won) {
       setGameOverResult(r); // reuse the result shape for the champion screen

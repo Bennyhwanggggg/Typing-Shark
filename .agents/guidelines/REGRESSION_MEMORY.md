@@ -84,22 +84,23 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
 
 ---
 
-## Levels & word catalog (backend `com.typingshark.catalog`)
+## Levels & word catalog (`client/src/catalog/`)
 
 ### R4 — Breaking level determinism or cross-level word uniqueness
 - **Symptom:** the same level yields different words on different builds; words
   repeat across levels; a level has too few long words.
-- **Root cause:** the level system relies on seeded shuffles + a single
-  cursor-advance partition over `MasterWordList`. Naive per-level slicing or a
-  non-deterministic source breaks the guarantees.
-- **Guard:** keep `LevelRepository` deterministic (same input → identical
-  levels) and keep the `MasterWordList` fail-fast validators (bucket sizes,
+- **Root cause:** the level system relies on seeded shuffles (`SHUFFLE_SEED = 8675309`)
+  + a single cursor-advance partition over `MasterWordList`. Naive per-level
+  slicing or a non-deterministic RNG source breaks the guarantees.
+- **Guard:** keep `LevelRepository` (`client/src/catalog/levelRepository.ts`)
+  deterministic (same seed → identical levels) and keep the `MasterWordList`
+  (`client/src/catalog/masterWordList.ts`) fail-fast validators (bucket sizes,
   length ranges, no cross-bucket dupes). Don't shrink the master list below the
-  minimum that the strict-uniqueness math requires. The existing tests
-  (`LevelRepositoryCrossLevelUniquenessTest`, `…DeterminismTest`,
-  `…CursorBoundsTest`, `MasterWordListSizeTest`) must stay green.
+  minimum that the strict-uniqueness math requires. Keep the catalog unit tests
+  (`client/src/catalog/*.test.ts`) green.
 - **Ref:** `change_log/0017-strict-unique-and-longer-words/`,
-  `change_log/0015-levels-v2-backend-word-catalog/`.
+  `change_log/0015-levels-v2-backend-word-catalog/`,
+  `change_log/0027-static-typescript-catalog-and-leaderboard/`.
 
 ---
 

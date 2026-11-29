@@ -21,7 +21,7 @@
 Follow the **plan → implement → verify → review → record** loop in
 [`.agents/guidelines/AGENT_LOOP.md`](.agents/guidelines/AGENT_LOOP.md). The
 Definition of Done is: canonical checks pass **with shown evidence**, contracts
-stay in sync, the change is in scope, and a `change_log/` entry is written.
+stay clean, the change is in scope, and a `change_log/` entry is written.
 
 ## Canonical verification (definition of done)
 
@@ -29,33 +29,25 @@ Full detail + expected output in
 [`.agents/guidelines/VERIFICATION.md`](.agents/guidelines/VERIFICATION.md).
 
 ```bash
-# Frontend (run in client/)
+# Static TypeScript frontend (run in client/)
 cd client && yarn lint && yarn tsc --noEmit && yarn test && yarn build \
-  && node scripts/check-bundle-size.mjs dist
-
-# Backend (run in server/)
-cd server && ./gradlew assemble checkstyleMain checkstyleTest test \
-  jacocoTestReport jacocoTestCoverageVerification --no-daemon
+  && node scripts/check-bundle-size.mjs dist && yarn test:e2e
 ```
 
-Green tests do **not** prove gameplay works — Phaser renders to `<canvas>`. For
-visual/gameplay changes, drive the game and show a screenshot or observed state.
+Green unit tests do **not** prove gameplay works — Phaser renders to `<canvas>`.
+For visual/gameplay changes, drive the game and show a screenshot or observed state.
 
 ## Before you touch these areas
 
 Read [`.agents/guidelines/REGRESSION_MEMORY.md`](.agents/guidelines/REGRESSION_MEMORY.md)
-first — Phaser scene timing, sprite texture keys, and the level/word determinism
-system have each caused a real bug that a passing test suite did not catch.
-
-## Useful skills
-
-- `/code-review` — review the working diff before landing (see AGENT_LOOP §4).
-- `/verify` — exercise a change end-to-end (aligns with VERIFICATION).
+first — Phaser scene timing, sprite texture keys, and the deterministic
+TypeScript level/word catalog (`client/src/catalog/`) have each caused a real
+bug that a naive test suite could miss.
 
 ## Don't
 
 - Don't hand-edit generated files: `docs/RECENT_CHANGES.md` (regenerate with
-  `scripts/recent-changes.sh`) or generated API clients.
+  `scripts/recent-changes.sh`).
 - Don't introduce npm/pnpm (Yarn Classic only) or mobile/touch code paths.
 - Don't commit `fl_*/` working folders — they're gitignored; the shared history
-  lives in `change_log/` (AGENTS.md §6).
+  lives in `change_log/` (`AGENTS.md` §6).

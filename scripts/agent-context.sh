@@ -30,7 +30,7 @@ WHERE TO LOOK (read on demand — do not load everything up front)
       ARCHITECTURE_RULES.md ... layering / dependency-direction rules
       REGRESSION_MEMORY.md .... easy-to-reintroduce failure modes (read before touching)
   product_specs/ .............. what we are building & why
-  architecture/ ............... how it is built (frontend / backend)
+  architecture/ ............... how it is built (static frontend + Cloudflare Phase 2)
   change_log/ ................. curated per-change history (what/why/testing)
   docs/RECENT_CHANGES.md ...... generated digest of the last 20 changes
 
@@ -39,9 +39,7 @@ CANONICAL VERIFICATION (the "definition of done" — see VERIFICATION.md)
       yarn install --frozen-lockfile
       yarn lint && yarn tsc --noEmit && yarn test && yarn build
       node scripts/check-bundle-size.mjs dist
-  Backend (run in server/):
-      ./gradlew assemble checkstyleMain checkstyleTest test \
-                jacocoTestReport jacocoTestCoverageVerification --no-daemon
+      yarn test:e2e
 ================================================================================
 EOF
 
