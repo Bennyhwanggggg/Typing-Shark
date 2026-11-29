@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
 - [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
 - [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
 - [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0013-levels-v2-ui-win-screen`](../change_log/0013-levels-v2-ui-win-screen/change_summary.md) — 0013 — Levels v2: UI flow, WinScreen, and app state changes
 - [`0012-github-actions-ci-cd`](../change_log/0012-github-actions-ci-cd/change_summary.md) — 0012 — GitHub Actions CI/CD
 - [`0011-smoother-tweens`](../change_log/0011-smoother-tweens/change_summary.md) — 0011 — Smoother sprite tweens
-- [`0010-fix-replay-instant-win`](../change_log/0010-fix-replay-instant-win/change_summary.md) — 0010 — Fix replay insta-win bug
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+d1315ab  2026-11-29  Merge pull request #26 from Bennyhwanggggg/cursor/sea-creature-variety-0bb7
+fba0279  2026-11-29  feat(creatures): add 8 depth-zone sea creature archetypes and behaviors
+5963f68  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 4fcda54  2026-11-29  Merge pull request #25 from Bennyhwanggggg/cursor/animation-engine-underwater-backdrop-e957
 086a6b3  2026-11-29  feat(rendering): add 2x HiDPI atlas, 60-120fps Rope spine rig, combat FX, and 6-zone ocean backdrop
 b98da59  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
@@ -54,7 +57,4 @@ b7c4d7b  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
 b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 6fd3396  2026-07-17  Merge frame-based swim animation (no more head-wobble)
 6f027c4  2026-07-17  Frame-based swim animation for all creatures
-7d47f42  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
-5e39937  2026-07-17  Merge game polish: sprite/word variety, fluid FX, smoother curve, final boss, word-quality fix (#17)
-61d77ba  2026-07-17  Fix XLONG word quality + gentler easy curve; record browser test pass
 ```
