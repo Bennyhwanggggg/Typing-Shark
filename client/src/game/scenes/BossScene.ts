@@ -35,6 +35,7 @@ import { SPRITE_KEYS } from '../sprites/svg';
 import {
   ATLAS_DPR,
   CREATURES_ATLAS_KEY,
+  DIVER_JOINT_SPEC,
   bodyFrameKey,
   ensureCreatureAtlas,
   getSpeciesAtlasSpec,
@@ -630,8 +631,9 @@ export class BossScene extends Phaser.Scene {
       showSeabed: true,
     });
 
-    // Diver starts off-left during intro and swims smoothly into DIVER_X
-    this.diver = createDiver(this, -48, h * 0.46);
+    // Diver created at battle baseX = DIVER_X; intro applies swim-in offset cleanly after tick()
+    this.diver = createDiver(this, DIVER_X, h * 0.46);
+    this.diver.container.x = -48;
 
     // Colossal 400 × 200 px Megalodon (~4.2x–5.6x the diver's width!)
     const bossAtlasSpec = getSpeciesAtlasSpec(SPRITE_KEYS.boss);
@@ -1017,10 +1019,12 @@ export class BossScene extends Phaser.Scene {
 
     // 1. 0.0s–1.0s: Diver swims smoothly into position on left + giant background silhouette pass
     const diverT = Math.min(1, t / 0.95);
-    const diverEase = 1 - Math.pow(1 - diverT, 3);
     if (this.diver) {
-      this.diver.container.x = Math.round(-48 + (DIVER_X - -48) * diverEase);
       this.diver.tick(dtSec * (t < 0.95 ? 1.4 : 1.0));
+      if (diverT < 1) {
+        const swimInOffset = Math.round((-48 - DIVER_X) * Math.pow(1 - diverT, 3));
+        this.diver.container.x += swimInOffset;
+      }
     }
 
     if (this.introShadowContainer) {
@@ -2236,15 +2240,16 @@ export class BossScene extends Phaser.Scene {
     diverHeight: number;
     scaleRatio: number;
   } {
-    const diverSpec = getSpeciesAtlasSpec(SPRITE_KEYS.diver);
+    const diverBodyW = DIVER_JOINT_SPEC?.torso?.w ?? getSpeciesAtlasSpec(SPRITE_KEYS.diver).w;
+    const diverBodyH = DIVER_JOINT_SPEC?.torso?.h ?? getSpeciesAtlasSpec(SPRITE_KEYS.diver).h;
     const bossWidth = BOSS_DISPLAY_WIDTH;
     const bossHeight = BOSS_DISPLAY_HEIGHT;
     return {
       bossWidth,
       bossHeight,
-      diverWidth: diverSpec.w,
-      diverHeight: diverSpec.h,
-      scaleRatio: bossWidth / diverSpec.w,
+      diverWidth: diverBodyW,
+      diverHeight: diverBodyH,
+      scaleRatio: bossWidth / diverBodyW,
     };
   }
 

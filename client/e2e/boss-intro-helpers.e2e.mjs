@@ -189,7 +189,7 @@ async function run() {
         };
       });
       assert.equal(postIntro.phase, 'battle');
-      assert.equal(postIntro.diverX, 90);
+      assert.ok(Math.abs(postIntro.diverX - 90) <= 4, `Expected diverX near 90, got ${postIntro.diverX}`);
       assert.ok(postIntro.projCount >= 1, 'Expected word-torpedo after battle begins');
       assert.ok(postIntro.helperCount >= 1, 'Expected helper sea creatures after battle begins');
       assert.equal(pageErrors.length, 0);

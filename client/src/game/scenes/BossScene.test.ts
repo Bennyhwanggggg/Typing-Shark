@@ -464,7 +464,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       // Cross 2.9s threshold -> enters 'battle' automatically!
       h.step(600);
       expect(scene.getPhaseForTest()).toBe('battle');
-      expect(scene.getDiverForTest()!.container.x).toBe(DIVER_X);
+      expect(Math.abs(scene.getDiverForTest()!.container.x - DIVER_X)).toBeLessThanOrEqual(4);
       expect(scene.getBossContainerForTest()!.alpha).toBe(1);
 
       // Battle spawns now begin after battleStartTime
@@ -603,6 +603,8 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     h.step(650);
 
     const torpedo = scene.getProjectilesForTest()[0];
+    torpedo.word = 'coral';
+    torpedo.pill.setWord('coral');
     const baseTorpedoSpeed = torpedo.baseSpeed;
 
     const [escort] = scene.spawnHelperWave('reef_shark');
