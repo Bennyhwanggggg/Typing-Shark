@@ -8,13 +8,14 @@ import { PauseOverlay } from './ui/PauseOverlay';
 import { UnsupportedDevice } from './ui/UnsupportedDevice';
 import { PhaserGame } from './game/PhaserGame';
 import { BossGame } from './game/BossGame';
+import { calculateStageMastery } from './game/systems/ScoringSystem';
 import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
 import { leaderboardService } from './leaderboard';
 import { soundEngine } from './audio';
 import { FALLBACK_LEVEL } from './game/levels';
-import type { Level } from './types/dto';
+import type { Level, StageMasteryBreakdown } from './types/dto';
 
 type AppState =
   | 'menu'
@@ -33,9 +34,11 @@ interface MatchResult {
   score: number;
   wpm: number;
   accuracy: number;
+  livesRemaining?: number;
+  mastery?: StageMasteryBreakdown;
 }
 
-interface WinResult {
+export interface WinResult {
   levelName: string;
   levelNumber: number;
   earnedThisLevel: number;
@@ -44,6 +47,8 @@ interface WinResult {
   runTotalScore: number;
   bestWpm: number;
   cumulativeAccuracy: number;
+  stars: 1 | 2 | 3;
+  mastery?: StageMasteryBreakdown;
 }
 
 interface PendingDive {
@@ -122,7 +127,17 @@ export function App() {
     const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
 
     if (r.won) {
-      recordLevelWin(r.score, r.wpm, approxCorrect, approxKeystrokes);
+      const fallbackStars = calculateStageMastery({
+        combatScore: r.score,
+        wpm: r.wpm,
+        accuracy: r.accuracy,
+        livesRemaining: r.livesRemaining ?? 3,
+        levelNumber: runLevelIndex,
+      }).stars;
+      const earnedStars = r.mastery?.stars ?? fallbackStars;
+
+      // GameScene folds mastery bonuses into r.score once, avoiding double-counting.
+      recordLevelWin(r.score, r.wpm, approxCorrect, approxKeystrokes, earnedStars);
       const updatedRun = useRunStore.getState();
       const cumAcc = updatedRun.cumulativeAccuracy();
 
@@ -135,6 +150,8 @@ export function App() {
         runTotalScore: updatedRun.score,
         bestWpm: updatedRun.bestWpm,
         cumulativeAccuracy: cumAcc,
+        stars: earnedStars,
+        mastery: r.mastery,
       };
       void leaderboardService.recordRun({
         runId: updatedRun.runId,

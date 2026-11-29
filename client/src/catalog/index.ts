@@ -19,6 +19,7 @@ export {
   meanWordLength,
   maxWordLength,
   meanWordComplexity,
+  handAlternationRatio,
 } from './wordDifficulty';
 
 export {
@@ -29,6 +30,8 @@ export {
   type WaveScript,
   ZONE_PROFILES,
   getZoneProfileForLevel,
+  computeLevelDepthMeters,
+  getTargetWpmForLevel,
   getAllowedCreaturesForLevel,
   splitQuotaAcrossWaves,
   buildWaveScript,

@@ -1,8 +1,82 @@
 /**
  * ScoringSystem — pure TypeScript, no Phaser dependency.
  * Implements scoring, combo/multiplier, WPM (net), and accuracy per
- * mechanics-rules.md §8–§10, plus PR 3 species multipliers and school-wipe bonuses.
+ * mechanics-rules.md §8–§10, PR 3 species multipliers and school-wipe bonuses,
+ * and PR 4 end-of-stage Accuracy Bonus, WPM Speed Bonus, and 1–3 Star Mastery.
  */
+
+import type { StageMasteryBreakdown } from '../../types/dto';
+import {
+  getTargetWpmForLevel,
+  getZoneProfileForLevel,
+} from '../../catalog/waveScripts';
+
+export interface StageMasteryInput {
+  combatScore: number;
+  wpm: number;
+  accuracy: number;
+  charsTyped?: number;
+  livesRemaining: number;
+  levelNumber: number;
+}
+
+/**
+ * Computes classic *Typer Shark!* end-of-stage Accuracy Bonus, WPM Speed Bonus,
+ * and 1–3 Star Mastery rating (`Levels_And_Progression_Spec.md` §3.3):
+ * - Accuracy Bonus: `100% Flawless` -> `+600`, `>= 95%` -> `+250`, else `+0`
+ * - WPM Speed Bonus: `Math.round(wpm * 5 * zoneNumber)`
+ * - Stars:
+ *   - `1★`: Cleared the level
+ *   - `2★`: `>= 90%` accuracy OR `>= targetWpm`
+ *   - `3★`: `>= 95%` accuracy AND `>= targetWpm` AND `3/3` lives remaining
+ */
+export function calculateStageMastery(
+  input: StageMasteryInput,
+): StageMasteryBreakdown {
+  const safeLv = Math.min(30, Math.max(1, Math.floor(input.levelNumber || 1)));
+  const zone = getZoneProfileForLevel(safeLv);
+  const targetWpm = getTargetWpmForLevel(safeLv);
+  const hasTyped = input.charsTyped === undefined ? input.accuracy > 0 || input.wpm > 0 : input.charsTyped > 0;
+  const safeAcc = Math.max(0, Math.min(1, input.accuracy));
+  const safeWpm = Math.max(0, input.wpm);
+
+  let accuracyBonus = 0;
+  let accuracyTier: 'flawless' | 'precision' | 'none' = 'none';
+  if (hasTyped && safeAcc >= 0.999999) {
+    accuracyBonus = 600;
+    accuracyTier = 'flawless';
+  } else if (hasTyped && safeAcc >= 0.95) {
+    accuracyBonus = 250;
+    accuracyTier = 'precision';
+  }
+
+  const wpmBonus = hasTyped
+    ? Math.round(Math.min(safeWpm, 180) * 5 * zone.zoneNumber)
+    : 0;
+
+  let stars: 1 | 2 | 3 = 1;
+  if (
+    safeAcc >= 0.95 &&
+    safeWpm >= targetWpm &&
+    input.livesRemaining >= 3
+  ) {
+    stars = 3;
+  } else if (safeAcc >= 0.9 || safeWpm >= targetWpm) {
+    stars = 2;
+  }
+
+  const combatScore = Math.max(0, Math.round(input.combatScore));
+  return {
+    combatScore,
+    accuracyBonus,
+    accuracyTier,
+    wpmBonus,
+    totalScore: combatScore + accuracyBonus + wpmBonus,
+    stars,
+    targetWpm,
+    livesRemaining: Math.max(0, input.livesRemaining),
+  };
+}
 
 export class ScoringSystem {
   score = 0;

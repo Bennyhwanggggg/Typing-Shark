@@ -6,7 +6,7 @@
 
 ## 1. Player Goal
 
-Survive the entire level duration (default 60 s for Level 1) without losing all three lives. Sea creatures swim from the **right edge** of the playfield toward the diver anchored on the **left edge** (`x = 80`). The player types the word displayed on each creature to destroy it before it reaches the diver.
+Clear all 4 scripted waves of sea creatures (with a `2.0 s` **Diver Descent** breather between Wave 3 and Wave 4) without losing all three lives. Sea creatures swim from the **right edge** of the playfield toward the diver anchored on the **left edge** (`x = 80`). The player types the word displayed on each creature to destroy it before it reaches the diver, earning Precision/Speed bonuses and 1–3 Star Mastery on completion.
 
 ---
 

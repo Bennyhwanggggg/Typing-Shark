@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * Playwright live-canvas E2E test for the 30-level progression curve (`leveling-waves.e2e.mjs`).
+ * Playwright live-canvas E2E test for 6-Zone WaveDirector, progressive word
+ * difficulty, live HUD telemetry, Diver Descent breather, and 1–3 Star Mastery
+ * (`leveling-waves.e2e.mjs`).
  *
  * Drives the real Vite dev server + Phaser 3 canvas with zero catalog overrides and verifies:
- *   1. Level 1 (`Surface Shallows 1`) boots with `fishQuota === 5`, `maxActive === 2`,
- *      `baseSpeed === 54`, and spawns ONLY `3–4` letter `T1` words (`<= 4` chars),
- *   2. Typing all 5 short words clears Level 1 cleanly (`You Pass Level 1!`), and clicking
- *      `Next Level` transitions into Level 2 (`Surface Shallows 2`, `fishQuota === 7`,
- *      `baseSpeed === 58.5`, unlocking `5`-letter words),
- *   3. Mid-campaign Level 15 (`Reef Run 5`) and apex Level 30 (`Twilight Trench 10`)
- *      escalate speed (`124 -> 208 px/s`), active density (`6 -> 10`), and word lengths
- *      (`7–13` chars) with zero `__MISSING` textures or runtime errors.
+ *   1. Menu groups all 30 levels into 6 Depth Zones (`0–15 m` .. `1000–4000 m`) with star badges,
+ *   2. Level 1 (`Surface Shallows 1`, `fishQuota === 5`, `[1, 1, 1, 2]`, `baseSpeed === 54`)
+ *      spawns ONLY `3–4` letter `T1` words, updates live HUD `Wave X/4`, `Depth`, and `Cleared / Total`,
+ *      and runs the `2.0s` Diver Descent breather after Wave 3 (halting cleanly under `Escape` pause!),
+ *   3. Clearing all 5 fish displays `WinScreen` 1–3 Star Mastery (`★★★`) + Precision/Speed Bonus breakdown,
+ *      transitions into Level 2 (`fishQuota === 7`, `5`-letter words), and persists `★★★` on `Menu.tsx` across reload,
+ *   4. Mid-campaign Level 15 and apex Level 30 (`Twilight Trench 10`, `Depth >= 3400m`, `78` fish, `208 px/s`)
+ *      escalate speed, density, and `LONG`/`XLONG` words with zero `__MISSING` textures or runtime errors.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -64,6 +66,8 @@ async function readSceneState(page) {
     });
     return {
       level: scene.level,
+      waveStatus: scene.getWaveStatusForTest(),
+      paused: scene.isPausedForTest(),
       enemies,
     };
   });
@@ -92,7 +96,20 @@ export async function runLevelingWavesE2E() {
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.waitForSelector('button[title="Surface Shallows 1"]');
 
-    // 1. Launch real Level 1 and verify fishQuota === 5, baseSpeed === 54, maxActive === 2, words <= 4 chars
+    // 1. Verify all 6 Depth Zones render on Menu with depth ranges & star badges
+    for (let z = 1; z <= 6; z++) {
+      const zoneVisible = await page.getByTestId(`zone-section-${z}`).isVisible();
+      assert.equal(zoneVisible, true, `Expected Depth Zone ${z} section on Menu`);
+    }
+    const menuText = await page.locator('.menu').innerText();
+    assert.ok(menuText.includes('Surface Shallows') && menuText.includes('0–15 m'));
+    assert.ok(menuText.includes('Coral Gardens') && menuText.includes('15–40 m'));
+    assert.ok(menuText.includes('Kelp Forest') && menuText.includes('40–80 m'));
+    assert.ok(menuText.includes('Twilight Drop-off') && menuText.includes('80–200 m'));
+    assert.ok(menuText.includes('Midnight Abyss') && menuText.includes('200–1000 m'));
+    assert.ok(menuText.includes('Hadal Trench') && menuText.includes('1000–4000 m'));
+
+    // 2. Launch real Level 1 and verify fishQuota === 5, baseSpeed === 54, maxActive === 2, words <= 4 chars & live HUD
     await page.click('button[title="Surface Shallows 1"]');
     await page.waitForFunction(() => {
       const g = window.__phaserGame;
@@ -109,18 +126,44 @@ export async function runLevelingWavesE2E() {
       `Every Level 1 word must be 3–4 letters, got: ${state.level.words.join(', ')}`,
     );
 
+    const initialHudWave = await page.getByTestId('hud-wave').innerText();
+    const initialHudDepth = await page.getByTestId('hud-depth').innerText();
+    const initialHudCleared = await page.getByTestId('hud-cleared').innerText();
+    assert.match(initialHudWave, /Wave 1\/4/);
+    assert.match(initialHudDepth, /Depth:\s*0m/);
+    assert.equal(initialHudCleared, 'Cleared: 0/5');
+
     // Prime first update() tick so startTime rebases from -1 cleanly
     await stepPhaserFrames(page, 2, 16.67);
 
-    // 2. Clear all 5 fish on Level 1 by typing each spawned word in live Phaser canvas
+    // 3. Clear all 5 fish on Level 1 across the 4 waves, observing Diver Descent breather & Escape pause invariance
     const clearedWords = [];
-    for (let guard = 0; guard < 80 && clearedWords.length < 5; guard++) {
+    let observedDiverDescent = false;
+
+    for (let guard = 0; guard < 90 && clearedWords.length < 5; guard++) {
       const winVisible = await page.locator('h1', { hasText: /You Pass Level 1/i }).count();
       if (winVisible > 0) break;
 
-      await stepPhaserFrames(page, 30, 16.67); // ~0.5s simulated gameplay per check
+      await stepPhaserFrames(page, 24, 16.67); // ~0.4s simulated gameplay per step
       state = await readSceneState(page);
-      if (!state || state.enemies.length === 0) continue;
+      if (!state) break;
+
+      if (state.waveStatus.inDiverDescent && !observedDiverDescent) {
+        observedDiverDescent = true;
+        const breatherBeforePause = state.waveStatus.breatherRemainingMs;
+        await page.keyboard.press('Escape');
+        await stepPhaserFrames(page, 20, 16.67);
+        const pausedState = await readSceneState(page);
+        assert.equal(pausedState.paused, true);
+        assert.equal(
+          pausedState.waveStatus.breatherRemainingMs,
+          breatherBeforePause,
+          'Escape pause must halt Diver Descent breather countdown',
+        );
+        await page.keyboard.press('Escape');
+      }
+
+      if (state.enemies.length === 0) continue;
 
       assert.ok(
         state.enemies.length <= 2,
@@ -142,17 +185,40 @@ export async function runLevelingWavesE2E() {
       clearedWords.push(target.word);
       await stepPhaserFrames(page, 2, 16.67);
 
+      if (clearedWords.length === 3) {
+        // Step 1 frame so Wave 3 -> Wave 4 Diver Descent triggers immediately after 3rd fish clears
+        await stepPhaserFrames(page, 2, 16.67);
+        const midState = await readSceneState(page);
+        if (midState?.waveStatus?.inDiverDescent) {
+          observedDiverDescent = true;
+        }
+      }
+
       if (clearedWords.length === 4) {
         const prematureWin = await page.locator('h1', { hasText: /You Pass Level 1/i }).count();
         assert.equal(prematureWin, 0, 'Level 1 must not end after only 4 fish');
+        const hudAt4 = await page.getByTestId('hud-cleared').innerText();
+        assert.equal(hudAt4, 'Cleared: 4/5');
       }
     }
 
     assert.equal(clearedWords.length, 5, `Expected to clear 5 words on Level 1, cleared: ${clearedWords.join(', ')}`);
+    assert.equal(observedDiverDescent, true, 'Expected 2.0s Diver Descent breather between Wave 3 and Wave 4');
     await page.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
 
-    // 3. Advance to Level 2 and verify progression ramp (fishQuota=7, baseSpeed=58.5, maxWordLen=5)
+    // Verify WinScreen 1–3 Star Mastery & Flawless Precision Bonus breakdown
+    const winStarsText = await page.getByTestId('win-stars').innerText();
+    const winBonusText = await page.getByTestId('win-bonus-breakdown').innerText();
+    assert.ok(winStarsText.includes('★★★'), `Expected 3 stars on flawless Level 1 clear, got: ${winStarsText}`);
+    assert.ok(
+      winBonusText.includes('+600') && winBonusText.includes('Speed Bonus:'),
+      `Expected +600 Flawless Precision Bonus & Speed Bonus on WinScreen, got: ${winBonusText}`,
+    );
+
+    // 4. Advance to Level 2 (skipping DiveTransition overlay cleanly if active) and verify progression ramp
     await page.click('button:has-text("Next Level")');
+    await page.waitForTimeout(120);
+    await page.keyboard.press('Enter');
     await page.waitForFunction(() => {
       const g = window.__phaserGame;
       const s = g?.scene?.getScene('GameScene');
@@ -167,10 +233,20 @@ export async function runLevelingWavesE2E() {
       5,
       'Level 2 must unlock 5-letter T1 words',
     );
+    const l2HudCleared = await page.getByTestId('hud-cleared').innerText();
+    assert.equal(l2HudCleared, 'Cleared: 0/7');
 
-    // 4. Return to Menu, unlock all 30 levels via runStore, and verify Level 30 apex density/words
+    // 5. Return to Menu, verify persisted ★★★ on Level 1 across page reload, then unlock Level 30
     await page.click('button:has-text("Quit to menu")');
     await page.waitForSelector('button[title="Surface Shallows 1"]');
+    const l1StarsBeforeReload = await page.getByTestId('level-stars-1').innerText();
+    assert.equal(l1StarsBeforeReload, '★★★', 'Level 1 tile on Menu must show earned ★★★');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('button[title="Surface Shallows 1"]');
+    const l1StarsAfterReload = await page.getByTestId('level-stars-1').innerText();
+    assert.equal(l1StarsAfterReload, '★★★', 'Earned ★★★ must persist across browser reload');
+
     await page.evaluate(async () => {
       const mod = await import('/src/state/runStore.ts');
       mod.useRunStore.setState({ highestUnlocked: 30 });
@@ -183,6 +259,9 @@ export async function runLevelingWavesE2E() {
       const s = g?.scene?.getScene('GameScene');
       return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-30');
     });
+
+    const l30HudDepth = await page.getByTestId('hud-depth').innerText();
+    assert.match(l30HudDepth, /Depth:\s*3400m/);
 
     await stepPhaserFrames(page, 2, 16.67);
     await stepPhaserFrames(page, 300, 16.67); // ~5.0s simulated gameplay on Level 30
@@ -203,7 +282,7 @@ export async function runLevelingWavesE2E() {
 
     assert.equal(pageErrors.length, 0, `Unexpected page errors: ${pageErrors.join('; ')}`);
     console.log(
-      `PASS e2e/leveling-waves.e2e.mjs — L1 5-fish warm-up (${clearedWords.join(', ')}) -> L2 -> L30 apex verified`,
+      `PASS e2e/leveling-waves.e2e.mjs — 6-Zone Menu, 4-beat WaveDirector + 2.0s Diver Descent, ★★★ Mastery, L1 (${clearedWords.join(', ')}) -> L2 -> L30 verified`,
     );
   } finally {
     await browser.close();

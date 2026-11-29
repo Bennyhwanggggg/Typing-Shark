@@ -417,6 +417,7 @@ export class UnderwaterBackdrop {
   private farWallScrollY = 0;
   private midWallScrollY = 0;
   private currentDriftX = 0;
+  private descentBoostRemainingSec = 0;
   private paused = false;
 
   private gradientImage?: Phaser.GameObjects.Image;
@@ -481,6 +482,33 @@ export class UnderwaterBackdrop {
 
   getTimeSec(): number {
     return this.timeSec;
+  }
+
+  isDescending(): boolean {
+    return this.descentBoostRemainingSec > 0;
+  }
+
+  getDescentBoostRemainingSec(): number {
+    return this.descentBoostRemainingSec;
+  }
+
+  /**
+   * Triggers a `~2.0s` mid-level Diver Descent breather surge between Wave 3
+   * and Wave 4: accelerates upward canyon/bubble scroll and gently deepens
+   * bathymetry. Halts cleanly whenever `paused === true`.
+   */
+  triggerDiverDescent(durationSec = 2.0): void {
+    if (durationSec <= 0) return;
+    this.descentBoostRemainingSec = Math.max(
+      this.descentBoostRemainingSec,
+      durationSec,
+    );
+    const nextDepth = Math.min(6, this.continuousDepth + 0.06);
+    if (nextDepth > this.continuousDepth) {
+      this.continuousDepth = nextDepth;
+      this.palette = interpolateZonePalette(this.continuousDepth);
+      this.paintGradientTexture();
+    }
   }
 
   /** Cumulative upward scroll distance (px) of the midground canyon/reef layer. */
@@ -555,7 +583,16 @@ export class UnderwaterBackdrop {
     this.timeSec += dtSec;
     this.currentDriftX = (this.currentDriftX + 7.5 * dtSec) % 2400;
 
-    const diveFactor = this.showSeabed ? 0.18 : 1.0;
+    const isDivingBoost = this.descentBoostRemainingSec > 0;
+    if (isDivingBoost) {
+      this.descentBoostRemainingSec = Math.max(
+        0,
+        this.descentBoostRemainingSec - dtSec,
+      );
+    }
+
+    const baseDiveFactor = this.showSeabed ? 0.18 : 1.0;
+    const diveFactor = isDivingBoost ? baseDiveFactor * 2.4 : baseDiveFactor;
     this.farWallScrollY += FAR_DIVE_SPEED_PX * diveFactor * dtSec;
     this.midWallScrollY += MID_DIVE_SPEED_PX * diveFactor * dtSec;
 

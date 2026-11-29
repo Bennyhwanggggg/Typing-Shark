@@ -1,5 +1,16 @@
 import { create } from 'zustand';
 
+export interface WaveTelemetryPayload {
+  waveIndex: number;
+  totalWaves: number;
+  waveLabel?: string;
+  depthMeters: number;
+  zoneName?: string;
+  threatsCleared: number;
+  totalThreats: number;
+  descending?: boolean;
+}
+
 interface MatchState {
   score: number;
   wpm: number;
@@ -13,6 +24,15 @@ interface MatchState {
   winner: boolean;
   /** Counts ONLY enemies whose word was fully and correctly typed. */
   fishProcessed: number;
+  /** Live 4-beat WaveDirector & bathymetric depth telemetry for HUD.tsx. */
+  waveIndex: number;
+  totalWaves: number;
+  waveLabel: string;
+  depthMeters: number;
+  zoneName: string;
+  threatsCleared: number;
+  totalThreats: number;
+  descending: boolean;
 
   reset: () => void;
   setStats: (stats: {
@@ -22,6 +42,7 @@ interface MatchState {
     combo: number;
     multiplier: number;
   }) => void;
+  setWaveInfo: (info: WaveTelemetryPayload) => void;
   setLives: (n: number) => void;
   setZapper: (pct: number) => void;
   setPaused: (b: boolean) => void;
@@ -41,6 +62,14 @@ const initialState = {
   status: 'idle' as const,
   winner: false,
   fishProcessed: 0,
+  waveIndex: 1,
+  totalWaves: 4,
+  waveLabel: '',
+  depthMeters: 0,
+  zoneName: '',
+  threatsCleared: 0,
+  totalThreats: 0,
+  descending: false,
 };
 
 export const useMatchStore = create<MatchState>((set) => ({
@@ -48,6 +77,26 @@ export const useMatchStore = create<MatchState>((set) => ({
   reset: () => set({ ...initialState }),
   setStats: ({ score, wpm, accuracy, combo, multiplier }) =>
     set({ score, wpm, accuracy, combo, multiplier }),
+  setWaveInfo: ({
+    waveIndex,
+    totalWaves,
+    waveLabel = '',
+    depthMeters,
+    zoneName = '',
+    threatsCleared,
+    totalThreats,
+    descending = false,
+  }) =>
+    set({
+      waveIndex,
+      totalWaves,
+      waveLabel,
+      depthMeters,
+      zoneName,
+      threatsCleared,
+      totalThreats,
+      descending,
+    }),
   setLives: (n) => set({ lives: n }),
   setZapper: (pct) => set({ zapperPct: pct }),
   setPaused: (b) => set({ paused: b }),
