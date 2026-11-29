@@ -239,12 +239,12 @@ async function run() {
       `Expected Boss Music sequencer to schedule rhythmic nodes (${bossStartNodes} -> ${state.diag.scheduledNodeCount})`,
     );
 
-    // Step Phaser loop if needed so Megalodon fires its first word-torpedo, then deflect it
+    // Step Phaser loop past the 2.9s Boss intro so Megalodon fires its first word-torpedo, then deflect it
     await page.evaluate(() => {
       const g = window.__phaserGame;
       if (!g) return;
       let t = g.loop.time;
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 240; i++) {
         t += 16.67;
         g.loop.step(t);
       }
