@@ -415,6 +415,8 @@ export function createCreatureEntity(
 
     stopMotion(): void {
       rig.stopMotion();
+      rig.view.setAlpha?.(1);
+      pill.container.setVisible?.(false);
       lureHalo?.setVisible?.(false);
       lureCore?.setVisible?.(false);
     },

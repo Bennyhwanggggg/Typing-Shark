@@ -1,12 +1,13 @@
 /**
- * zapFx — compatibility facade delegating electrocution death strobes and
- * spark bursts to `CombatFx` (6-segment lightning + 3-tick X-ray skeleton strobe).
+ * zapFx — compatibility facade delegating electrocution death animations and
+ * spark bursts to `CombatFx` (jagged lightning + X-ray skeleton vibrate-shrink-vanish).
  */
 import Phaser from 'phaser';
 import type { Enemy } from './Enemy';
 import {
   emitAtlasSparks,
   playLightningZapDeath,
+  type CombatFxHandle,
   type Point2D,
 } from '../rendering/CombatFx';
 
@@ -24,6 +25,6 @@ export function playZapDeath(
   enemy: Enemy,
   onDone?: () => void,
   diverOrigin?: Point2D,
-): void {
-  playLightningZapDeath(scene, enemy, diverOrigin, onDone);
+): CombatFxHandle {
+  return playLightningZapDeath(scene, enemy, diverOrigin, onDone);
 }

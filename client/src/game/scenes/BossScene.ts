@@ -26,8 +26,11 @@ import {
 } from '../rendering/CreatureRig';
 import {
   buildLightningBolt,
+  clearCombatFx,
   drawJaggedLightning,
+  emitDiverWoundedCue,
   emitRisingBubbles,
+  stepCombatFx,
 } from '../rendering/CombatFx';
 import { UnderwaterBackdrop } from '../rendering/UnderwaterBackdrop';
 
@@ -155,6 +158,7 @@ export class BossScene extends Phaser.Scene {
     this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
+      clearCombatFx(this);
       this.backdrop?.destroy();
       this.backdrop = undefined;
     });
@@ -179,6 +183,7 @@ export class BossScene extends Phaser.Scene {
 
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
+    stepCombatFx(this, dtSec);
 
     this.bossRig?.tick(dtSec, 72 + (BOSS_MAX_HP - this.hp) * 4);
     this.bossHoverPhase = (this.bossHoverPhase + dtSec * 1.45) % (Math.PI * 64);
@@ -481,10 +486,9 @@ export class BossScene extends Phaser.Scene {
   private loseLife(): void {
     this.lives--;
     this.scoringSystem.onEnemyReachedDiver();
-    this.cameras?.main?.shake?.(160, 0.006);
-    this.diver?.rig.triggerHurtFlicker();
-    this.flashScreen(0xdc2626, 0.28, 190);
-    eventBus.emit('audio:sfx', { sfx: 'diver_wounded' });
+    this.diver?.playWoundedFlash();
+    emitDiverWoundedCue();
+    this.flashScreen(0xff4444, 0.14, 210);
     eventBus.emit('match:livesChanged', { lives: this.lives });
     if (this.lives <= 0) this.endMatch(false);
   }

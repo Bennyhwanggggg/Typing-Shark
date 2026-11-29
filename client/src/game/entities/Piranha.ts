@@ -80,6 +80,7 @@ export function createPiranha(
     },
     stopMotion() {
       rig.stopMotion();
+      pill.container.setVisible?.(false);
     },
     destroy() {
       rig.destroy();
