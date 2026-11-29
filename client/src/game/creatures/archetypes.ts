@@ -25,7 +25,6 @@ export interface JellyfishPulseConfig {
   readonly maxMult: number;
   readonly pulseHz: number;
   readonly upwardRatio: number;
-  readonly topExitY: number;
   readonly shockSlowMult: number;
   readonly shockDurationMs: number;
   readonly shockRadiusPx: number;
@@ -169,7 +168,6 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
       maxMult: 1.3,
       pulseHz: 1.15,
       upwardRatio: 0.48,
-      topExitY: -40,
       shockSlowMult: 0.45,
       shockDurationMs: 500,
       shockRadiusPx: 320,

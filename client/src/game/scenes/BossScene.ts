@@ -17,7 +17,7 @@
  *    - `2.2s–2.9s`: `"TYPE TORPEDOES TO DEFLECT • CLEAR ESCORTS!"` callout fades
  *      cleanly into `'battle'`.
  * 4. Helper Sea Creatures across all 3 Boss HP phases (`piranha` packs, `reef_shark`,
- *    lunging `barracuda`, upward-drifting `electric_jellyfish` that overloads to zap
+ *    lunging `barracuda`, diagonal-drifting `electric_jellyfish` that overloads to zap
  *    Megalodon for `-1` bonus HP + `0.8s` threat stun/slow, and 2-word `hammerhead`
  *    flankers) integrated into a single unified `TypingSystem` target pool.
  */
@@ -66,9 +66,20 @@ import {
   clampPlateKnockbackX,
   computeBarracudaSpeed,
   computeJellyfishPulse,
+  computeRightPillMarginPx,
   type CreatureArchetypeKey,
 } from '../creatures/archetypes';
-import { buildPiranhaSchoolSlots, pickSpawnY } from '../creatures/lanePicker';
+import {
+  BOSS_HUD_SAFE_TOP_Y,
+  BOSS_SEABED_MAX_FRAC,
+  clampPlayableY,
+  computePlayableYBounds,
+  sanitizeTypeableWord,
+  stepBoundedDriftY,
+  stepBoundedWaveY,
+  type PlayableYBounds,
+} from '../creatures/verticalBounds';
+import { LANE_MARGIN_Y, buildPiranhaSchoolSlots, pickSpawnY } from '../creatures/lanePicker';
 import { PiranhaSchoolTracker } from '../creatures/schoolTracker';
 
 export const DIVER_X = 90;
@@ -88,7 +99,7 @@ const MAX_ACTIVE_PROJECTILES = 4;
 const MAX_ACTIVE_HELPERS = 5;
 const SCORE_EMIT_INTERVAL = 100;
 const BOSS_MERCY_RADIUS_PX = 180;
-const RIGHT_PILL_MARGIN_PX = 48;
+const BOSS_PIRANHA_WEAVE_AMP_PX = 4.6;
 
 export type BossEncounterPhase = 'intro' | 'battle' | 'defeated';
 export type BossHpTier = 1 | 2 | 3;
@@ -191,6 +202,8 @@ export interface Projectile extends Targetable {
   remain: Phaser.GameObjects.Text;
   bg: Phaser.GameObjects.Rectangle;
   pill: WordPill;
+  clampToViewport?(viewportW: number, viewportH: number): void;
+  getPlayableYBounds?(): PlayableYBounds;
 }
 
 export interface BossHelper extends Enemy {
@@ -218,8 +231,9 @@ function createBossHelperEntity(
   opts: CreateBossHelperOptions,
 ): BossHelper {
   const def = CREATURE_ARCHETYPES[opts.archetype as CreatureArchetypeKey];
-  const queue = opts.wordsQueue.length > 0 ? [...opts.wordsQueue] : ['fangs'];
-  const spawnAnchorY = Math.round(opts.y);
+  const fallbackWord = opts.archetype === 'piranha' ? 'a' : 'fangs';
+  const rawQueue = opts.wordsQueue.length > 0 ? opts.wordsQueue : [fallbackWord];
+  const queue = rawQueue.map((w) => sanitizeTypeableWord(w, fallbackWord));
 
   const computeNominalSpeed = (): number => {
     if (opts.archetype === 'piranha') {
@@ -233,19 +247,20 @@ function createBossHelperEntity(
   };
 
   const initialSpeed = computeNominalSpeed();
+  const bobAmpPx =
+    opts.archetype === 'piranha'
+      ? 2.2
+      : opts.archetype === 'electric_jellyfish'
+        ? 1.8
+        : opts.archetype === 'barracuda'
+          ? 2.0
+          : 3.2;
 
   const rig = new CreatureRig(scene, {
     id: opts.id,
     speciesKey: opts.archetype,
     speed: initialSpeed,
-    bobAmp:
-      opts.archetype === 'piranha'
-        ? 2.2
-        : opts.archetype === 'electric_jellyfish'
-          ? 1.8
-          : opts.archetype === 'barracuda'
-            ? 2.0
-            : 3.2,
+    bobAmp: bobAmpPx,
     bobHz:
       opts.archetype === 'piranha'
         ? 0.95
@@ -274,6 +289,38 @@ function createBossHelperEntity(
     armorTotal: queue.length,
   });
 
+  const getBounds = (viewportH = scene.scale?.height || FALLBACK_HEIGHT): PlayableYBounds =>
+    computePlayableYBounds({
+      viewportH,
+      bodyHeightPx: rig.logicalHeight,
+      pillOffsetY: pillOffset,
+      pillHeightPx: pill.getPillHeight(),
+      armorPlateCount: queue.length,
+      bobAmpPx,
+      spineFlexPx: Math.min(8, def.swimAmpPx),
+      hudSafeTopY: BOSS_HUD_SAFE_TOP_Y,
+      minAnchorFloorY: 168,
+      maxPlayableCeilingFrac: BOSS_SEABED_MAX_FRAC,
+    });
+
+  const waveAmpConfig = def.laneWeave
+    ? def.laneWeave.ampPx
+    : opts.archetype === 'piranha'
+      ? BOSS_PIRANHA_WEAVE_AMP_PX
+      : 0;
+
+  const clampAnchorForBounds = (rawY: number, b: PlayableYBounds): number => {
+    const span = Math.max(0, b.maxPlayableY - b.minPlayableY);
+    const effAmp = Math.min(waveAmpConfig, span * 0.45);
+    const lo = b.minPlayableY + effAmp;
+    const hi = Math.max(lo, b.maxPlayableY - effAmp);
+    return Math.max(lo, Math.min(hi, rawY));
+  };
+
+  const initialBounds = getBounds();
+  let anchorY = clampAnchorForBounds(Math.round(opts.y), initialBounds);
+  const initialY = Math.round(clampPlayableY(anchorY, initialBounds));
+
   // Electric Jellyfish bio-electric halo ring so player spots the Boss-zapping opportunity!
   let bioHalo: Phaser.GameObjects.Arc | undefined;
   if (opts.archetype === 'electric_jellyfish' && typeof scene.add?.circle === 'function') {
@@ -287,7 +334,7 @@ function createBossHelperEntity(
   const children: Phaser.GameObjects.GameObject[] = [rig.view, pill.container];
   if (bioHalo) children.unshift(bioHalo);
 
-  const container = scene.add.container(opts.spawnX, spawnAnchorY, children);
+  const container = scene.add.container(opts.spawnX, initialY, children);
   container.setDepth?.(opts.archetype === 'piranha' ? 15 : 14);
 
   const omega = computeSwimOmega(initialSpeed);
@@ -295,6 +342,10 @@ function createBossHelperEntity(
   const phaseSeed = (Math.abs(opts.id) * 1.61803398875) % (Math.PI * 2);
 
   let elapsedSec = 0;
+  let weavePhaseRad = phaseSeed;
+  let driftDirection: -1 | 1 = -1;
+  let lastVerticalVel = 0;
+  let lastContainerY = initialY;
   let plateIndex = 0;
   let staggerRemainingSec = 0;
   let shockSlowRemainingSec = 0;
@@ -321,7 +372,7 @@ function createBossHelperEntity(
     pillFontSizePx: BOSS_PILL_FONT_SIZE_PX,
 
     remainingWords(): string[] {
-      return queue.slice(plateIndex);
+      return [helper.word, ...queue.slice(plateIndex + 1)];
     },
 
     onPlateCompleted(viewportW: number): PlateCompletionResult {
@@ -339,11 +390,16 @@ function createBossHelperEntity(
           prevX,
           def.plateKnockbackPx,
           viewportW,
-          RIGHT_PILL_MARGIN_PX,
+          pill.getPillWidth(),
         );
         const appliedPx = clampedX - prevX;
         container.x = clampedX;
         helper.x = clampedX;
+
+        const bounds = getBounds();
+        anchorY = clampAnchorForBounds(anchorY, bounds);
+        container.y = clampPlayableY(container.y, bounds);
+        lastContainerY = container.y;
 
         staggerRemainingSec = def.plateStaggerMs / 1000;
         rig.triggerHitFlash(0.14);
@@ -369,8 +425,26 @@ function createBossHelperEntity(
     },
 
     exitedTopNonLethally(): boolean {
-      if (!def.pulseDrift) return false;
-      return container.y < def.pulseDrift.topExitY;
+      return false;
+    },
+
+    clampToViewport(_viewportW: number, viewportH: number): void {
+      const bounds = getBounds(viewportH);
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = container.y;
+      }
+      anchorY = clampAnchorForBounds(anchorY, bounds);
+      container.y = clampPlayableY(container.y, bounds);
+      lastContainerY = container.y;
+      helper.x = container.x;
+    },
+
+    getPlayableYBounds(): PlayableYBounds {
+      return getBounds();
+    },
+
+    getVerticalVelocity(): number {
+      return lastVerticalVel;
     },
 
     applyShockSlow(
@@ -398,6 +472,12 @@ function createBossHelperEntity(
 
       const viewportW = scene.scale?.width || FALLBACK_WIDTH;
       const viewportH = scene.scale?.height || FALLBACK_HEIGHT;
+      const bounds = getBounds(viewportH);
+
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = clampAnchorForBounds(container.y, bounds);
+        container.y = clampPlayableY(container.y, bounds);
+      }
 
       let shockFactor = 1.0;
       if (shockSlowRemainingSec > 0) {
@@ -412,18 +492,29 @@ function createBossHelperEntity(
       }
 
       let effectiveSpeed = computeNominalSpeed() * shockFactor * staggerFactor;
-      let verticalVel = 0;
+      let nextY = clampPlayableY(container.y, bounds);
+      let effectiveVy = 0;
+      let bellContract = 0;
 
       if (def.pulseDrift) {
         const pulsePhase =
           phaseSeed + elapsedSec * Math.PI * 2 * def.pulseDrift.pulseHz;
         const pulse = computeJellyfishPulse(pulsePhase, def.pulseDrift);
+        bellContract = pulse.bellContract;
         effectiveSpeed = opts.baseSpeed * pulse.horizontalMultiplier * shockFactor;
-        verticalVel = -Math.max(28, opts.baseSpeed * pulse.upwardSpeedFactor) * shockFactor;
-        if (bioHalo) {
-          bioHalo.y = rig.view.y ?? 0;
-          bioHalo.setAlpha?.(0.16 + 0.22 * pulse.bellContract);
-        }
+        const jetSpeed =
+          Math.max(28, opts.baseSpeed * pulse.upwardSpeedFactor) * shockFactor;
+        const driftStep = stepBoundedDriftY({
+          currentY: container.y,
+          dtSec,
+          speedMagnitudePxPerSec: jetSpeed,
+          driftDirection,
+          bounds,
+        });
+        driftDirection = driftStep.nextDriftDirection;
+        nextY = driftStep.nextY;
+        effectiveVy = driftStep.effectiveVy;
+        anchorY = nextY;
       } else if (def.stealthLunge) {
         const lunge = computeBarracudaSpeed(container.x, viewportW, def.stealthLunge);
         sprintingState = lunge.sprinting;
@@ -435,45 +526,71 @@ function createBossHelperEntity(
             emitRisingBubbles(
               scene,
               container.x + def.width * 0.42,
-              container.y,
+              nextY,
               2,
               false,
             );
           }
         }
+        anchorY = clampPlayableY(anchorY, bounds);
+        nextY = anchorY;
+        effectiveVy = (nextY - container.y) / dtSec;
       } else if (def.laneWeave) {
         const weaveOmega = Math.PI * 2 * def.laneWeave.hz;
-        verticalVel =
-          def.laneWeave.ampPx *
-          weaveOmega *
-          Math.cos(phaseSeed + weaveOmega * elapsedSec) *
-          shockFactor;
+        weavePhaseRad = (weavePhaseRad + weaveOmega * shockFactor * dtSec) % (Math.PI * 64);
+        const waveStep = stepBoundedWaveY({
+          anchorY,
+          currentY: container.y,
+          dtSec,
+          elapsedSec,
+          wavePhaseRad: weavePhaseRad,
+          waveAmpPx: def.laneWeave.ampPx,
+          bounds,
+        });
+        anchorY = waveStep.clampedAnchorY;
+        nextY = waveStep.nextY;
+        effectiveVy = waveStep.effectiveVy;
       } else if (opts.archetype === 'piranha') {
-        verticalVel = Math.cos(phaseSeed + elapsedSec * 5.2) * 14 * shockFactor;
+        weavePhaseRad = (weavePhaseRad + 5.2 * shockFactor * dtSec) % (Math.PI * 64);
+        const waveStep = stepBoundedWaveY({
+          anchorY,
+          currentY: container.y,
+          dtSec,
+          elapsedSec,
+          wavePhaseRad: weavePhaseRad,
+          waveAmpPx: BOSS_PIRANHA_WEAVE_AMP_PX,
+          bounds,
+        });
+        anchorY = waveStep.clampedAnchorY;
+        nextY = waveStep.nextY;
+        effectiveVy = waveStep.effectiveVy;
+      } else {
+        anchorY = clampPlayableY(anchorY, bounds);
+        nextY = anchorY;
+        effectiveVy = (nextY - container.y) / dtSec;
       }
 
       helper.speed = effectiveSpeed;
+      lastVerticalVel = effectiveVy;
 
       const prevX = container.x;
-      const { dx, dy } = rig.tick(dtSec, effectiveSpeed, verticalVel);
+      const { dx } = rig.tick(dtSec, effectiveSpeed, effectiveVy);
+
+      if (bioHalo) {
+        bioHalo.y = rig.view.y ?? 0;
+        bioHalo.setAlpha?.(0.16 + 0.22 * bellContract);
+      }
 
       if (dx > 0) {
-        const maxRightX = Math.max(prevX, viewportW - RIGHT_PILL_MARGIN_PX);
+        const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
+        const maxRightX = Math.max(prevX, viewportW - rightMargin);
         container.x = Math.min(prevX + dx, maxRightX);
       } else {
         container.x = prevX + dx;
       }
 
-      if (def.laneWeave) {
-        const weavePhase = phaseSeed + Math.PI * 2 * def.laneWeave.hz * elapsedSec;
-        const rawWeaveY = spawnAnchorY + def.laneWeave.ampPx * Math.sin(weavePhase);
-        container.y = Math.max(152, Math.min(Math.round(viewportH * 0.73), rawWeaveY));
-      } else if (def.pulseDrift) {
-        container.y += dy;
-      } else {
-        container.y = Math.max(146, Math.min(Math.round(viewportH * 0.73), container.y + dy));
-      }
-
+      container.y = nextY;
+      lastContainerY = nextY;
       helper.x = container.x;
       pill.tick(dtSec);
     },
@@ -677,6 +794,12 @@ export class BossScene extends Phaser.Scene {
       this.bossBaseY = gs.height * 0.46;
       if (this.phase === 'battle') {
         this.boss?.setX(this.computeBossBattleX(gs.width) + this.bossRecoilPx);
+      }
+      for (const proj of this.projectiles) {
+        proj.clampToViewport?.(gs.width, gs.height);
+      }
+      for (const hEntity of this.helpers) {
+        hEntity.clampToViewport?.(gs.width, gs.height);
       }
       this.introVeil?.setSize?.(gs.width, Math.round(gs.height * 0.74));
       this.introBannerContainer?.setPosition?.(gs.width / 2, gs.height * 0.24);
@@ -959,6 +1082,10 @@ export class BossScene extends Phaser.Scene {
       }
       p.speed = p.baseSpeed * stunMult;
       p.container.x -= p.speed * dtSec;
+      const pBounds = p.getPlayableYBounds?.();
+      if (pBounds) {
+        p.container.y = clampPlayableY(p.container.y, pBounds);
+      }
       p.x = p.container.x;
       p.pill.tick(dtSec);
 
@@ -1291,8 +1418,17 @@ export class BossScene extends Phaser.Scene {
   }
 
   private pickDeconflictedBossLaneY(viewportW: number, viewportH: number): number {
-    const minLaneY = 154;
-    const maxLaneY = Math.max(minLaneY + 120, Math.round(viewportH * 0.72));
+    const laneBounds = computePlayableYBounds({
+      viewportH,
+      bodyHeightPx: 54,
+      pillOffsetY: -48,
+      pillHeightPx: BOSS_PILL_FONT_SIZE_PX + 12,
+      hudSafeTopY: BOSS_HUD_SAFE_TOP_Y,
+      minAnchorFloorY: 180,
+      maxPlayableCeilingFrac: BOSS_SEABED_MAX_FRAC,
+    });
+    const minLaneY = laneBounds.minPlayableY;
+    const maxLaneY = laneBounds.maxPlayableY;
     const occupants = [
       ...this.projectiles.map((p) => ({
         x: p.x,
@@ -1305,17 +1441,16 @@ export class BossScene extends Phaser.Scene {
         halfHeight: h.rig.logicalHeight / 2 + 18,
       })),
     ];
-    const pickedY = pickSpawnY(viewportW, maxLaneY + 75, occupants).y;
+    const pickedY = pickSpawnY(viewportW, maxLaneY + LANE_MARGIN_Y, occupants).y;
     return Math.max(minLaneY, Math.min(maxLaneY, pickedY));
   }
 
   private fireProjectile(): void {
     if (this.phase !== 'battle' || this.gameEnded) return;
 
-    const word = this.pickSafeWord([this.torpedoWordBank()]);
+    const word = sanitizeTypeableWord(this.pickSafeWord([this.torpedoWordBank()]), 'reef');
     const w = this.scale?.width || FALLBACK_WIDTH;
     const h = this.scale?.height || FALLBACK_HEIGHT;
-    const y = this.pickDeconflictedBossLaneY(w, h);
     const startX = Math.max(
       DIVER_X + 260,
       Math.round((this.boss?.x ?? this.computeBossBattleX(w)) - BOSS_DISPLAY_WIDTH * 0.4),
@@ -1331,6 +1466,23 @@ export class BossScene extends Phaser.Scene {
       fontSizePx: BOSS_PILL_FONT_SIZE_PX,
       yOffset: -8,
     });
+
+    const getTorpedoBounds = (
+      viewportH = this.scale?.height || FALLBACK_HEIGHT,
+    ): PlayableYBounds =>
+      computePlayableYBounds({
+        viewportH,
+        bodyHeightPx: 28,
+        pillOffsetY: -8,
+        pillHeightPx: pill.getPillHeight(),
+        bobAmpPx: 0,
+        spineFlexPx: 4,
+        hudSafeTopY: BOSS_HUD_SAFE_TOP_Y,
+        minAnchorFloorY: 154,
+        maxPlayableCeilingFrac: BOSS_SEABED_MAX_FRAC,
+      });
+
+    const y = clampPlayableY(this.pickDeconflictedBossLaneY(w, h), getTorpedoBounds(h));
 
     const container = this.add.container(startX, Math.round(y), [
       outerGlow,
@@ -1355,6 +1507,13 @@ export class BossScene extends Phaser.Scene {
       remain: pill.remainText,
       bg: pill.bg,
       pill,
+      clampToViewport(_viewportW: number, viewportH: number): void {
+        container.y = clampPlayableY(container.y, getTorpedoBounds(viewportH));
+        p.x = container.x;
+      },
+      getPlayableYBounds(): PlayableYBounds {
+        return getTorpedoBounds();
+      },
     };
     this.projectiles.push(p);
 
@@ -1432,7 +1591,21 @@ export class BossScene extends Phaser.Scene {
       this.schoolTracker.registerSchool(schoolId, letters.length);
 
       const centerY = this.pickDeconflictedBossLaneY(w, h);
-      const slots = buildPiranhaSchoolSlots(letters.length, w + 34, centerY, h);
+      const piranhaBounds = computePlayableYBounds({
+        viewportH: h,
+        bodyHeightPx: CREATURE_ARCHETYPES.piranha.height,
+        pillOffsetY: -Math.round(CREATURE_ARCHETYPES.piranha.height / 2) - 17,
+        pillHeightPx: BOSS_PILL_FONT_SIZE_PX + 12,
+        bobAmpPx: 2.2,
+        spineFlexPx: Math.min(8, CREATURE_ARCHETYPES.piranha.swimAmpPx),
+        hudSafeTopY: BOSS_HUD_SAFE_TOP_Y,
+        minAnchorFloorY: 168,
+        maxPlayableCeilingFrac: BOSS_SEABED_MAX_FRAC,
+      });
+      const slots = buildPiranhaSchoolSlots(letters.length, w + 34, centerY, h, {
+        minY: piranhaBounds.minPlayableY + Math.ceil(BOSS_PIRANHA_WEAVE_AMP_PX),
+        maxY: piranhaBounds.maxPlayableY - Math.ceil(BOSS_PIRANHA_WEAVE_AMP_PX),
+      });
       const spawned: BossHelper[] = [];
 
       for (let i = 0; i < letters.length; i++) {
@@ -1480,9 +1653,20 @@ export class BossScene extends Phaser.Scene {
 
     if (chosen === 'electric_jellyfish') {
       const jellyWord = this.pickSafeWord([HELPER_WORDS_SHORT, HELPER_WORDS_MEDIUM]);
-      // Spawns right above the Hadal seabed so it drifts upward past Megalodon!
+      // Spawns above the Hadal seabed and drifts diagonally within HUD-safe playable bounds!
+      const jellyBounds = computePlayableYBounds({
+        viewportH: h,
+        bodyHeightPx: CREATURE_ARCHETYPES.electric_jellyfish.height,
+        pillOffsetY: -Math.round(CREATURE_ARCHETYPES.electric_jellyfish.height / 2) - 21,
+        pillHeightPx: BOSS_PILL_FONT_SIZE_PX + 12,
+        bobAmpPx: 1.8,
+        spineFlexPx: Math.min(8, CREATURE_ARCHETYPES.electric_jellyfish.swimAmpPx),
+        hudSafeTopY: BOSS_HUD_SAFE_TOP_Y,
+        minAnchorFloorY: 168,
+        maxPlayableCeilingFrac: BOSS_SEABED_MAX_FRAC,
+      });
       const jellyX = Math.round(w * (0.5 + Math.random() * 0.2));
-      const jellyY = Math.max(200, Math.round(h * 0.72));
+      const jellyY = clampPlayableY(Math.round(h * 0.66), jellyBounds);
       const jelly = createBossHelperEntity(this, {
         id: this.nextId++,
         archetype: 'electric_jellyfish',

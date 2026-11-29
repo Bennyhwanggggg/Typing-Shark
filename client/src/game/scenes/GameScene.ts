@@ -207,6 +207,9 @@ export class GameScene extends Phaser.Scene {
     const onResize = (gameSize: Phaser.Structs.Size) => {
       this.backdrop?.resize(gameSize.width, gameSize.height);
       this.diver?.setBaseY(gameSize.height / 2);
+      for (const enemy of this.enemies) {
+        enemy.clampToViewport?.(gameSize.width, gameSize.height);
+      }
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
 

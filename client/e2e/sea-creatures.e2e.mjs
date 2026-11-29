@@ -3,7 +3,7 @@
  *   1. Hammerhead 2-word (`[● ○]` -> `[✓ ●]`) + viewport-clamped knockback +
  *      Tiger Shark 3-word (`[● ○ ○]` -> `[✓ ● ○]` -> `[✓ ✓ ●]`) + `+8%` enrage
  *   2. Coordinated Piranha School (3–5 unique single-letter fish) + `"SCHOOL CLEARED! +25"`
- *   3. Electric Jellyfish (`+12%` Shark Zapper + `0.5s` `0.45x` shock-slow + non-lethal `y < -40` top exit)
+ *   3. Electric Jellyfish (`+12%` Shark Zapper + `0.5s` `0.45x` shock-slow + HUD-safe bounded drift reversal)
  *   4. Barracuda Stealth Ambush lunge (`1.65x` outer-35% sprint -> `1.10x` cruise)
  *   5. Deep-Sea Anglerfish glowing cyan-lime lantern lure (`ADD` halo) + Ghost-Lure Cloak
  *      (`0.30` alpha trough, instant `1.0` uncloak on prefix match or `<= 280 px` proximity)
@@ -240,7 +240,7 @@ async function run() {
       await ctx.close();
     }
 
-    // ── Scenario 3: Electric Jellyfish (+12% Zapper, shock-slow & top exit) ──
+    // ── Scenario 3: Electric Jellyfish (+12% Zapper, shock-slow & bounded drift) ──
     {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
       const page = await ctx.newPage();
@@ -276,7 +276,7 @@ async function run() {
         j1.visual.y = 320;
         j2.visual.x = 780;
         j2.x = 780;
-        j2.visual.y = 340;
+        j2.visual.y = 165;
         return j1.word;
       });
 
@@ -288,26 +288,54 @@ async function run() {
         const survivor = s.getEnemiesForTest()[0];
         const shocked = survivor.isShockSlowed();
         const zapperPct = s.getZapperChargeForTest();
+        const bounds = survivor.getPlayableYBounds();
+        const hudBottom = document.querySelector('.hud')?.getBoundingClientRect().bottom ?? 48;
 
-        // Now move survivor near top edge and step upward past y < -40
-        survivor.visual.y = -36;
+        // Step upward drift into top boundary: survivor must clamp & reverse downward (vy > 0), never disappearing!
+        let sawDownwardReversal = false;
+        let minPillTop = Infinity;
         let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
-        for (let i = 0; i < 25 && s.getEnemiesForTest().length > 0; i++) {
+        for (let i = 0; i < 40; i++) {
           t += 50;
           g.loop.step(t);
+          const pillTop =
+            survivor.visual.y + survivor.pill.container.y - survivor.pill.getPillHeight() / 2;
+          if (pillTop < minPillTop) minPillTop = pillTop;
+          if (survivor.getVerticalVelocity() > 0) sawDownwardReversal = true;
         }
         return {
           shocked,
           zapperPct,
-          remainingAfterTopExit: s.getEnemiesForTest().length,
+          survivorStillActive: s.getEnemiesForTest().length === 1,
+          survivorWord: survivor.word,
+          survivorY: survivor.visual.y,
+          minPlayableY: bounds.minPlayableY,
+          maxPlayableY: bounds.maxPlayableY,
+          minPillTop,
+          hudBottom,
+          sawDownwardReversal,
           lives: s.getLivesForTest(),
         };
       });
 
       assert.equal(postZap.zapperPct, 12, 'Electric Jellyfish must award +12% Zapper charge');
       assert.equal(postZap.shocked, true, 'Nearby creature must receive 0.5s shock-slow');
-      assert.equal(postZap.remainingAfterTopExit, 0, 'Jellyfish above y < -40 must exit cleanly');
-      assert.equal(postZap.lives, 3, 'Top-edge exit must be non-lethal');
+      assert.equal(postZap.survivorStillActive, true, 'Jellyfish must stay active and reachable inside playable bounds');
+      assert.equal(postZap.sawDownwardReversal, true, 'Jellyfish reaching top boundary must smoothly reverse vy downward');
+      assert.ok(
+        postZap.survivorY >= postZap.minPlayableY && postZap.survivorY <= postZap.maxPlayableY,
+        `Expected survivorY (${postZap.survivorY}) inside [${postZap.minPlayableY}, ${postZap.maxPlayableY}]`,
+      );
+      assert.ok(
+        postZap.minPillTop >= postZap.hudBottom,
+        `Expected Jellyfish WordPill top (${postZap.minPillTop}) >= HUD bottom (${postZap.hudBottom})`,
+      );
+      await typeWordInBrowser(page, postZap.survivorWord);
+      const remainingAfterSecondZap = await page.evaluate(
+        () => window.__phaserGame.scene.getScene('GameScene').getEnemiesForTest().length,
+      );
+      assert.equal(remainingAfterSecondZap, 0, 'Bounded Jellyfish must remain 100% typeable');
+      assert.equal(postZap.lives, 3);
       assert.equal(errors.length, 0);
       await ctx.close();
     }
@@ -411,7 +439,7 @@ async function run() {
     }
 
     console.log(
-      'PASS e2e/sea-creatures.e2e.mjs — Hammerhead/Tiger armor & clamped knockback, Piranha School +25, Jellyfish +12% & top-exit, Barracuda lunge, and Anglerfish cloak verified on WebGL canvas',
+      'PASS e2e/sea-creatures.e2e.mjs — Hammerhead/Tiger armor & clamped knockback, Piranha School +25, Jellyfish +12% & bounded drift, Barracuda lunge, and Anglerfish cloak verified on WebGL canvas',
     );
   } finally {
     await browser.close();

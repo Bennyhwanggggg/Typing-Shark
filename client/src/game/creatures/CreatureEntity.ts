@@ -4,8 +4,8 @@
  *
  * 1. `reef_shark` (L1+): 1.00x baseline pelagic cruiser, black-tipped fins.
  * 2. `piranha` (L2+): 1.45x speed, 3.8 Hz buzz, spawns in 3–5 V-echelon schools.
- * 3. `electric_jellyfish` (L4+): 0.45x–1.30x pulsatile upward-diagonal jet drift,
- *    non-lethal top exit (`y < -40`), +12% Zapper battery + 0.5s nearby shock-slow.
+ * 3. `electric_jellyfish` (L4+): 0.45x–1.30x pulsatile diagonal jet drift with
+ *    smooth HUD-safe boundary reversal, +12% Zapper battery + 0.5s nearby shock-slow.
  * 4. `barracuda` (L6+): Stealth Ambush lunge (1.65x sprint across outer 35% of
  *    viewport with bubble wake -> 1.10x cruise).
  * 5. `great_white` (L8+): 1.05x apex cruiser, +15% surge, 1 long/xlong word.
@@ -31,6 +31,14 @@ import {
   type CreatureArchetypeKey,
 } from './archetypes';
 import {
+  clampPlayableY,
+  computePlayableYBounds,
+  sanitizeTypeableWord,
+  stepBoundedDriftY,
+  stepBoundedWaveY,
+  type PlayableYBounds,
+} from './verticalBounds';
+import {
   CreatureRig,
   WORD_PILL_DEFAULT_FONT_PX,
   WORD_PILL_FIN_CLEARANCE_PX,
@@ -43,6 +51,7 @@ import { ATLAS_DPR, CREATURES_ATLAS_KEY } from '../rendering/AtlasBuilder';
 
 const DEFAULT_SPAWN_X = 868;
 const DEFAULT_DIVER_X = 80;
+const PIRANHA_WEAVE_AMP_PX = 4.2;
 
 export interface CreateCreatureOptions {
   readonly id: number;
@@ -60,10 +69,11 @@ export function createCreatureEntity(
   opts: CreateCreatureOptions,
 ): Enemy {
   const def = CREATURE_ARCHETYPES[opts.archetype];
-  const queue = opts.wordsQueue.length > 0 ? [...opts.wordsQueue] : ['shark'];
+  const fallbackWord = opts.archetype === 'piranha' ? 'a' : 'shark';
+  const rawQueue = opts.wordsQueue.length > 0 ? opts.wordsQueue : [fallbackWord];
+  const queue = rawQueue.map((w) => sanitizeTypeableWord(w, fallbackWord));
   const spawnX = opts.spawnX ?? DEFAULT_SPAWN_X;
   const diverX = opts.diverX ?? DEFAULT_DIVER_X;
-  const spawnAnchorY = Math.round(opts.y);
 
   const computeNominalSpeed = (plateIdx: number): number => {
     if (opts.archetype === 'piranha') {
@@ -84,19 +94,20 @@ export function createCreatureEntity(
   };
 
   const initialSpeed = computeNominalSpeed(0);
+  const bobAmpPx =
+    opts.archetype === 'piranha'
+      ? 2.0
+      : opts.archetype === 'electric_jellyfish'
+        ? 1.5
+        : opts.archetype === 'barracuda'
+          ? 1.8
+          : 3.0;
 
   const rig = new CreatureRig(scene, {
     id: opts.id,
     speciesKey: opts.archetype,
     speed: initialSpeed,
-    bobAmp:
-      opts.archetype === 'piranha'
-        ? 2.0
-        : opts.archetype === 'electric_jellyfish'
-          ? 1.5
-          : opts.archetype === 'barracuda'
-            ? 1.8
-            : 3.0,
+    bobAmp: bobAmpPx,
     bobHz:
       opts.archetype === 'piranha'
         ? 0.95
@@ -123,6 +134,35 @@ export function createCreatureEntity(
     yOffset: pillOffset,
     armorTotal: queue.length,
   });
+
+  const getBounds = (viewportH = scene.scale?.height || 600): PlayableYBounds =>
+    computePlayableYBounds({
+      viewportH,
+      bodyHeightPx: rig.logicalHeight,
+      pillOffsetY: pillOffset,
+      pillHeightPx: pill.getPillHeight(),
+      armorPlateCount: queue.length,
+      bobAmpPx,
+      spineFlexPx: Math.min(8, def.swimAmpPx),
+    });
+
+  const waveAmpConfig = def.laneWeave
+    ? def.laneWeave.ampPx
+    : opts.archetype === 'piranha'
+      ? PIRANHA_WEAVE_AMP_PX
+      : 0;
+
+  const clampAnchorForBounds = (rawY: number, b: PlayableYBounds): number => {
+    const span = Math.max(0, b.maxPlayableY - b.minPlayableY);
+    const effAmp = Math.min(waveAmpConfig, span * 0.45);
+    const lo = b.minPlayableY + effAmp;
+    const hi = Math.max(lo, b.maxPlayableY - effAmp);
+    return Math.max(lo, Math.min(hi, rawY));
+  };
+
+  const initialBounds = getBounds();
+  let anchorY = clampAnchorForBounds(Math.round(opts.y), initialBounds);
+  const initialY = Math.round(clampPlayableY(anchorY, initialBounds));
 
   // Optional Anglerfish articulated glowing cyan-lime lantern lure (`ADD` halo)
   // Appended AFTER `[rig.view, pill.container]` so `visual.list[0..1]` stays invariant.
@@ -165,7 +205,7 @@ export function createCreatureEntity(
   if (lureHalo) children.push(lureHalo);
   if (lureCore) children.push(lureCore);
 
-  const container = scene.add.container(spawnX, spawnAnchorY, children);
+  const container = scene.add.container(spawnX, initialY, children);
   container.setDepth?.(opts.archetype === 'piranha' ? 11 : 10);
 
   const omega = computeSwimOmega(initialSpeed);
@@ -173,6 +213,10 @@ export function createCreatureEntity(
 
   const phaseSeed = (Math.abs(opts.id) * 1.61803398875) % (Math.PI * 2);
   let elapsedSec = 0;
+  let weavePhaseRad = phaseSeed;
+  let driftDirection: -1 | 1 = -1;
+  let lastVerticalVel = 0;
+  let lastContainerY = initialY;
   let plateIndex = 0;
   let staggerRemainingSec = 0;
   let shockSlowRemainingSec = 0;
@@ -235,7 +279,7 @@ export function createCreatureEntity(
     pill,
 
     remainingWords(): string[] {
-      return queue.slice(plateIndex);
+      return [enemy.word, ...queue.slice(plateIndex + 1)];
     },
 
     onPlateCompleted(viewportW: number): PlateCompletionResult {
@@ -258,6 +302,11 @@ export function createCreatureEntity(
         const appliedPx = Math.max(0, clampedX - prevX);
         container.x = clampedX;
         enemy.x = clampedX;
+
+        const bounds = getBounds();
+        anchorY = clampAnchorForBounds(anchorY, bounds);
+        container.y = clampPlayableY(container.y, bounds);
+        lastContainerY = container.y;
 
         staggerRemainingSec = def.plateStaggerMs / 1000;
         rig.triggerHitFlash(0.14);
@@ -284,8 +333,26 @@ export function createCreatureEntity(
     },
 
     exitedTopNonLethally(): boolean {
-      if (!def.pulseDrift) return false;
-      return container.y < def.pulseDrift.topExitY;
+      return false;
+    },
+
+    clampToViewport(_viewportW: number, viewportH: number): void {
+      const bounds = getBounds(viewportH);
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = container.y;
+      }
+      anchorY = clampAnchorForBounds(anchorY, bounds);
+      container.y = clampPlayableY(container.y, bounds);
+      lastContainerY = container.y;
+      enemy.x = container.x;
+    },
+
+    getPlayableYBounds(): PlayableYBounds {
+      return getBounds();
+    },
+
+    getVerticalVelocity(): number {
+      return lastVerticalVel;
     },
 
     applyShockSlow(durationSec = 0.5, mult = 0.45): void {
@@ -318,6 +385,12 @@ export function createCreatureEntity(
 
       const viewportW = scene.scale?.width || 800;
       const viewportH = scene.scale?.height || 600;
+      const bounds = getBounds(viewportH);
+
+      if (Math.abs(container.y - lastContainerY) > 0.01) {
+        anchorY = clampAnchorForBounds(container.y, bounds);
+        container.y = clampPlayableY(container.y, bounds);
+      }
 
       let shockFactor = 1.0;
       if (shockSlowRemainingSec > 0) {
@@ -332,14 +405,27 @@ export function createCreatureEntity(
       }
 
       let effectiveSpeed = computeNominalSpeed(plateIndex) * shockFactor * staggerFactor;
-      let verticalVel = 0;
+      let nextY = clampPlayableY(container.y, bounds);
+      let effectiveVy = 0;
 
       if (def.pulseDrift) {
         const pulsePhase =
           phaseSeed + elapsedSec * Math.PI * 2 * def.pulseDrift.pulseHz;
         const pulse = computeJellyfishPulse(pulsePhase, def.pulseDrift);
         effectiveSpeed = opts.baseLevelSpeed * pulse.horizontalMultiplier * shockFactor;
-        verticalVel = -Math.max(26, opts.baseLevelSpeed * pulse.upwardSpeedFactor) * shockFactor;
+        const jetSpeed =
+          Math.max(26, opts.baseLevelSpeed * pulse.upwardSpeedFactor) * shockFactor;
+        const driftStep = stepBoundedDriftY({
+          currentY: container.y,
+          dtSec,
+          speedMagnitudePxPerSec: jetSpeed,
+          driftDirection,
+          bounds,
+        });
+        driftDirection = driftStep.nextDriftDirection;
+        nextY = driftStep.nextY;
+        effectiveVy = driftStep.effectiveVy;
+        anchorY = nextY;
       } else if (def.stealthLunge) {
         const lunge = computeBarracudaSpeed(container.x, viewportW, def.stealthLunge);
         sprintingState = lunge.sprinting;
@@ -351,27 +437,55 @@ export function createCreatureEntity(
             emitRisingBubbles(
               scene,
               container.x + def.width * 0.42,
-              container.y,
+              nextY,
               2,
               false,
             );
           }
         }
+        anchorY = clampPlayableY(anchorY, bounds);
+        nextY = anchorY;
+        effectiveVy = (nextY - container.y) / dtSec;
       } else if (def.laneWeave) {
         const weaveOmega = Math.PI * 2 * def.laneWeave.hz;
-        verticalVel =
-          def.laneWeave.ampPx *
-          weaveOmega *
-          Math.cos(phaseSeed + weaveOmega * elapsedSec) *
-          shockFactor;
+        weavePhaseRad = (weavePhaseRad + weaveOmega * shockFactor * dtSec) % (Math.PI * 64);
+        const waveStep = stepBoundedWaveY({
+          anchorY,
+          currentY: container.y,
+          dtSec,
+          elapsedSec,
+          wavePhaseRad: weavePhaseRad,
+          waveAmpPx: def.laneWeave.ampPx,
+          bounds,
+        });
+        anchorY = waveStep.clampedAnchorY;
+        nextY = waveStep.nextY;
+        effectiveVy = waveStep.effectiveVy;
       } else if (opts.archetype === 'piranha') {
-        verticalVel = Math.cos(phaseSeed + elapsedSec * 5.2) * 12 * shockFactor;
+        weavePhaseRad = (weavePhaseRad + 5.2 * shockFactor * dtSec) % (Math.PI * 64);
+        const waveStep = stepBoundedWaveY({
+          anchorY,
+          currentY: container.y,
+          dtSec,
+          elapsedSec,
+          wavePhaseRad: weavePhaseRad,
+          waveAmpPx: PIRANHA_WEAVE_AMP_PX,
+          bounds,
+        });
+        anchorY = waveStep.clampedAnchorY;
+        nextY = waveStep.nextY;
+        effectiveVy = waveStep.effectiveVy;
+      } else {
+        anchorY = clampPlayableY(anchorY, bounds);
+        nextY = anchorY;
+        effectiveVy = (nextY - container.y) / dtSec;
       }
 
       enemy.speed = effectiveSpeed;
+      lastVerticalVel = effectiveVy;
 
       const prevX = container.x;
-      const { dx, dy } = rig.tick(dtSec, effectiveSpeed, verticalVel);
+      const { dx } = rig.tick(dtSec, effectiveSpeed, effectiveVy);
 
       if (dx > 0) {
         const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
@@ -381,20 +495,8 @@ export function createCreatureEntity(
         container.x = prevX + dx;
       }
 
-      const topClampY = Math.max(158, Math.round(rig.logicalHeight / 2) + 92);
-      const bottomClampY = Math.max(topClampY + 40, viewportH - 76);
-
-      if (def.laneWeave) {
-        const weavePhase = phaseSeed + Math.PI * 2 * def.laneWeave.hz * elapsedSec;
-        const rawWeaveY = spawnAnchorY + def.laneWeave.ampPx * Math.sin(weavePhase);
-        container.y = Math.max(topClampY, Math.min(bottomClampY, rawWeaveY));
-      } else if (def.pulseDrift) {
-        // Unclamped upward drift so Electric Jellyfish can exit cleanly past y < -40
-        container.y += dy;
-      } else {
-        container.y = Math.max(topClampY, Math.min(bottomClampY, container.y + dy));
-      }
-
+      container.y = nextY;
+      lastContainerY = nextY;
       enemy.x = container.x;
       pill.tick(dtSec);
       syncAnglerCloak(enemy.highlightedLength);

@@ -393,15 +393,23 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
       typeWord(scene, hammer.wordsQueue![1]);
       expect(scene.getWaveStatusForTest().threatsCleared).toBe(1);
 
-      // ── Wave 2: Spawn Electric Jellyfish & let it exit top non-lethally (Path 3) ──
+      // ── Wave 2: Spawn Electric Jellyfish, verify bounded vertical reversal, & zap cleanly ──
       for (let i = 0; i < 30 && scene.getEnemiesForTest().length === 0; i++) {
         h.advance(50);
       }
       expect(scene.getEnemiesForTest()).toHaveLength(1);
       const jelly = scene.getEnemiesForTest()[0];
       expect(jelly.archetype).toBe('electric_jellyfish');
-      jelly.visual.y = -45;
-      h.advance(50);
+      const jellyBounds = jelly.getPlayableYBounds!();
+      // Push near top boundary and step entity ticks directly so Wave 2's 200ms breather hasn't yet launched Wave 3
+      jelly.visual.y = jellyBounds.minPlayableY;
+      for (let step = 0; step < 30; step++) {
+        jelly.tick!(0.05);
+        expect(jelly.visual.y).toBeGreaterThanOrEqual(jellyBounds.minPlayableY);
+        expect(jelly.visual.y).toBeLessThanOrEqual(jellyBounds.maxPlayableY);
+      }
+      expect(jelly.exitedTopNonLethally?.()).toBe(false);
+      typeWord(scene, jelly.word);
       expect(scene.getEnemiesForTest()).toHaveLength(0);
       expect(scene.getLivesForTest()).toBe(3);
       expect(scene.getWaveStatusForTest().threatsCleared).toBe(2);

@@ -468,7 +468,7 @@ describe('PR 3 Integration — 8 Sea Creature Archetypes & GameScene Behaviors',
     expect(scene.getLastBannerTextForTest()).toBe('');
   });
 
-  it('Electric Jellyfish: non-lethal top exit (y < -40) cleans up TypingSystem with zero life loss; zapping grants +12% Zapper + 0.5s nearby shock-slow', () => {
+  it('Electric Jellyfish: clamps upward drift within HUD-safe playable bounds, reverses vy smoothly without escaping top, and grants +12% Zapper + 0.5s shock-slow', () => {
     const scene = new GameScene();
     scene.init({
       level: {
@@ -484,30 +484,51 @@ describe('PR 3 Integration — 8 Sea Creature Archetypes & GameScene Behaviors',
     scene.create();
     scene.update(5000, 16);
 
-    const escapingJelly = createCreatureEntity(scene as never, {
+    // Even if passed an out-of-bounds y (-35), createCreatureEntity clamps immediately into playable water
+    const boundedJelly = createCreatureEntity(scene as never, {
       id: 301,
       archetype: 'electric_jellyfish',
       wordsQueue: ['jelly'],
       y: -35,
-      baseLevelSpeed: 60,
-      spawnX: 420,
+      baseLevelSpeed: 95,
+      spawnX: 680,
     });
-    scene.getEnemiesForTest().push(escapingJelly);
+    scene.getEnemiesForTest().push(boundedJelly);
 
-    // Player partially types 'je' on the rising jellyfish
+    const initialBounds = boundedJelly.getPlayableYBounds!();
+    expect(boundedJelly.visual.y).toBeGreaterThanOrEqual(initialBounds.minPlayableY);
+    expect(boundedJelly.visual.y).toBeLessThanOrEqual(initialBounds.maxPlayableY);
+
+    // Player partially types 'je' on the jellyfish
     pressWord(scene, 'je');
     expect(scene.getTypedPrefixForTest()).toBe('je');
 
-    // Step update so upward drift carries jellyfish past y < -40
-    for (let i = 0; i < 15 && scene.getEnemiesForTest().length > 0; i++) {
+    // Step 60 frames (3.0s): jellyfish reverses downward instead of flying off-screen, staying 100% reachable!
+    let sawDownwardReversal = false;
+    for (let i = 0; i < 60; i++) {
       h.advanceClock(50);
       scene.update(5050 + i * 50, 50);
+      expect(boundedJelly.exitedTopNonLethally?.()).toBe(false);
+      expect(boundedJelly.visual.y).toBeGreaterThanOrEqual(initialBounds.minPlayableY);
+      expect(boundedJelly.visual.y).toBeLessThanOrEqual(initialBounds.maxPlayableY);
+      if ((boundedJelly.getVerticalVelocity?.() ?? 0) > 0) {
+        sawDownwardReversal = true;
+      }
     }
-    expect(scene.getEnemiesForTest()).toHaveLength(0);
-    expect(scene.getLivesForTest()).toBe(3); // zero life loss!
-    expect(scene.getTypedPrefixForTest()).toBe(''); // TypingSystem cleaned up!
+    expect(sawDownwardReversal).toBe(true);
+    expect(scene.getEnemiesForTest()).toHaveLength(1);
+    expect(scene.getTypedPrefixForTest()).toBe('je');
 
-    // Now spawn an Electric Jellyfish + nearby Reef Shark (dist 100 <= 320) + far Reef Shark (dist 450 > 320)
+    // Finish typing 'lly' -> jellyfish zapped cleanly!
+    pressWord(scene, 'lly');
+    expect(scene.getEnemiesForTest()).toHaveLength(0);
+    expect(scene.getLivesForTest()).toBe(3);
+    expect(scene.getTypedPrefixForTest()).toBe('');
+    expect(scene.getZapperChargeForTest()).toBe(12);
+
+    // Reset zapper charge and verify nearby shock-slow radius (dist 100 <= 320 vs dist 390 > 320)
+    (scene as unknown as { zapperSystem: { charge: number } }).zapperSystem.charge = 0;
+
     const zapJelly = createCreatureEntity(scene as never, {
       id: 302,
       archetype: 'electric_jellyfish',
