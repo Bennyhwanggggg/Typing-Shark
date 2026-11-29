@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0035-skeleton-zap-and-bite-wounded-fx`](../change_log/0035-skeleton-zap-and-bite-wounded-fx/change_summary.md) — 0035 — X-Ray Skeleton Vibrate-Shrink-Vanish Zap Death & Creature Bite + Wounded Diver FX
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
 - [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
 - [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0016-fix-invisible-creatures`](../change_log/0016-fix-invisible-creatures/change_summary.md) — 0016 — Fix invisible sea creatures (variant→sprite-key bug)
 - [`0015-levels-v2-backend-word-catalog`](../change_log/0015-levels-v2-backend-word-catalog/change_summary.md) — 0015 — Levels v2: backend word catalog & 30-level generation
 - [`0014-levels-v2-spawn-system-run-store`](../change_log/0014-levels-v2-spawn-system-run-store/change_summary.md) — 0014 — Levels v2: SpawnSystem rewrite + runStore + DTO updates
-- [`0014-levels-v2-spawn-system-and-store`](../change_log/0014-levels-v2-spawn-system-and-store/change_summary.md) — 0014 — Levels v2: SpawnSystem variants + matchStore.fishProcessed
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+f07b3e9  2026-11-29  Merge pull request #31 from Bennyhwanggggg/cursor/skeleton-zap-bite-fx-5214
+349d2e1  2026-11-29  feat(fx): add X-ray skeleton vibrate-shrink-vanish zap and creature bite with red diver flash
+e79c896  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 93e681d  2026-11-29  Merge pull request #29 from Bennyhwanggggg/cursor/diving-background-transition-3bdf
 a3b1946  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
@@ -54,7 +57,4 @@ fba0279  2026-11-29  feat(creatures): add 8 depth-zone sea creature archetypes a
 b98da59  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 412e07e  2026-11-29  Merge pull request #20 from Bennyhwanggggg/cursor/static-ts-catalog-migration-eca6
 09a7b16  2026-11-29  feat(catalog): migrate 30-level catalog to static TypeScript and remove Spring Boot server
-05ebb97  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-8faa23f  2026-11-29  Merge pull request #19 from Bennyhwanggggg/cursor/multi-word-prefix-matching-706c
-8419e60  2026-11-29  feat(gameplay): implement multi-word prefix matching across active targets
 ```
