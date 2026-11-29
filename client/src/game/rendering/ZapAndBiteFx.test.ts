@@ -392,7 +392,7 @@ describe('Zap Skeleton Vibrate-Shrink-Vanish & Creature Bite + Wounded Diver FX'
     scene.getEnemiesForTest().push(shark, other);
 
     const sharkRope = ropes[0];
-    expect(sharkRope.frame).toBe('great_white_body');
+    expect(sharkRope.frame).toMatch(/^great_white_body(_[0-5])?$/);
     const uvBefore = sharkRope.uvCalls;
     const dirtyBefore = sharkRope.dirtyCalls;
 

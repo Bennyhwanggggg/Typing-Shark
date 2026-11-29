@@ -18,11 +18,33 @@ import {
   ATLAS_DPR,
   CREATURES_ATLAS_KEY,
   bodyFrameKey,
+  bodySwimFrameKey,
   getAtlasLayout,
   getSpeciesAtlasSpec,
   xrayFrameKey,
 } from './AtlasBuilder';
 import { formatArmorPips } from '../creatures/archetypes';
+import {
+  ANIM_FRAME_COUNT,
+  type LocomotionMode,
+  type LocomotionProfile,
+  computeLocomotionSliceOffset,
+  computeMedusaBellScale,
+  computeSwimFrameIndex,
+  getLocomotionProfile,
+  resolveLocomotionMode,
+} from './LocomotionProfiles';
+
+export {
+  ANIM_FRAME_COUNT,
+  type LocomotionMode,
+  type LocomotionProfile,
+  computeLocomotionSliceOffset,
+  computeMedusaBellScale,
+  computeSwimFrameIndex,
+  getLocomotionProfile,
+  resolveLocomotionMode,
+};
 
 export const ROPE_SLICE_COUNT = 16;
 export const MAX_DELTA_MS = 50;
@@ -37,6 +59,7 @@ export interface SpineWaveParams {
   swimWaves: number;
   recoilAmp?: number;
   turnCurvature?: number;
+  profile?: LocomotionProfile;
 }
 
 /**
@@ -76,6 +99,15 @@ export function computeSpinePointY(
   swimPhase: number,
   params: SpineWaveParams,
 ): number {
+  if (params.profile) {
+    return computeLocomotionSliceOffset(
+      u,
+      swimPhase,
+      params.profile,
+      params.recoilAmp ?? 0,
+      params.turnCurvature ?? 0,
+    ).dy;
+  }
   const clampedU = Math.max(0, Math.min(1, u));
   const envelope = 0.05 + 0.95 * Math.pow(clampedU, 1.65);
   const travelling =
@@ -86,9 +118,10 @@ export function computeSpinePointY(
 }
 
 /**
- * Computes horizontal world displacement (`dx`) coupled to the `2 * swimPhase`
- * hydrodynamic tail-beat harmonic (two forward surges per full left+right tail
- * cycle, exact zero-mean modulation) plus exponentially decaying knockback.
+ * Computes horizontal world displacement (`dx`) coupled to the species thrust
+ * harmonic (`2 * swimPhase` for bilateral tail-beat swimmers; `1 * swimPhase`
+ * for radial vortex-ring jet pulsers, both exact zero-mean modulation) plus
+ * exponentially decaying knockback.
  */
 export function computeSurgeDisplacement(
   speedPxPerSec: number,
@@ -96,11 +129,14 @@ export function computeSurgeDisplacement(
   swimPhase: number,
   surgeAmp: number,
   knockbackVel: number,
+  harmonic: 1 | 2 = 2,
 ): { dx: number; nextKnockbackVel: number } {
   if (dtSec <= 0) {
     return { dx: 0, nextKnockbackVel: knockbackVel };
   }
-  const surgeFactor = 1 + surgeAmp * Math.cos(2 * swimPhase - 0.6);
+  const surgeWave =
+    harmonic === 1 ? Math.cos(swimPhase - 0.85) : Math.cos(2 * swimPhase - 0.6);
+  const surgeFactor = 1 + surgeAmp * surgeWave;
   const dx = -speedPxPerSec * dtSec * surgeFactor + knockbackVel * dtSec;
   const nextKnockbackVel = knockbackVel * Math.exp(-10 * dtSec);
   return {
@@ -501,14 +537,16 @@ export interface CreatureRigConfig {
 export class CreatureRig {
   readonly mode: 'rope' | 'image';
   readonly speciesKey: string;
+  readonly locomotionProfile: LocomotionProfile;
   readonly view: Phaser.GameObjects.Rope | Phaser.GameObjects.Image;
   readonly logicalWidth: number;
   readonly logicalHeight: number;
   readonly sliceCount = ROPE_SLICE_COUNT;
 
+  private readonly canonicalSpeciesKey: string;
   private readonly points: Phaser.Types.Math.Vector2Like[] = [];
-  private readonly swimAmp: number;
-  private readonly swimWaves: number;
+  private readonly basePointX: number[] = [];
+  private readonly usesAtlasScale: boolean;
   private readonly surgeAmp: number;
   private readonly bobAmp: number;
   private readonly bobOmega: number;
@@ -517,6 +555,7 @@ export class CreatureRig {
 
   private swimPhase: number;
   private bobPhase: number;
+  private currentSwimFrameIdx: number;
   private recoilAmp = 0;
   private turnCurvature = 0;
   private knockbackVel = 0;
@@ -528,61 +567,88 @@ export class CreatureRig {
   constructor(scene: Phaser.Scene, cfg: CreatureRigConfig) {
     this.speciesKey = cfg.speciesKey;
     const spec = getSpeciesAtlasSpec(cfg.speciesKey);
+    const profile = getLocomotionProfile(spec.key, spec.kind);
     const layout = getAtlasLayout();
-    const bodyName = bodyFrameKey(spec.key);
-    const rect = layout.byName[bodyName];
 
+    this.canonicalSpeciesKey = spec.key;
+    this.locomotionProfile = profile;
     this.logicalWidth = spec.w;
     this.logicalHeight = spec.h;
-    this.swimAmp = spec.swimAmp;
-    this.swimWaves = spec.swimWaves;
-    this.surgeAmp = spec.surgeAmp;
-    this.bobAmp = cfg.bobAmp ?? (spec.kind === 'piranha' ? 2.4 : 3.6);
+    this.surgeAmp = profile.surgeAmp;
+    this.bobAmp = cfg.bobAmp ?? (spec.kind === 'piranha' ? 2.2 : 3.2);
     this.bobOmega = TAU * (cfg.bobHz ?? 0.62);
-    this.minSwimHz = cfg.minSwimHz ?? (spec.kind === 'piranha' ? 2.4 : 1.4);
-    this.maxSwimHz = cfg.maxSwimHz ?? (spec.kind === 'piranha' ? 4.8 : 4.2);
+    this.minSwimHz = cfg.minSwimHz ?? profile.minSwimHz;
+    this.maxSwimHz = cfg.maxSwimHz ?? profile.maxSwimHz;
 
     const seed = Math.abs(cfg.id);
     this.swimPhase = (seed * GOLDEN_ANGLE) % TAU;
     this.bobPhase = (seed * 1.13) % TAU;
+    this.currentSwimFrameIdx = computeSwimFrameIndex(
+      this.swimPhase,
+      profile.mode,
+      ANIM_FRAME_COUNT,
+    );
+
+    const initialFrameName = bodySwimFrameKey(spec.key, this.currentSwimFrameIdx);
+    const rect = layout.byName[initialFrameName] ?? layout.byName[bodyFrameKey(spec.key)];
 
     const frameW = rect ? rect.w : spec.w * ATLAS_DPR;
     const halfFrameW = frameW / 2;
     for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
       const u = i / (ROPE_SLICE_COUNT - 1);
-      this.points.push({
-        x: -halfFrameW + u * frameW,
-        y: 0,
-      });
+      const bx = -halfFrameW + u * frameW;
+      this.basePointX.push(bx);
+      this.points.push({ x: bx, y: 0 });
     }
 
     if (canUseWebGLRope(scene)) {
       this.mode = 'rope';
+      this.usesAtlasScale = true;
       const rope = scene.add.rope(
         0,
         0,
         CREATURES_ATLAS_KEY,
-        bodyName,
+        initialFrameName,
         this.points,
         true,
       );
-      rope.setScale(1 / ATLAS_DPR);
+      const { scaleXMult, scaleYMult } = computeMedusaBellScale(this.swimPhase, profile);
+      rope.setScale((1 / ATLAS_DPR) * scaleXMult, (1 / ATLAS_DPR) * scaleYMult);
       if (cfg.flipX) rope.setFlipX(true);
       this.view = rope;
       this.deformRopePoints();
     } else {
       this.mode = 'image';
-      const textureKey = scene.textures?.exists?.(CREATURES_ATLAS_KEY)
-        ? CREATURES_ATLAS_KEY
-        : spec.key;
-      const frameArg = textureKey === CREATURES_ATLAS_KEY ? bodyName : undefined;
+      const hasAtlas = Boolean(scene.textures?.exists?.(CREATURES_ATLAS_KEY));
+      this.usesAtlasScale = hasAtlas;
+      const textureKey = hasAtlas ? CREATURES_ATLAS_KEY : spec.key;
+      const frameArg = hasAtlas ? initialFrameName : undefined;
       const img = scene.add.image(0, 0, textureKey, frameArg);
-      if (textureKey === CREATURES_ATLAS_KEY) {
-        img.setScale?.(1 / ATLAS_DPR);
+      if (hasAtlas) {
+        const { scaleXMult, scaleYMult } = computeMedusaBellScale(this.swimPhase, profile);
+        img.setScale?.((1 / ATLAS_DPR) * scaleXMult, (1 / ATLAS_DPR) * scaleYMult);
       }
       if (cfg.flipX) img.setFlipX?.(true);
       this.view = img;
     }
+  }
+
+  getBodyHalfHeight(): number {
+    return this.logicalHeight / 2;
+  }
+
+  getLocomotionMode(): LocomotionMode {
+    return this.locomotionProfile.mode;
+  }
+
+  getCurrentFrameIndex(): number {
+    return this.currentSwimFrameIdx;
+  }
+
+  getCurrentFrameName(): string {
+    return this.xrayActive
+      ? xrayFrameKey(this.canonicalSpeciesKey)
+      : bodySwimFrameKey(this.canonicalSpeciesKey, this.currentSwimFrameIdx);
   }
 
   getSwimPhase(): number {
@@ -602,29 +668,50 @@ export class CreatureRig {
   }
 
   /**
-   * Returns a defensive snapshot of logical 1x spine Y displacements across
-   * all 16 slices (`u = 0..1`) for deterministic physics/wave tests.
+   * Returns a defensive snapshot of logical 1x vertical displacements (`dy`) across
+   * all 16 slices (`u = 0..1`) using the creature's species-accurate locomotion profile.
    */
   getLogicalSpineDisplacements(): number[] {
     const out: number[] = [];
     for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
       const u = i / (ROPE_SLICE_COUNT - 1);
       out.push(
-        computeSpinePointY(u, this.swimPhase, {
-          swimAmp: this.swimAmp,
-          swimWaves: this.swimWaves,
-          recoilAmp: this.recoilAmp,
-          turnCurvature: this.turnCurvature,
-        }),
+        computeLocomotionSliceOffset(
+          u,
+          this.swimPhase,
+          this.locomotionProfile,
+          this.recoilAmp,
+          this.turnCurvature,
+        ).dy,
       );
     }
     return out;
   }
 
   /**
-   * Advances spine articulation, buoyancy bob, flash decay, and phase-locked
-   * `2 * swimPhase` horizontal surge using already-clamped `dtSec`.
-   * Returns `{ dx, dy }` in world space (`dx` moves the creature horizontally).
+   * Returns logical 1x `{ dx, dy }` slice offsets across `u = 0..1` (including
+   * caudal peduncle horizontal foreshortening `dx`).
+   */
+  getLogicalSliceOffsets(): Array<{ dx: number; dy: number }> {
+    const out: Array<{ dx: number; dy: number }> = [];
+    for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
+      const u = i / (ROPE_SLICE_COUNT - 1);
+      out.push(
+        computeLocomotionSliceOffset(
+          u,
+          this.swimPhase,
+          this.locomotionProfile,
+          this.recoilAmp,
+          this.turnCurvature,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /**
+   * Advances multi-frame pose stepping, non-cetacean locomotion deformation,
+   * buoyancy bob, flash decay, and phase-locked horizontal surge.
    */
   tick(rawOrClampedDtSec: number, currentSpeedPxPerSec: number, verticalVelPxPerSec = 0): { dx: number; dy: number } {
     if (this.frozen || rawOrClampedDtSec <= 0) {
@@ -635,6 +722,18 @@ export class CreatureRig {
     const omega = computeSwimOmega(currentSpeedPxPerSec, this.minSwimHz, this.maxSwimHz);
     this.swimPhase = (this.swimPhase + omega * dtSec) % (TAU * 64);
     this.bobPhase = (this.bobPhase + this.bobOmega * dtSec) % (TAU * 64);
+
+    const nextFrameIdx = computeSwimFrameIndex(
+      this.swimPhase,
+      this.locomotionProfile.mode,
+      ANIM_FRAME_COUNT,
+    );
+    if (nextFrameIdx !== this.currentSwimFrameIdx) {
+      this.currentSwimFrameIdx = nextFrameIdx;
+      if (!this.xrayActive) {
+        this.applyCurrentBodyFrame();
+      }
+    }
 
     if (Math.abs(this.recoilAmp) > 0.01) {
       this.recoilAmp *= Math.exp(-14 * dtSec);
@@ -654,6 +753,7 @@ export class CreatureRig {
       this.swimPhase,
       this.surgeAmp,
       this.knockbackVel,
+      this.locomotionProfile.surgeHarmonic,
     );
     this.knockbackVel = nextKnockbackVel;
     const dy = verticalVelPxPerSec * dtSec;
@@ -663,15 +763,27 @@ export class CreatureRig {
     const bobDy = this.bobAmp * this.bobOmega * Math.cos(this.bobPhase) * dtSec;
     const totalDy = dy + bobDy;
     const forwardDx = Math.max(0.5, Math.abs(dx));
-    const pitch = Math.atan2(totalDy, forwardDx) * 0.35;
+    const microPitch = Math.sin(this.swimPhase) * this.locomotionProfile.microPitchRad;
+    const pitch = Math.atan2(totalDy, forwardDx) * 0.28 + microPitch;
 
     this.view.y = yBob;
 
-    if (this.chompTimer > 0) {
+    const wasChomping = this.chompTimer > 0;
+    let lunge = 0;
+    if (wasChomping) {
       this.chompTimer = Math.max(0, this.chompTimer - dtSec);
-      const lunge = Math.sin((this.chompTimer / 0.16) * Math.PI);
+      lunge = Math.sin((this.chompTimer / 0.16) * Math.PI);
+    }
+
+    if (this.usesAtlasScale && (wasChomping || this.locomotionProfile.bellPulseAmp > 0)) {
       const baseScale = 1 / ATLAS_DPR;
-      this.view.setScale?.(baseScale * (1 + 0.18 * lunge), baseScale * (1 + 0.14 * lunge));
+      const { scaleXMult, scaleYMult } = this.xrayActive
+        ? { scaleXMult: 1, scaleYMult: 1 }
+        : computeMedusaBellScale(this.swimPhase, this.locomotionProfile);
+      this.view.setScale?.(
+        baseScale * scaleXMult * (1 + 0.18 * lunge),
+        baseScale * scaleYMult * (1 + 0.14 * lunge),
+      );
     }
 
     if (this.flashTimer > 0) {
@@ -685,9 +797,8 @@ export class CreatureRig {
       this.deformRopePoints();
       this.view.rotation = pitch;
     } else {
-      // Canvas / headless fallback: subtle body pitch + micro-squeeze
       const img = this.view as Phaser.GameObjects.Image;
-      img.rotation = pitch + Math.sin(this.swimPhase) * 0.045;
+      img.rotation = pitch;
     }
 
     return { dx, dy };
@@ -728,8 +839,9 @@ export class CreatureRig {
 
   setXrayMode(enabled: boolean): void {
     this.xrayActive = enabled;
-    const spec = getSpeciesAtlasSpec(this.speciesKey);
-    const frameName = enabled ? xrayFrameKey(spec.key) : bodyFrameKey(spec.key);
+    const frameName = enabled
+      ? xrayFrameKey(this.canonicalSpeciesKey)
+      : bodySwimFrameKey(this.canonicalSpeciesKey, this.currentSwimFrameIdx);
 
     if (this.mode === 'rope') {
       const rope = this.view as Phaser.GameObjects.Rope;
@@ -770,6 +882,21 @@ export class CreatureRig {
     this.frozen = true;
   }
 
+  private applyCurrentBodyFrame(): void {
+    const frameName = bodySwimFrameKey(this.canonicalSpeciesKey, this.currentSwimFrameIdx);
+    if (this.mode === 'rope') {
+      const rope = this.view as Phaser.GameObjects.Rope;
+      rope.setFrame?.(frameName);
+      (rope as unknown as { updateUVs?: () => void }).updateUVs?.();
+      rope.setDirty?.();
+    } else {
+      const img = this.view as Phaser.GameObjects.Image;
+      if (img.texture?.key === CREATURES_ATLAS_KEY || !img.texture) {
+        img.setFrame?.(frameName);
+      }
+    }
+  }
+
   private clearFlashTint(): void {
     if (this.mode === 'rope') {
       const rope = this.view as Phaser.GameObjects.Rope;
@@ -785,13 +912,15 @@ export class CreatureRig {
     const rope = this.view as Phaser.GameObjects.Rope;
     for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
       const u = i / (ROPE_SLICE_COUNT - 1);
-      const logicalY = computeSpinePointY(u, this.swimPhase, {
-        swimAmp: this.swimAmp,
-        swimWaves: this.swimWaves,
-        recoilAmp: this.recoilAmp,
-        turnCurvature: this.turnCurvature,
-      });
-      this.points[i].y = logicalY * ATLAS_DPR;
+      const { dx, dy } = computeLocomotionSliceOffset(
+        u,
+        this.swimPhase,
+        this.locomotionProfile,
+        this.recoilAmp,
+        this.turnCurvature,
+      );
+      this.points[i].x = this.basePointX[i] + dx * ATLAS_DPR;
+      this.points[i].y = dy * ATLAS_DPR;
     }
     rope.setDirty?.();
   }

@@ -172,7 +172,7 @@ async function run() {
 
     assert.equal(zapSetup.rendererType, 2, 'Must run real WebGL renderer');
     assert.equal(zapSetup.mode, 'rope', 'CreatureRig must use WebGL 16-slice Rope');
-    assert.equal(zapSetup.frameBefore, 'great_white_body');
+    assert.match(zapSetup.frameBefore, /^great_white_body(_[0-5])?$/);
 
     // Type 'shar' (4 of 5 chars) to capture pre-zap harpoon lock state
     for (const ch of 'shar') {
