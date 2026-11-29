@@ -11,6 +11,7 @@ One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
+- [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
 - [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
 - [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
 - [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0014-levels-v2-spawn-system-run-store`](../change_log/0014-levels-v2-spawn-system-run-store/change_summary.md) — 0014 — Levels v2: SpawnSystem rewrite + runStore + DTO updates
 - [`0014-levels-v2-spawn-system-and-store`](../change_log/0014-levels-v2-spawn-system-and-store/change_summary.md) — 0014 — Levels v2: SpawnSystem variants + matchStore.fishProcessed
 - [`0013-levels-v2-ui-win-screen`](../change_log/0013-levels-v2-ui-win-screen/change_summary.md) — 0013 — Levels v2: UI flow, WinScreen, and app state changes
-- [`0012-github-actions-ci-cd`](../change_log/0012-github-actions-ci-cd/change_summary.md) — 0012 — GitHub Actions CI/CD
 
 ## Git commits (last 20)
 
@@ -37,8 +37,11 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
+dff2c53  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 f9b5d26  2026-11-29  Merge pull request #28 from Bennyhwanggggg/cursor/underwater-audio-boss-music-a340
 8595636  2026-11-29  feat(audio): add procedural Web Audio SFX, underwater ambience, and Megalodon boss music
+ae0c2d3  2026-11-29  feat(catalog): rebalance 30-level quotas, progressive word complexity, and speeds
 a4cb986  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 d1315ab  2026-11-29  Merge pull request #26 from Bennyhwanggggg/cursor/sea-creature-variety-0bb7
 fba0279  2026-11-29  feat(creatures): add 8 depth-zone sea creature archetypes and behaviors
@@ -54,7 +57,4 @@ b98da59  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 5c08e13  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
 2fe6f41  2026-07-18  Merge deploy-ready config for Vercel + Cloud Run
 ec46224  2026-07-18  Make repo deploy-ready for Vercel + Cloud Run (config only)
-b7c4d7b  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
-072c0e8  2026-07-18  Merge deployment plan: Vercel + Cloud Run guide (#docs)
-60ad5e6  2026-07-18  Add deployment plan: Vercel (frontend) + Cloud Run (backend)
 ```
