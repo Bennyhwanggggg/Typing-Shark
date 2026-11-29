@@ -5,9 +5,9 @@ import {
   validateNoCrossBucketDupes,
 } from './masterWordList';
 
-describe('MasterWordList invariants (ported from backend catalog tests)', () => {
-  it('SHORT bucket meets minimum count (>= 380) and 3–4 char lowercase pattern', () => {
-    expect(MasterWordList.SHORT.length).toBeGreaterThanOrEqual(380);
+describe('MasterWordList invariants', () => {
+  it('SHORT bucket meets minimum count (>= 650) and 3–4 char lowercase pattern', () => {
+    expect(MasterWordList.SHORT.length).toBeGreaterThanOrEqual(650);
     for (const w of MasterWordList.SHORT) {
       expect(w).toMatch(/^[a-z]+$/);
       expect(w.length).toBeGreaterThanOrEqual(3);
@@ -15,8 +15,8 @@ describe('MasterWordList invariants (ported from backend catalog tests)', () => 
     }
   });
 
-  it('MEDIUM bucket meets minimum count (>= 480) and 5–6 char lowercase pattern', () => {
-    expect(MasterWordList.MEDIUM.length).toBeGreaterThanOrEqual(480);
+  it('MEDIUM bucket meets minimum count (>= 850) and 5–6 char lowercase pattern', () => {
+    expect(MasterWordList.MEDIUM.length).toBeGreaterThanOrEqual(850);
     for (const w of MasterWordList.MEDIUM) {
       expect(w).toMatch(/^[a-z]+$/);
       expect(w.length).toBeGreaterThanOrEqual(5);
@@ -24,8 +24,8 @@ describe('MasterWordList invariants (ported from backend catalog tests)', () => 
     }
   });
 
-  it('LONG bucket meets minimum count (>= 440) and 7–9 char lowercase pattern (strictly <= 9)', () => {
-    expect(MasterWordList.LONG.length).toBeGreaterThanOrEqual(440);
+  it('LONG bucket meets minimum count (>= 1050) and 7–9 char lowercase pattern (strictly <= 9)', () => {
+    expect(MasterWordList.LONG.length).toBeGreaterThanOrEqual(1050);
     for (const w of MasterWordList.LONG) {
       expect(w).toMatch(/^[a-z]+$/);
       expect(w.length).toBeGreaterThanOrEqual(7);
@@ -33,23 +33,24 @@ describe('MasterWordList invariants (ported from backend catalog tests)', () => 
     }
   });
 
-  it('XLONG bucket meets minimum count (>= 150) and 10–12 char lowercase pattern', () => {
-    expect(MasterWordList.XLONG.length).toBeGreaterThanOrEqual(150);
+  it('XLONG bucket meets minimum count (>= 560) and 10–13 char lowercase pattern', () => {
+    expect(MasterWordList.XLONG.length).toBeGreaterThanOrEqual(560);
+    const has13Char = MasterWordList.XLONG.some((w) => w.length === 13);
+    expect(has13Char).toBe(true);
     for (const w of MasterWordList.XLONG) {
       expect(w).toMatch(/^[a-z]+$/);
       expect(w.length).toBeGreaterThanOrEqual(10);
-      expect(w.length).toBeLessThanOrEqual(12);
+      expect(w.length).toBeLessThanOrEqual(13);
     }
   });
 
-  it('total word count across all four buckets is >= 1600 (2,301 curated words)', () => {
+  it('total word count across all four buckets exceeds 5,000 curated words', () => {
     const total =
       MasterWordList.SHORT.length +
       MasterWordList.MEDIUM.length +
       MasterWordList.LONG.length +
       MasterWordList.XLONG.length;
-    expect(total).toBeGreaterThanOrEqual(1600);
-    expect(total).toBe(2301);
+    expect(total).toBeGreaterThanOrEqual(5000);
   });
 
   it('contains no duplicates within any single bucket', () => {

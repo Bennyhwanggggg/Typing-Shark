@@ -15,7 +15,7 @@ describe('static catalog api (getLevels / getLevel)', () => {
       id: 'level-1',
       name: 'Surface Shallows 1',
       difficulty: 'easy',
-      fishQuota: 10,
+      fishQuota: 5,
     });
     expect(summaries[14].name).toBe('Reef Run 5');
     expect(summaries[29].name).toBe('Twilight Trench 10');
@@ -35,11 +35,11 @@ describe('static catalog api (getLevels / getLevel)', () => {
 
     expect(l15.id).toBe('level-15');
     expect(l15.difficulty).toBe('medium');
-    expect(l15.wordsByLength?.xlong?.length).toBe(6);
+    expect(l15.wordsByLength?.xlong?.length).toBe(10);
 
     expect(l30.id).toBe('level-30');
     expect(l30.difficulty).toBe('hard');
-    expect(l30.wordsByLength?.xlong?.length).toBe(10);
+    expect(l30.wordsByLength?.xlong?.length).toBe(47);
 
     // Regression check: levels 2–30 must NOT collapse to level-1 words
     expect(l15.words).not.toEqual(l1.words);

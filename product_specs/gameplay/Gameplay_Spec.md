@@ -12,7 +12,7 @@ Survive the entire level duration (default 60 s for Level 1) without losing all 
 
 ## 2. Sea Creature Roster (8 Depth-Zone Archetypes)
 
-Sea creatures unlock progressively across the 6 Depth Zones (`client/src/game/creatures/archetypes.ts`):
+Sea creatures unlock progressively across the 6 Depth Zones (`client/src/game/creatures/archetypes.ts`), scaling across `baseSpeed = 54 → 208 px/s` (`+4.5` to `+6.0 px/s` per level), `fishQuota = 5 → 78` (`waveScripts.ts`), and `3–4` char `T1` warm-up words on Level 1 up to `8–13` char `T3` words in Zones 5–6:
 
 | Archetype | Unlock | Speed (`× baseSpeed`) | Words / Armor | Signature Behavior & Rewards |
 |---|---|---|---|---|

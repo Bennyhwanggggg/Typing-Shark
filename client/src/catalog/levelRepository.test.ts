@@ -8,7 +8,7 @@ import {
   sliceXlong,
 } from './index';
 
-describe('LevelRepository (ported from backend catalog test suite)', () => {
+describe('LevelRepository', () => {
   const repository = new LevelRepository();
 
   it('generates all 30 levels and returns undefined for out-of-range IDs', () => {
@@ -34,7 +34,7 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
       id: 'level-1',
       name: 'Surface Shallows 1',
       difficulty: 'easy',
-      fishQuota: 10,
+      fishQuota: 5,
     });
     expect('words' in summaries[0]).toBe(false);
   });
@@ -58,45 +58,67 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
     expect(repository.findById('level-30')?.name).toBe('Twilight Trench 10');
   });
 
-  it('scales fishQuota, baseSpeed, spawnRate, durationSeconds, and integer maxActive smoothly per tier', () => {
-    const checkMonotonicQuota = (start: number, end: number) => {
-      let prev = 0;
-      for (let n = start; n <= end; n++) {
-        const lvl = repository.findById(`level-${n}`)!;
-        expect(lvl.fishQuota!).toBeGreaterThan(prev);
-        expect(Number.isInteger(lvl.maxActive)).toBe(true);
-        prev = lvl.fishQuota!;
-      }
-    };
-
-    checkMonotonicQuota(1, 10);
-    checkMonotonicQuota(11, 20);
-    checkMonotonicQuota(21, 30);
+  it('scales fishQuota, baseSpeed, spawnRate, and integer maxActive strictly across all 6 zones', () => {
+    let prevQuota = 0;
+    let prevSpeed = 0;
+    let prevSpawnRate = 0;
+    for (let n = 1; n <= 30; n++) {
+      const lvl = repository.findById(`level-${n}`)!;
+      expect(lvl.fishQuota!).toBeGreaterThan(prevQuota);
+      expect(lvl.baseSpeed!).toBeGreaterThan(prevSpeed);
+      expect(lvl.spawnRate).toBeGreaterThan(prevSpawnRate);
+      expect(Number.isInteger(lvl.maxActive)).toBe(true);
+      prevQuota = lvl.fishQuota!;
+      prevSpeed = lvl.baseSpeed!;
+      prevSpawnRate = lvl.spawnRate;
+    }
 
     const l1 = repository.findById('level-1')!;
+    const l5 = repository.findById('level-5')!;
+    const l6 = repository.findById('level-6')!;
     const l10 = repository.findById('level-10')!;
     const l11 = repository.findById('level-11')!;
+    const l15 = repository.findById('level-15')!;
+    const l16 = repository.findById('level-16')!;
     const l20 = repository.findById('level-20')!;
     const l21 = repository.findById('level-21')!;
+    const l25 = repository.findById('level-25')!;
+    const l26 = repository.findById('level-26')!;
     const l30 = repository.findById('level-30')!;
 
-    expect(l1.baseSpeed).toBe(38);
-    expect(l10.baseSpeed).toBe(65);
-    expect(l11.baseSpeed).toBe(68);
-    expect(l20.baseSpeed).toBe(95);
-    expect(l21.baseSpeed).toBe(95);
-    expect(l30.baseSpeed).toBe(122);
+    expect(l1.fishQuota).toBe(5);
+    expect(l5.fishQuota).toBe(15);
+    expect(l6.fishQuota).toBe(17);
+    expect(l10.fishQuota).toBe(27);
+    expect(l11.fishQuota).toBe(29);
+    expect(l15.fishQuota).toBe(39);
+    expect(l16.fishQuota).toBe(41);
+    expect(l20.fishQuota).toBe(51);
+    expect(l21.fishQuota).toBe(53);
+    expect(l25.fishQuota).toBe(63);
+    expect(l26.fishQuota).toBe(65);
+    expect(l30.fishQuota).toBe(78);
 
-    expect(l1.durationSeconds).toBe(60);
-    expect(l11.durationSeconds).toBe(75);
-    expect(l21.durationSeconds).toBe(90);
+    expect(l1.baseSpeed).toBe(54);
+    expect(l5.baseSpeed).toBe(72);
+    expect(l6.baseSpeed).toBe(78);
+    expect(l10.baseSpeed).toBe(98);
+    expect(l11.baseSpeed).toBe(104);
+    expect(l15.baseSpeed).toBe(124);
+    expect(l16.baseSpeed).toBe(130);
+    expect(l20.baseSpeed).toBe(150);
+    expect(l21.baseSpeed).toBe(156);
+    expect(l25.baseSpeed).toBe(178);
+    expect(l26.baseSpeed).toBe(184);
+    expect(l30.baseSpeed).toBe(208);
 
-    expect(l1.maxActive).toBe(3);
+    expect(l1.maxActive).toBe(2);
+    expect(l5.maxActive).toBe(4);
     expect(l10.maxActive).toBe(5);
-    expect(l11.maxActive).toBe(5);
-    expect(l20.maxActive).toBe(6);
-    expect(l21.maxActive).toBe(7);
-    expect(l30.maxActive).toBe(8);
+    expect(l15.maxActive).toBe(6);
+    expect(l20.maxActive).toBe(7);
+    expect(l25.maxActive).toBe(8);
+    expect(l30.maxActive).toBe(10);
   });
 
   it('ensures variantWeights sum to 1.0 ± 0.001 on every level', () => {
@@ -107,7 +129,7 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
     }
   });
 
-  it('keeps cursor slice sums within MasterWordList bucket bounds (480 / 620 / 500 / 160)', () => {
+  it('keeps cursor slice sums within MasterWordList bucket bounds', () => {
     let shortTotal = 0;
     let mediumTotal = 0;
     let longTotal = 0;
@@ -119,37 +141,50 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
       xlongTotal += sliceXlong(n);
     }
 
-    expect(shortTotal).toBe(480);
     expect(shortTotal).toBeLessThanOrEqual(MasterWordList.SHORT.length);
-
-    expect(mediumTotal).toBe(620);
     expect(mediumTotal).toBeLessThanOrEqual(MasterWordList.MEDIUM.length);
-
-    expect(longTotal).toBe(500);
     expect(longTotal).toBeLessThanOrEqual(MasterWordList.LONG.length);
-
-    expect(xlongTotal).toBe(160);
     expect(xlongTotal).toBeLessThanOrEqual(MasterWordList.XLONG.length);
   });
 
-  it('enforces per-level long and xlong word counts and length bounds', () => {
+  it('enforces progressive bucket unlocking and character-length bounds across levels 1–30', () => {
     for (let n = 1; n <= 30; n++) {
-      const wbl = repository.findById(`level-${n}`)!.wordsByLength!;
-      expect(wbl.long.length).toBeGreaterThanOrEqual(5);
+      const lvl = repository.findById(`level-${n}`)!;
+      const wbl = lvl.wordsByLength!;
+      expect(lvl.words.length).toBeGreaterThanOrEqual(lvl.fishQuota!);
+
+      for (const word of wbl.short) {
+        expect(word.length).toBeGreaterThanOrEqual(3);
+        expect(word.length).toBeLessThanOrEqual(4);
+      }
+      for (const word of wbl.medium) {
+        expect(word.length).toBeGreaterThanOrEqual(5);
+        expect(word.length).toBeLessThanOrEqual(6);
+      }
       for (const word of wbl.long) {
         expect(word.length).toBeGreaterThanOrEqual(7);
         expect(word.length).toBeLessThanOrEqual(9);
       }
-
       const xlong = wbl.xlong ?? [];
-      if (n <= 10) {
-        expect(xlong).toHaveLength(0);
-      } else {
-        expect(xlong.length).toBeGreaterThanOrEqual(4);
-      }
       for (const word of xlong) {
         expect(word.length).toBeGreaterThanOrEqual(10);
-        expect(word.length).toBeLessThanOrEqual(12);
+        expect(word.length).toBeLessThanOrEqual(13);
+      }
+
+      if (n === 1) {
+        expect(wbl.medium).toHaveLength(0);
+        expect(wbl.long).toHaveLength(0);
+        expect(xlong).toHaveLength(0);
+      } else if (n <= 5) {
+        expect(wbl.medium.length).toBeGreaterThan(0);
+        expect(wbl.long).toHaveLength(0);
+        expect(xlong).toHaveLength(0);
+      } else if (n <= 10) {
+        expect(wbl.long.length).toBeGreaterThanOrEqual(6);
+        expect(xlong).toHaveLength(0);
+      } else {
+        expect(wbl.long.length).toBeGreaterThanOrEqual(20);
+        expect(xlong.length).toBeGreaterThanOrEqual(4);
       }
     }
   });
@@ -174,11 +209,13 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
     }
   });
 
-  it('guarantees strict cross-level word uniqueness across all 30 levels', () => {
+  it('guarantees strict cross-level word uniqueness across all 30 levels (R4)', () => {
     const wordToLevel = new Map<string, number>();
     const violations: string[] = [];
+    let expectedTotal = 0;
 
     for (let n = 1; n <= 30; n++) {
+      expectedTotal += sliceShort(n) + sliceMedium(n) + sliceLong(n) + sliceXlong(n);
       const lvl = repository.findById(`level-${n}`)!;
       for (const word of lvl.words) {
         const existing = wordToLevel.get(word);
@@ -191,7 +228,7 @@ describe('LevelRepository (ported from backend catalog test suite)', () => {
     }
 
     expect(violations).toEqual([]);
-    expect(wordToLevel.size).toBe(480 + 620 + 500 + 160);
+    expect(wordToLevel.size).toBe(expectedTotal);
   });
 
   it('is 100% deterministic across instantiations and returns defensive clones', () => {
