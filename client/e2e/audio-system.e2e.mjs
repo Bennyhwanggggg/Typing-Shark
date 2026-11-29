@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -49,11 +49,7 @@ const TEST_SUMMARIES = [
 ];
 
 async function launchBrowser() {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 async function readAudioDiag(page) {
@@ -125,12 +121,27 @@ async function run() {
     // 2. Start Level 1 -> Web Audio unlocks, subtle ambience starts, typing & zap SFX schedule nodes
     await page.getByRole('button', { name: /Sonar Shallows/i }).click();
     await page.waitForFunction(
+      () => Boolean(window.__phaserGame?.scene?.isActive('GameScene')),
+      null,
+      { polling: 50, timeout: 15000 },
+    );
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g.scene.getScene('GameScene');
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let i = 0; i < 180 && s.getEnemiesForTest().length < 4; i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
+    await page.waitForFunction(
       () => {
         const g = window.__phaserGame;
         const s = g?.scene?.getScene('GameScene');
         return Boolean(g?.scene?.isActive('GameScene') && s?.getEnemiesForTest()?.length === 4);
       },
-      { timeout: 10000 },
+      null,
+      { polling: 50, timeout: 10000 },
     );
 
     state = await readAudioDiag(page);
@@ -165,6 +176,11 @@ async function run() {
     // 3. HUD Mute focus safety: clicking Mute then pressing Space MUST NOT re-toggle Mute!
     const hudMute = page.getByTestId('hud-mute-toggle');
     await hudMute.click();
+    await page.waitForFunction(
+      () => (window.__typingSharkAudio?.getDiagnostics()?.masterGainValue ?? 1) === 0,
+      undefined,
+      { polling: 20, timeout: 2_000 },
+    );
     assert.match(await hudMute.innerText(), /Muted/);
 
     state = await readAudioDiag(page);
@@ -184,6 +200,13 @@ async function run() {
 
     // Unmute again in HUD
     await hudMute.click();
+    await assert.doesNotReject(() =>
+      page.waitForFunction(
+        () => (window.__typingSharkAudio?.getDiagnostics()?.masterGainValue ?? 0) > 0,
+        null,
+        { polling: 20, timeout: 2000 },
+      ),
+    );
     assert.match(await hudMute.innerText(), /Sound On/);
     state = await readAudioDiag(page);
     assert.equal(state.diag.muted, false);

@@ -2,18 +2,20 @@ name: Frontend CI
 on:
   push:
     branches: [main]
-    paths: ['client/**', '.github/workflows/frontend-ci.yml']
   pull_request:
-    paths: ['client/**', '.github/workflows/frontend-ci.yml']
+    branches: [main]
+  workflow_dispatch:
 concurrency:
-  group: frontend-${{ github.ref }}
-  cancel-in-progress: true
+  group: frontend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
   lint-test-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'regenerate recent-changes digest')
+    # Pin ubuntu-24.04 LTS: ubuntu-latest (Ubuntu 26.04) is unsupported by playwright@1.59.1 --with-deps.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: client
@@ -35,10 +37,25 @@ jobs:
         run: yarn tsc --noEmit
       - name: Unit tests (vitest)
         run: yarn test
-      - name: Build
+      - name: Build (relative root base)
         run: yarn build
-      - name: Bundle-size budget
+      - name: Bundle-size budget (root build)
         run: node scripts/check-bundle-size.mjs dist
+      - name: Build (GitHub Pages /Typing-Shark/ base)
+        env:
+          VITE_BASE_PATH: /Typing-Shark/
+        run: yarn build
+      - name: Bundle-size budget (GitHub Pages build)
+        run: node scripts/check-bundle-size.mjs dist
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('client/yarn.lock') }}
+      - name: Install Playwright Chromium & OS deps
+        run: npx playwright install --with-deps chromium
+      - name: Headless Playwright WebGL E2E
+        run: yarn test:e2e
       - name: Upload build artifact
         if: always()
         uses: actions/upload-artifact@v4

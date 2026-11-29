@@ -498,4 +498,29 @@ describe('SoundEngine — procedural Web Audio synthesis & Boss Music', () => {
 
     engine.dispose();
   });
+
+  it('updates masterGain.gain.value synchronously on Mute and Unmute before the next Web Audio render quantum', () => {
+    const mockCtx = createMockAudioContext('running');
+    const engine = new SoundEngine({
+      contextFactory: () => mockCtx as unknown as AudioContext,
+      autoInstallUnlockListeners: false,
+    });
+    engine.unlock();
+
+    // Simulate Chromium Web Audio where setValueAtTime schedules on the audio thread
+    // without mutating main-thread GainNode.gain.value until the next 128-sample quantum.
+    const masterParam = mockCtx.gains[0].gain;
+    masterParam.setValueAtTime = vi.fn((v: number, t: number) => {
+      masterParam.ops.push({ kind: 'set', value: v, time: t });
+      return masterParam;
+    });
+
+    engine.setMuted(true);
+    expect(engine.getDiagnostics().masterGainValue).toBe(0);
+
+    engine.setMuted(false);
+    expect(engine.getDiagnostics().masterGainValue).toBeCloseTo(DEFAULT_MASTER_VOLUME, 4);
+
+    engine.dispose();
+  });
 });

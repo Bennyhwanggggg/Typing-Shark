@@ -15,9 +15,11 @@ yarn install --frozen-lockfile      # first time / after lockfile changes
 yarn lint                           # ESLint (src, .ts/.tsx)
 yarn tsc --noEmit                   # type-check, no output
 yarn test                           # Vitest unit tests (run mode)
-yarn build                          # tsc --noEmit + vite build
+yarn build                          # tsc --noEmit + vite build (relative ./ base)
 node scripts/check-bundle-size.mjs dist   # bundle-size budget guard (<= 1.6 MB gz)
-yarn test:e2e                       # Headless Chromium E2E against built dist/
+VITE_BASE_PATH=/Typing-Shark/ yarn build  # GitHub Pages /Typing-Shark/ subpath build + 404.html + .nojekyll
+node scripts/check-bundle-size.mjs dist   # bundle-size budget guard on Pages build
+yarn test:e2e                       # Headless Chromium WebGL E2E suites (including /Typing-Shark/ vite preview)
 ```
 
 - **Node** is pinned by `client/.nvmrc` (currently `20.19.0`; also accepts Node

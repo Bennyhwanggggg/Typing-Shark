@@ -18,17 +18,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
 
 async function launchBrowser() {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 async function stepPhaserFrames(page, frames = 30, dtMs = 16.67) {

@@ -24,21 +24,19 @@
 ## 2. Phase 1 — Static Frontend on GitHub Pages (Current)
 
 ### 2.1 Build & Base-Path Strategy
-- `client/vite.config.ts` sets `base: process.env.VITE_BASE_PATH ?? './'`.
-- Relative `./assets/...` URLs allow the exact same `client/dist` artifact to run cleanly on:
+- `client/vite.config.ts` normalizes `VITE_BASE_PATH` via `normalizeBasePath()` (`client/src/net/basePath.ts`), defaulting to `'./'` locally and setting `'/Typing-Shark/'` in GitHub Pages builds (`VITE_BASE_PATH=/Typing-Shark/ yarn build`).
+- Every production build also emits `dist/404.html` (identical SPA fallback so deep links under `/Typing-Shark/...` load `/Typing-Shark/assets/...` cleanly without 404ing) and `dist/.nojekyll`.
+- Relative `./assets/...` (default) or explicit `/Typing-Shark/assets/...` URLs allow the static `client/dist` artifact to run cleanly on:
   - **GitHub Pages project URLs** (`https://<owner>.github.io/Typing-Shark/`),
   - **Custom apex/subdomains** (`https://typingshark.example.com/`),
   - **Vercel** (`client/vercel.json` SPA rewrite) or **Cloudflare Pages**, and
-  - **Local preview** (`cd client && yarn preview`).
+  - **Local preview** (`cd client && yarn preview` or `VITE_BASE_PATH=/Typing-Shark/ yarn preview`).
 - All creature and diver sprites are procedural SVGs generated in-memory, so there are no external texture path issues.
 
 ### 2.2 Automated GitHub Pages Workflow (`.github/workflows/deploy-pages.yml`)
-On every push to `main` touching `client/**` (or manual `workflow_dispatch`):
-1. Checks out the repository and sets up Node (`client/.nvmrc`) + Corepack (`yarn@1.22.22`).
-2. Runs `yarn install --frozen-lockfile`.
-3. Runs `yarn build` (type-checks via `tsc --noEmit` and bundles all 30 levels into `client/dist`).
-4. Verifies the bundle-size budget (`node scripts/check-bundle-size.mjs dist` <= 1.6 MB gzipped per `.js` chunk).
-5. Uploads `client/dist` via `actions/upload-pages-artifact@v3` and deploys via `actions/deploy-pages@v4`.
+On every push to `main` (excluding automated `[skip ci]` digest commits from `update-recent-changes.yml`) or manual `workflow_dispatch`, with `concurrency: { group: pages, cancel-in-progress: false }`:
+1. **`verify-and-build` job:** Sets up Node (`client/.nvmrc`) + Corepack (`yarn@1.22.22`), runs `yarn install --frozen-lockfile`, `yarn lint`, `yarn tsc --noEmit`, `yarn test`, builds `client/dist` with `VITE_BASE_PATH=/Typing-Shark/ yarn build`, verifies the bundle-size budget (`node scripts/check-bundle-size.mjs dist` <= 1.6 MB gzipped per `.js` chunk), runs all 11 headless Playwright WebGL E2E suites (`yarn test:e2e`), and uploads `client/dist` via `actions/upload-pages-artifact@v3`.
+2. **`deploy` job (`needs: verify-and-build`):** Runs `actions/configure-pages@v5` and `actions/deploy-pages@v4` with job-scoped `pages: write` and `id-token: write` permissions.
 
 ### 2.3 Required GitHub Repository Settings
 1. Navigate to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.

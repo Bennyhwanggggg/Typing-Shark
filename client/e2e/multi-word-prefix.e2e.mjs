@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -47,11 +47,7 @@ const TEST_SUMMARIES = [
 ];
 
 async function launchBrowser() {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 /** Read live GameScene state + rendered Phaser word-pill text objects. */
@@ -123,14 +119,29 @@ async function run() {
     // Start Level 1 from the menu
     await page.getByRole('button', { name: /Prefix Reef/i }).click();
 
-    // Wait for Phaser GameScene to initialize and spawn all 4 unique words.
+    // Wait for Phaser GameScene to initialize, then step frames deterministically if headless RAF is slow.
+    await page.waitForFunction(
+      () => Boolean(window.__phaserGame?.scene?.isActive('GameScene')),
+      null,
+      { polling: 50, timeout: 15000 },
+    );
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g.scene.getScene('GameScene');
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let i = 0; i < 180 && s.getEnemiesForTest().length < 4; i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
     await page.waitForFunction(
       () => {
         const g = window.__phaserGame;
         const s = g?.scene?.getScene('GameScene');
         return Boolean(g?.scene?.isActive('GameScene') && s?.getEnemiesForTest()?.length === 4);
       },
-      { timeout: 10000 },
+      null,
+      { polling: 50, timeout: 10000 },
     );
 
     let snap = await readSceneSnapshot(page);

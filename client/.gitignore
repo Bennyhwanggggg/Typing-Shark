@@ -3,6 +3,7 @@ node_modules
 .yarn/install-state.gz
 .pnp.*
 dist
+dist-*
 .vite
 coverage
 *.log
