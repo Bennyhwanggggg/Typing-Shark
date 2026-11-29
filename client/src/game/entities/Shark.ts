@@ -59,12 +59,17 @@ export function createShark(
 
   function layoutPill(typed: string, remain: string): void {
     typedText.setText(typed);
+    typedText.setVisible(typed.length > 0);
     remainText.setText(remain);
-    const totalW = typedText.width + remainText.width;
+    remainText.setVisible(remain.length > 0);
+    const typedW = typed.length > 0 ? typedText.width : 0;
+    const remainW = remain.length > 0 ? remainText.width : 0;
+    const totalW = typedW + remainW;
     const left = -totalW / 2;
     typedText.setX(left);
-    remainText.setX(left + typedText.width);
+    remainText.setX(left + typedW);
     pillBg.setSize(Math.max(totalW + 16, 20), 20);
+    pillBg.setStrokeStyle(typed.length > 0 ? 1.5 : 1, typed.length > 0 ? 0x7ee08f : 0x444444);
   }
   layoutPill('', word);
 
@@ -93,13 +98,16 @@ export function createShark(
     type: 'shark',
     speed,
     visual: container,
+    highlightedLength: 0,
     wigglePeriodMs: Math.round((1000 / frameRate) * 8),
 
     setProgress(typedLength: number) {
+      enemy.highlightedLength = typedLength;
       layoutPill(word.slice(0, typedLength), word.slice(typedLength));
       enemy.x = container.x;
     },
     clearHighlight() {
+      enemy.highlightedLength = 0;
       layoutPill('', word);
       enemy.x = container.x;
     },

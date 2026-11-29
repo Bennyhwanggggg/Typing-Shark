@@ -144,7 +144,7 @@ client/
 3. **MenuScene** — title screen / mode picker (most users skip via React routing).
 4. **GameScene** — the actual play scene. Composed of subsystems:
    - `SpawnSystem` — reads level script, schedules creature spawns.
-   - `TypingSystem` — captures keydown, locks "active" creature on first matching letter.
+   - `TypingSystem` — captures keydown, dynamically matches `typedPrefix` across all active creatures simultaneously.
    - `ScoringSystem` — WPM, accuracy, combo multiplier.
    - `EffectsSystem` — particles, shake, harpoon tween.
    - `NetSystem` (online modes only) — sends typed-word events, reconciles authoritative state.

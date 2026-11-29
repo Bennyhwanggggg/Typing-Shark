@@ -1,148 +1,176 @@
 /**
  * TypingSystem — pure TypeScript, no Phaser dependency.
- * Implements all lock-acquisition, progression, mismatch, Backspace, and Tab
- * rules from mechanics-rules.md §2–§5.
+ * Implements dynamic multi-word prefix matching across all active targets,
+ * proximity-based completion tie-breaking, miss preservation, progressive
+ * Backspace widening, Tab prefix clear, and mid-prefix target removal.
  */
 
 export interface Targetable {
   id: number;
   word: string;
-  /** x position — used only for leftmost-first ordering (closest to diver). */
+  /** x position — used for leftmost-first ordering (closest to diver at x = 80). */
   x: number;
 }
 
 export type TypeResult =
   | { kind: 'noop' }
-  | { kind: 'lock'; enemyId: number }
-  | { kind: 'progress'; enemyId: number; typedLength: number }
+  | { kind: 'match'; typedPrefix: string; matchingIds: number[] }
   | { kind: 'complete'; enemyId: number; word: string }
-  | { kind: 'miss' };
+  | { kind: 'miss'; typedPrefix: string; matchingIds: number[] };
+
+export type BackspaceResult =
+  | { kind: 'noop'; typedPrefix: ''; matchingIds: [] }
+  | { kind: 'backspaced'; typedPrefix: string; matchingIds: number[] };
+
+function sortByProximity<T extends Targetable>(targets: readonly T[]): T[] {
+  return [...targets].sort((a, b) => (a.x !== b.x ? a.x - b.x : a.id - b.id));
+}
 
 export class TypingSystem {
-  activeId: number | null = null;
-  typedLength = 0;
-  lockLetter: string | null = null;
+  typedPrefix = '';
+  matchedIds: number[] = [];
 
-  /** Expose read-only state for tests. */
-  get state(): { activeId: number | null; typedLength: number } {
-    return { activeId: this.activeId, typedLength: this.typedLength };
+  get typedLength(): number {
+    return this.typedPrefix.length;
+  }
+
+  /** Expose read-only state snapshot for tests and inspection. */
+  get state(): { typedPrefix: string; typedLength: number; matchedIds: number[] } {
+    return {
+      typedPrefix: this.typedPrefix,
+      typedLength: this.typedPrefix.length,
+      matchedIds: [...this.matchedIds],
+    };
+  }
+
+  private resetState(): void {
+    this.typedPrefix = '';
+    this.matchedIds = [];
   }
 
   /**
-   * Process a single lowercase letter keypress.
-   * Follows mechanics-rules.md §2 (no lock) and §3 (locked).
+   * Return all active target IDs matching the current non-empty typedPrefix,
+   * ordered closest-to-diver first (ascending x, tie-broken by ascending id).
+   */
+  getMatchingIds(enemies: readonly Targetable[]): number[] {
+    if (this.typedPrefix.length === 0) return [];
+    return sortByProximity(
+      enemies.filter((e) => e.word.toLowerCase().startsWith(this.typedPrefix)),
+    ).map((e) => e.id);
+  }
+
+  /**
+   * Process a single letter keypress against all active targets simultaneously.
    *
    * NOTE: charsTyped / charsCorrect bookkeeping lives in ScoringSystem.
-   * GameScene calls ScoringSystem after inspecting the TypeResult.
+   * Scenes call ScoringSystem after inspecting the TypeResult.
    */
-  pressLetter(letter: string, enemies: Targetable[]): TypeResult {
-    const L = letter.toLowerCase();
-
-    // ── §3 Lock progression ──────────────────────────────────────────────────
-    if (this.activeId !== null) {
-      const target = enemies.find((e) => e.id === this.activeId);
-      if (!target) {
-        // Target disappeared — cancel and re-apply §2.
-        this.activeId = null;
-        this.typedLength = 0;
-        this.lockLetter = null;
-        return this.pressLetter(letter, enemies);
-      }
-
-      if (target.word[this.typedLength] === L) {
-        this.typedLength++;
-        if (this.typedLength === target.word.length) {
-          // Complete!
-          const result: TypeResult = {
-            kind: 'complete',
-            enemyId: target.id,
-            word: target.word,
-          };
-          this.activeId = null;
-          this.typedLength = 0;
-          this.lockLetter = null;
-          return result;
-        }
-        return { kind: 'progress', enemyId: target.id, typedLength: this.typedLength };
-      } else {
-        // Wrong letter — keep lock, do NOT change typedLength.
-        return { kind: 'miss' };
-      }
+  pressLetter(letter: string, enemies: readonly Targetable[]): TypeResult {
+    const ch = letter.toLowerCase();
+    if (ch.length !== 1 || ch < 'a' || ch > 'z') {
+      return { kind: 'noop' };
     }
 
-    // ── §2 Lock acquisition ──────────────────────────────────────────────────
-    const candidates = enemies.filter((e) => e.word[0].toLowerCase() === L);
+    // Defensive sync: if all targets matching a non-empty prefix disappeared
+    // without an explicit removal callback, clear stale prefix before matching.
+    if (this.typedPrefix.length > 0 && this.getMatchingIds(enemies).length === 0) {
+      this.resetState();
+    }
+
+    const nextPrefix = this.typedPrefix + ch;
+    const candidates = sortByProximity(
+      enemies.filter((e) => e.word.toLowerCase().startsWith(nextPrefix)),
+    );
+
     if (candidates.length === 0) {
-      return { kind: 'miss' };
+      // Wrong letter: keep existing typedPrefix and its candidate set intact.
+      const currentMatches = this.getMatchingIds(enemies);
+      this.matchedIds = currentMatches;
+      return {
+        kind: 'miss',
+        typedPrefix: this.typedPrefix,
+        matchingIds: currentMatches,
+      };
     }
 
-    // Pick smallest x (closest to diver), tie-break by smallest id.
-    const best = candidates.reduce((a, b) => {
-      if (a.x !== b.x) return a.x < b.x ? a : b;
-      return a.id < b.id ? a : b;
-    });
-
-    this.activeId = best.id;
-    this.typedLength = 1;
-    this.lockLetter = L;
-
-    // Single-letter piranha: complete immediately.
-    if (best.word.length === 1) {
-      this.activeId = null;
-      this.typedLength = 0;
-      this.lockLetter = null;
+    // Exact full-word match completes the closest matching target immediately
+    // (including 1-letter piranhas and prefix-substring cases like "cat"/"catch")
+    // and resets typedPrefix to "".
+    const exactMatches = candidates.filter((e) => e.word.toLowerCase() === nextPrefix);
+    if (exactMatches.length > 0) {
+      const best = exactMatches[0];
+      this.resetState();
       return { kind: 'complete', enemyId: best.id, word: best.word };
     }
 
-    return { kind: 'lock', enemyId: best.id };
+    this.typedPrefix = nextPrefix;
+    this.matchedIds = candidates.map((e) => e.id);
+    return {
+      kind: 'match',
+      typedPrefix: nextPrefix,
+      matchingIds: [...this.matchedIds],
+    };
   }
 
   /**
-   * Backspace — cancel the current lock.
-   * mechanics-rules.md §4: not counted as a typed char.
+   * Backspace — remove the last character from typedPrefix, widening the
+   * candidate set back to all active enemies matching the shorter prefix
+   * (or clearing to "" when length reaches 0). Not counted as a typed/missed char.
    */
-  cancelLock(): TypeResult {
-    this.activeId = null;
-    this.typedLength = 0;
-    this.lockLetter = null;
+  backspace(enemies: readonly Targetable[]): BackspaceResult {
+    if (this.typedPrefix.length === 0) {
+      return { kind: 'noop', typedPrefix: '', matchingIds: [] };
+    }
+
+    this.typedPrefix = this.typedPrefix.slice(0, -1);
+    if (this.typedPrefix.length === 0) {
+      this.matchedIds = [];
+      return { kind: 'backspaced', typedPrefix: '', matchingIds: [] };
+    }
+
+    const matchingIds = this.getMatchingIds(enemies);
+    if (matchingIds.length === 0) {
+      this.resetState();
+      return { kind: 'backspaced', typedPrefix: '', matchingIds: [] };
+    }
+
+    this.matchedIds = matchingIds;
+    return {
+      kind: 'backspaced',
+      typedPrefix: this.typedPrefix,
+      matchingIds: [...matchingIds],
+    };
+  }
+
+  /**
+   * Clear the entire typedPrefix immediately (used by Shark Zapper discharge
+   * and Tab clear-prefix shortcut). Not counted as a typed/missed char.
+   */
+  clearPrefix(): TypeResult {
+    this.resetState();
     return { kind: 'noop' };
   }
 
   /**
-   * Tab — rotate among enemies sharing the locked first letter.
-   * mechanics-rules.md §5.
+   * Called when an enemy dies or hits the diver while typedPrefix may be active.
+   * Keeps typedPrefix active as long as >= 1 remaining active enemy still starts
+   * with typedPrefix; clears typedPrefix automatically if zero still match
+   * (works both when `remainingEnemies` is passed and when omitted).
    */
-  switchLockSameLetter(enemies: Targetable[]): TypeResult {
-    if (this.activeId === null || this.lockLetter === null) {
-      return { kind: 'noop' };
+  onEnemyRemoved(removedId: number, remainingEnemies?: readonly Targetable[]): void {
+    if (this.typedPrefix.length === 0) return;
+
+    this.matchedIds = this.matchedIds.filter((id) => id !== removedId);
+    if (remainingEnemies) {
+      this.matchedIds = sortByProximity(
+        remainingEnemies.filter(
+          (e) => e.id !== removedId && e.word.toLowerCase().startsWith(this.typedPrefix),
+        ),
+      ).map((e) => e.id);
     }
 
-    const candidates = enemies
-      .filter((e) => e.word[0].toLowerCase() === this.lockLetter)
-      .sort((a, b) => (a.x !== b.x ? a.x - b.x : a.id - b.id));
-
-    if (candidates.length === 0) return { kind: 'noop' };
-
-    const currentIndex = candidates.findIndex((e) => e.id === this.activeId);
-    const nextIndex = (currentIndex + 1) % candidates.length;
-    const next = candidates[nextIndex];
-
-    this.activeId = next.id;
-    this.typedLength = 1;
-    // lockLetter unchanged.
-
-    return { kind: 'lock', enemyId: next.id };
-  }
-
-  /**
-   * Called by GameScene when an enemy is removed (zapped or reached diver).
-   * mechanics-rules.md §6.
-   */
-  onEnemyRemoved(id: number): void {
-    if (this.activeId === id) {
-      this.activeId = null;
-      this.typedLength = 0;
-      this.lockLetter = null;
+    if (this.matchedIds.length === 0) {
+      this.resetState();
     }
   }
 }

@@ -29,9 +29,38 @@ function weightedIndex(weights: number[], rng: () => number): number {
   return weights.length - 1;
 }
 
-/** Pick a random letter a–z. */
-function pickLetter(rng: () => number): string {
-  return String.fromCharCode(97 + Math.floor(rng() * 26));
+/** Pick a random letter a–z, avoiding prefix collisions with active words when possible. */
+function pickLetter(rng: () => number, activeWords: readonly string[]): string {
+  if (activeWords.length === 0) {
+    return String.fromCharCode(97 + Math.floor(rng() * 26));
+  }
+  const safe: string[] = [];
+  for (let code = 97; code <= 122; code++) {
+    const ch = String.fromCharCode(code);
+    if (!hasPrefixCollision(ch, activeWords)) {
+      safe.push(ch);
+    }
+  }
+  if (safe.length === 0) {
+    return String.fromCharCode(97 + Math.floor(rng() * 26));
+  }
+  return safe[Math.floor(rng() * safe.length)];
+}
+
+/**
+ * Returns true if `candidate` is an exact duplicate or strict prefix-substring
+ * of any active word (e.g. "cat" vs "catch", or single-letter "s" vs "shark"),
+ * while allowing sibling prefixes like "shark" and "shell".
+ */
+export function hasPrefixCollision(candidate: string, activeWords: readonly string[]): boolean {
+  const c = candidate.toLowerCase();
+  for (const raw of activeWords) {
+    const a = raw.toLowerCase();
+    if (a.startsWith(c) || c.startsWith(a)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export class SpawnSystem {
@@ -65,8 +94,10 @@ export class SpawnSystem {
    * Advance the system by deltaMs milliseconds.
    * Returns zero or more SpawnRequests.
    * Returns [] if activeCount >= maxActive.
+   * Optional `activeWords` avoids spawning strict prefix-substring collisions
+   * (e.g. "cat" while "catch" is on screen, or piranha "s" while "shark" is active).
    */
-  tick(deltaMs: number, activeCount: number): SpawnRequest[] {
+  tick(deltaMs: number, activeCount: number, activeWords?: readonly string[]): SpawnRequest[] {
     if (activeCount >= this.cfg.maxActive) return [];
 
     this.elapsedMs += deltaMs;
@@ -77,14 +108,21 @@ export class SpawnSystem {
     this.acc += rate * (deltaMs / 1000);
 
     const spawns: SpawnRequest[] = [];
-    while (this.acc >= 1) {
+    const trackActive = activeWords !== undefined;
+    const pendingActive = trackActive ? [...activeWords] : [];
+
+    while (this.acc >= 1 && (!trackActive || activeCount + spawns.length < this.cfg.maxActive)) {
       this.acc -= 1;
-      spawns.push(this.nextRequest());
+      const req = this.nextRequest(pendingActive);
+      spawns.push(req);
+      if (trackActive) {
+        pendingActive.push(req.word);
+      }
     }
     return spawns;
   }
 
-  private nextRequest(): SpawnRequest {
+  private nextRequest(activeWords: readonly string[]): SpawnRequest {
     const { blueShark, orangeShark, greenShark, jelly, piranha } = this.cfg.variantWeights;
     const variantNames = ['blue', 'orange', 'green', 'jelly', 'piranha'] as const;
     const weights = [blueShark, orangeShark, greenShark, jelly, piranha];
@@ -92,10 +130,10 @@ export class SpawnSystem {
     const picked = variantNames[weightedIndex(weights, this.rng)];
 
     if (picked === 'piranha') {
-      return { type: 'piranha', word: pickLetter(this.rng) };
+      return { type: 'piranha', word: pickLetter(this.rng, activeWords) };
     }
 
-    const word = this.pickWordForVariant(picked);
+    const word = this.pickWordForVariant(picked, activeWords);
     return { type: 'shark', variant: picked, word };
   }
 
@@ -106,7 +144,7 @@ export class SpawnSystem {
    *   green:  medium → short → long → xlong
    *   jelly:  union of all (no affinity priority)
    */
-  private pickWordForVariant(variant: Variant): string {
+  private pickWordForVariant(variant: Variant, activeWords: readonly string[]): string {
     const { short, medium, long, xlong = [] } = this.cfg.wordsByLength;
 
     let buckets: string[][];
@@ -121,9 +159,12 @@ export class SpawnSystem {
       buckets = [[...short, ...medium, ...long, ...xlong]];
     }
 
-    // Try each bucket in order, filtering ring-buffer recent picks.
+    // Pass 1: try each bucket in order, filtering ring-buffer recent picks AND
+    // active prefix-substring collisions.
     for (const bucket of buckets) {
-      const candidates = bucket.filter((w) => !this.ring.includes(w));
+      const candidates = bucket.filter(
+        (w) => !this.ring.includes(w) && !hasPrefixCollision(w, activeWords),
+      );
       if (candidates.length > 0) {
         const word = candidates[Math.floor(this.rng() * candidates.length)];
         this.pushRing(word);
@@ -131,7 +172,20 @@ export class SpawnSystem {
       }
     }
 
-    // Escape hatch: all candidates blocked — bypass ring buffer.
+    // Pass 2: if activeWords were supplied, bypass ring buffer before allowing
+    // an on-screen prefix-substring collision.
+    if (activeWords.length > 0) {
+      for (const bucket of buckets) {
+        const safeCandidates = bucket.filter((w) => !hasPrefixCollision(w, activeWords));
+        if (safeCandidates.length > 0) {
+          const word = safeCandidates[Math.floor(this.rng() * safeCandidates.length)];
+          this.pushRing(word);
+          return word;
+        }
+      }
+    }
+
+    // Escape hatch: all candidates blocked — bypass ring buffer and collision filter.
     const allWords = [...short, ...medium, ...long, ...xlong];
     if (allWords.length === 0) {
       // Absolute fallback — should never happen with a valid config.

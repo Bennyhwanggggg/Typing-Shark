@@ -69,16 +69,27 @@ export function createPiranha(
     type: 'piranha',
     speed,
     visual: container,
+    highlightedLength: 0,
     wigglePeriodMs: Math.round((1000 / frameRate) * 8),
 
     setProgress(typedLength: number) {
-      typedText.setText(letter.slice(0, typedLength));
-      remainText.setText(letter.slice(typedLength));
+      enemy.highlightedLength = typedLength;
+      const typed = letter.slice(0, typedLength);
+      const remain = letter.slice(typedLength);
+      typedText.setText(typed);
+      typedText.setVisible(typed.length > 0);
+      remainText.setText(remain);
+      remainText.setVisible(remain.length > 0);
+      pillBg.setStrokeStyle(typedLength > 0 ? 1.5 : 1, typedLength > 0 ? 0x7ee08f : 0x444444);
       enemy.x = container.x;
     },
     clearHighlight() {
+      enemy.highlightedLength = 0;
       typedText.setText('');
+      typedText.setVisible(false);
       remainText.setText(letter);
+      remainText.setVisible(true);
+      pillBg.setStrokeStyle(1, 0x444444);
       enemy.x = container.x;
     },
     stopMotion() {

@@ -32,7 +32,7 @@ Recreate the beloved **Typing Shark** experience in the browser, where players t
 
 ### 3.2 Creature Types
 
-> **See sub-spec:** [`gameplay/Gameplay_Spec.md`](./gameplay/Gameplay_Spec.md) for the full per-frame mechanics, controls, scoring, Shark Zapper, and Tab-switch behaviour.
+> **See sub-spec:** [`gameplay/Gameplay_Spec.md`](./gameplay/Gameplay_Spec.md) for the full per-frame mechanics, controls, scoring, Shark Zapper, and multi-word prefix matching behaviour.
 
 | Creature | Behavior | Notes |
 |---|---|---|
