@@ -1,8 +1,9 @@
 /**
  * SpawnSystem — pure TypeScript, no Phaser dependency.
  * Decides when and what sea creature archetype to spawn based on elapsed time,
- * depth-zone unlock gating, variant weights, multi-plate word queues, piranha
- * schools (3–5 unique single-letter fish), and prefix-collision avoidance.
+ * optional 4-beat wave scripts, depth-zone unlock gating, variant weights,
+ * multi-plate word queues, piranha schools (3–5 unique single-letter fish),
+ * empty-bucket fallback chains, and prefix-collision avoidance.
  */
 
 import {
@@ -34,15 +35,30 @@ export type SpawnRequest =
       schoolIndex?: number;
     };
 
+export interface SpawnVariantWeights {
+  blueShark: number;
+  orangeShark: number;
+  greenShark: number;
+  jelly: number;
+  piranha: number;
+}
+
+export interface SpawnWaveBeat {
+  waveIndex: number;
+  quota: number;
+  spawnRateMultiplier: number;
+  breatherAfterMs: number;
+  variantWeights?: SpawnVariantWeights;
+}
+
 export interface SpawnConfig {
-  wordsByLength: { short: string[]; medium: string[]; long: string[]; xlong?: string[] };
-  variantWeights: {
-    blueShark: number;
-    orangeShark: number;
-    greenShark: number;
-    jelly: number;
-    piranha: number;
+  wordsByLength: {
+    short: string[];
+    medium: string[];
+    long: string[];
+    xlong?: string[];
   };
+  variantWeights: SpawnVariantWeights;
   baseSpawnRate: number;
   fishQuota: number;
   maxActive: number;
@@ -55,6 +71,8 @@ export interface SpawnConfig {
   levelNumber?: number;
   /** Optional explicit per-archetype weights (used by wave scripts & E2E suites). */
   archetypeWeights?: Partial<Record<CreatureArchetypeKey, number>>;
+  /** Optional 4-beat wave script (`buildWaveScript`); omit for continuous trickle mode. */
+  waveBeats?: readonly SpawnWaveBeat[];
 }
 
 /** Weighted pick: weights need not sum to 1. Returns index into weights array. */
@@ -167,17 +185,22 @@ export class SpawnSystem {
   private ringSize: number;
   private nextSchoolId = 1;
 
+  private waveCursor = 0;
+  private spawnedInWave = 0;
+  private breatherRemainingMs = 0;
+  private totalSpawned = 0;
+
   private readonly cfg: SpawnConfig;
   private readonly rng: () => number;
 
   constructor(cfg: SpawnConfig, rng: () => number = Math.random) {
     this.cfg = cfg;
     this.rng = rng;
-    const poolSize =
-      cfg.wordsByLength.short.length +
-      cfg.wordsByLength.medium.length +
-      cfg.wordsByLength.long.length +
-      (cfg.wordsByLength.xlong?.length ?? 0);
+    const short = cfg.wordsByLength.short ?? [];
+    const medium = cfg.wordsByLength.medium ?? [];
+    const long = cfg.wordsByLength.long ?? [];
+    const xlong = cfg.wordsByLength.xlong ?? [];
+    const poolSize = short.length + medium.length + long.length + xlong.length;
     this.ringSize = Math.min(8, Math.floor(poolSize / 3));
     this.ring = [];
   }
@@ -187,25 +210,50 @@ export class SpawnSystem {
     this.elapsedMs = 0;
     this.ring = [];
     this.nextSchoolId = 1;
+    this.waveCursor = 0;
+    this.spawnedInWave = 0;
+    this.breatherRemainingMs = 0;
+    this.totalSpawned = 0;
+  }
+
+  getCurrentWaveNumber(): number {
+    const beats = this.cfg.waveBeats;
+    if (!beats || beats.length === 0) return 1;
+    return Math.min(this.waveCursor + 1, beats.length);
+  }
+
+  getTotalSpawned(): number {
+    return this.totalSpawned;
+  }
+
+  isWaveScriptComplete(): boolean {
+    const beats = this.cfg.waveBeats;
+    if (!beats || beats.length === 0) return false;
+    return this.waveCursor >= beats.length;
   }
 
   /**
    * Advance the system by deltaMs milliseconds.
    * Returns zero or more SpawnRequests.
-   * Returns [] if activeCount >= maxActive.
+   * Returns [] if activeCount >= maxActive or deltaMs <= 0.
    * Optional `activeWords` avoids spawning strict prefix-substring collisions
    * (including hidden queued plates on multi-word Hammerhead / Tiger Sharks).
    */
   tick(deltaMs: number, activeCount: number, activeWords?: readonly string[]): SpawnRequest[] {
+    if (deltaMs <= 0 || !Number.isFinite(deltaMs)) return [];
     if (activeCount >= this.cfg.maxActive) return [];
 
-    const clampedDelta = Math.max(0, deltaMs);
-    this.elapsedMs += clampedDelta;
+    const beats = this.cfg.waveBeats;
+    if (beats && beats.length > 0) {
+      return this.tickWaveScript(deltaMs, activeCount, activeWords, beats);
+    }
+
+    this.elapsedMs += deltaMs;
     const elapsedSec = this.elapsedMs / 1000;
 
     // Rate doubles by t=120s, capped at 2x base.
     const rate = this.cfg.baseSpawnRate * Math.min(1 + 0.5 * (elapsedSec / 60), 2.0);
-    this.acc += rate * (clampedDelta / 1000);
+    this.acc += rate * (deltaMs / 1000);
 
     const spawns: SpawnRequest[] = [];
     const trackActive = activeWords !== undefined;
@@ -216,9 +264,14 @@ export class SpawnSystem {
       this.acc -= 1;
 
       if (archetypeMode) {
-        const batch = this.nextArchetypeBatch(this.cfg.levelNumber!, pendingActive);
+        const batch = this.nextArchetypeBatch(
+          this.cfg.levelNumber!,
+          pendingActive,
+          this.cfg.variantWeights,
+        );
         for (const req of batch) {
           spawns.push(req);
+          this.totalSpawned++;
           pendingActive.push(...req.wordsQueue);
         }
         // If a coordinated 3–5 Piranha School just spawned, finish this tick cleanly
@@ -226,8 +279,9 @@ export class SpawnSystem {
           break;
         }
       } else {
-        const req = this.nextLegacyRequest(pendingActive);
+        const req = this.nextLegacyRequest(pendingActive, this.cfg.variantWeights);
         spawns.push(req);
+        this.totalSpawned++;
         if (trackActive) {
           pendingActive.push(...req.wordsQueue);
         }
@@ -236,9 +290,83 @@ export class SpawnSystem {
     return spawns;
   }
 
-  private nextArchetypeBatch(levelNum: number, activeWords: readonly string[]): SpawnRequest[] {
+  private tickWaveScript(
+    deltaMs: number,
+    activeCount: number,
+    activeWords: readonly string[] | undefined,
+    beats: readonly SpawnWaveBeat[],
+  ): SpawnRequest[] {
+    if (this.waveCursor >= beats.length) return [];
+
+    let remainingMs = deltaMs;
+    if (this.breatherRemainingMs > 0) {
+      if (remainingMs <= this.breatherRemainingMs) {
+        this.breatherRemainingMs -= remainingMs;
+        return [];
+      }
+      remainingMs -= this.breatherRemainingMs;
+      this.breatherRemainingMs = 0;
+    }
+
+    this.elapsedMs += remainingMs;
+    const currentBeat = beats[this.waveCursor];
+    const rate = this.cfg.baseSpawnRate * currentBeat.spawnRateMultiplier;
+    this.acc += rate * (remainingMs / 1000);
+
+    const spawns: SpawnRequest[] = [];
+    const trackActive = activeWords !== undefined;
+    const pendingActive = trackActive ? [...activeWords] : [];
+    const archetypeMode = this.cfg.levelNumber !== undefined;
+
+    while (
+      this.acc >= 1 &&
+      this.waveCursor < beats.length &&
+      this.breatherRemainingMs === 0 &&
+      activeCount + spawns.length < this.cfg.maxActive
+    ) {
+      const beat = beats[this.waveCursor];
+      this.acc -= 1;
+      const weights = beat.variantWeights ?? this.cfg.variantWeights;
+      const remainingInWave = Math.max(1, beat.quota - this.spawnedInWave);
+
+      const batch = archetypeMode
+        ? this.nextArchetypeBatch(this.cfg.levelNumber!, pendingActive, weights).slice(
+            0,
+            remainingInWave,
+          )
+        : [this.nextLegacyRequest(pendingActive, weights)];
+
+      for (const req of batch) {
+        spawns.push(req);
+        this.totalSpawned++;
+        this.spawnedInWave++;
+        if (trackActive || archetypeMode) {
+          pendingActive.push(...req.wordsQueue);
+        }
+      }
+
+      if (this.spawnedInWave >= beat.quota) {
+        this.waveCursor++;
+        this.spawnedInWave = 0;
+        this.acc = 0;
+        if (this.waveCursor < beats.length && beat.breatherAfterMs > 0) {
+          this.breatherRemainingMs = beat.breatherAfterMs;
+        }
+      } else if (batch.length > 1) {
+        break;
+      }
+    }
+
+    return spawns;
+  }
+
+  private nextArchetypeBatch(
+    levelNum: number,
+    activeWords: readonly string[],
+    variantWeights: SpawnVariantWeights,
+  ): SpawnRequest[] {
     const unlocked = unlockedArchetypesForLevel(levelNum);
-    const { blueShark, orangeShark, greenShark, jelly, piranha } = this.cfg.variantWeights;
+    const { blueShark, orangeShark, greenShark, jelly, piranha } = variantWeights;
     const explicit = this.cfg.archetypeWeights;
 
     const weights = unlocked.map((key) => {
@@ -307,8 +435,11 @@ export class SpawnSystem {
     ];
   }
 
-  private nextLegacyRequest(activeWords: readonly string[]): SpawnRequest {
-    const { blueShark, orangeShark, greenShark, jelly, piranha } = this.cfg.variantWeights;
+  private nextLegacyRequest(
+    activeWords: readonly string[],
+    variantWeights: SpawnVariantWeights,
+  ): SpawnRequest {
+    const { blueShark, orangeShark, greenShark, jelly, piranha } = variantWeights;
     const variantNames = ['blue', 'orange', 'green', 'jelly', 'piranha'] as const;
     const weights = [blueShark, orangeShark, greenShark, jelly, piranha];
 
@@ -347,21 +478,29 @@ export class SpawnSystem {
     bucketNames: readonly WordBucketName[],
     activeWords: readonly string[],
   ): string {
-    const { short, medium, long, xlong = [] } = this.cfg.wordsByLength;
+    const short = this.cfg.wordsByLength.short ?? [];
+    const medium = this.cfg.wordsByLength.medium ?? [];
+    const long = this.cfg.wordsByLength.long ?? [];
+    const xlong = this.cfg.wordsByLength.xlong ?? [];
     const bucketMap: Record<WordBucketName, string[]> = { short, medium, long, xlong };
     const buckets = bucketNames.map((b) => bucketMap[b]);
     return this.selectFromBuckets(buckets, activeWords);
   }
 
   /**
-   * Per-variant fallback chains:
+   * Per-variant fallback chains (skips empty buckets seamlessly, e.g. on Level 1
+   * when `medium`, `long`, and `xlong` are empty `[]`, all variants fall back
+   * cleanly to `short`):
    *   blue:   short → medium → long → xlong
    *   orange: xlong → long → medium → short  (highest-difficulty bias)
    *   green:  medium → short → long → xlong
-   *   jelly:  union of all (no affinity priority)
+   *   jelly:  union of all non-empty buckets
    */
   private pickWordForVariant(variant: Variant, activeWords: readonly string[]): string {
-    const { short, medium, long, xlong = [] } = this.cfg.wordsByLength;
+    const short = this.cfg.wordsByLength.short ?? [];
+    const medium = this.cfg.wordsByLength.medium ?? [];
+    const long = this.cfg.wordsByLength.long ?? [];
+    const xlong = this.cfg.wordsByLength.xlong ?? [];
 
     let buckets: string[][];
     if (variant === 'blue') {
@@ -378,11 +517,11 @@ export class SpawnSystem {
   }
 
   private selectFromBuckets(buckets: readonly string[][], activeWords: readonly string[]): string {
-    const { short, medium, long, xlong = [] } = this.cfg.wordsByLength;
+    const nonEmptyBuckets = buckets.filter((b) => b.length > 0);
 
-    // Pass 1: try each bucket in order, filtering ring-buffer recent picks AND
-    // active prefix-substring collisions.
-    for (const bucket of buckets) {
+    // Pass 1: try each non-empty bucket in affinity order, filtering ring-buffer
+    // recent picks AND active prefix-substring collisions.
+    for (const bucket of nonEmptyBuckets) {
       const candidates = bucket.filter(
         (w) => !this.ring.includes(w) && !hasPrefixCollision(w, activeWords),
       );
@@ -396,7 +535,7 @@ export class SpawnSystem {
     // Pass 2: if activeWords were supplied, bypass ring buffer before allowing
     // an on-screen prefix-substring collision.
     if (activeWords.length > 0) {
-      for (const bucket of buckets) {
+      for (const bucket of nonEmptyBuckets) {
         const safeCandidates = bucket.filter((w) => !hasPrefixCollision(w, activeWords));
         if (safeCandidates.length > 0) {
           const word = safeCandidates[Math.floor(this.rng() * safeCandidates.length)];
@@ -406,14 +545,15 @@ export class SpawnSystem {
       }
     }
 
-    // Escape hatch: all candidates blocked — bypass ring buffer and collision filter.
-    const allWords = [...short, ...medium, ...long, ...xlong];
-    if (allWords.length === 0) {
-      return 'fish';
+    // Pass 3: bypass both ring buffer and collision filter in bucket affinity order.
+    for (const bucket of nonEmptyBuckets) {
+      const word = bucket[Math.floor(this.rng() * bucket.length)];
+      this.pushRing(word);
+      return word;
     }
-    const word = allWords[Math.floor(this.rng() * allWords.length)];
-    this.pushRing(word);
-    return word;
+
+    // Absolute fallback — only reached if all supplied word buckets are empty.
+    return 'fish';
   }
 
   private pushRing(word: string): void {

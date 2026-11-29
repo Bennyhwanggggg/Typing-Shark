@@ -6,33 +6,532 @@ import type {
   WordsByLength,
 } from '../types/dto';
 import { MasterWordList } from './masterWordList';
+import {
+  buildWaveScript,
+  getZoneProfileForLevel,
+  type WaveScript,
+  type ZoneProfile,
+} from './waveScripts';
+import { partitionIntoTertiles, type WordTier } from './wordDifficulty';
 
 /** Fixed seed for deterministic shuffles across every boot/build. */
 export const SHUFFLE_SEED = 8675309;
 
-const EASY_WEIGHTS: Readonly<VariantWeights> = Object.freeze({
-  blueShark: 0.45,
-  orangeShark: 0.10,
-  greenShark: 0.20,
-  jelly: 0.05,
-  piranha: 0.20,
-});
+type WordLength = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
-const MEDIUM_WEIGHTS: Readonly<VariantWeights> = Object.freeze({
-  blueShark: 0.20,
-  orangeShark: 0.30,
-  greenShark: 0.25,
-  jelly: 0.10,
-  piranha: 0.15,
-});
+interface CellDraw {
+  len: WordLength;
+  tier: WordTier;
+  count: number;
+}
 
-const HARD_WEIGHTS: Readonly<VariantWeights> = Object.freeze({
-  blueShark: 0.10,
-  orangeShark: 0.45,
-  greenShark: 0.20,
-  jelly: 0.15,
-  piranha: 0.10,
-});
+interface LevelBlueprint {
+  levelNumber: number;
+  name: string;
+  difficulty: Difficulty;
+  durationSeconds: number;
+  fishQuota: number;
+  maxActive: number;
+  baseSpeed: number;
+  spawnRate: number;
+  variantWeights: VariantWeights;
+  shortDraws: readonly CellDraw[];
+  mediumDraws: readonly CellDraw[];
+  longDraws: readonly CellDraw[];
+  xlongDraws: readonly CellDraw[];
+}
+
+function d(len: WordLength, tier: WordTier, count: number): CellDraw {
+  return { len, tier, count };
+}
+
+/**
+ * Explicit 30-level progression table across the 6 Depth Zones (`5` levels/zone).
+ *
+ * Guarantees:
+ * - `fishQuota` climbs strictly every level (`5 -> 78`)
+ * - `baseSpeed` climbs strictly every level (`54 -> 208 px/s`, `+4.5..+6.0 px/s`/lvl)
+ * - `spawnRate` climbs strictly every level (`0.46 -> 1.85 /s`)
+ * - Level 1 contains ONLY 3–4 letter `T1` words (`medium = [], long = [], xlong = []`)
+ * - Word length & biomechanical complexity escalate smoothly through `13`-char `T3` words
+ */
+const LEVEL_BLUEPRINTS: readonly LevelBlueprint[] = Object.freeze([
+  // ── Zone 1: Surface Shallows (Levels 1–5) ────────────────────────────────
+  {
+    levelNumber: 1,
+    name: 'Surface Shallows 1',
+    difficulty: 'easy',
+    durationSeconds: 60,
+    fishQuota: 5,
+    maxActive: 2,
+    baseSpeed: 54,
+    spawnRate: 0.46,
+    variantWeights: { blueShark: 0.85, greenShark: 0.15, orangeShark: 0.0, jelly: 0.0, piranha: 0.0 },
+    shortDraws: [d(3, 'T1', 9), d(4, 'T1', 5)],
+    mediumDraws: [],
+    longDraws: [],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 2,
+    name: 'Surface Shallows 2',
+    difficulty: 'easy',
+    durationSeconds: 60,
+    fishQuota: 7,
+    maxActive: 3,
+    baseSpeed: 58.5,
+    spawnRate: 0.50,
+    variantWeights: { blueShark: 0.62, greenShark: 0.23, orangeShark: 0.0, jelly: 0.0, piranha: 0.15 },
+    shortDraws: [d(3, 'T1', 7), d(4, 'T1', 6)],
+    mediumDraws: [d(5, 'T1', 4)],
+    longDraws: [],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 3,
+    name: 'Surface Shallows 3',
+    difficulty: 'easy',
+    durationSeconds: 60,
+    fishQuota: 9,
+    maxActive: 3,
+    baseSpeed: 63,
+    spawnRate: 0.54,
+    variantWeights: { blueShark: 0.52, greenShark: 0.30, orangeShark: 0.0, jelly: 0.0, piranha: 0.18 },
+    shortDraws: [d(3, 'T1', 5), d(4, 'T1', 7)],
+    mediumDraws: [d(5, 'T1', 8)],
+    longDraws: [],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 4,
+    name: 'Surface Shallows 4',
+    difficulty: 'easy',
+    durationSeconds: 60,
+    fishQuota: 12,
+    maxActive: 4,
+    baseSpeed: 67.5,
+    spawnRate: 0.58,
+    variantWeights: { blueShark: 0.42, greenShark: 0.33, orangeShark: 0.0, jelly: 0.08, piranha: 0.17 },
+    shortDraws: [d(3, 'T1', 3), d(4, 'T1', 8)],
+    mediumDraws: [d(5, 'T1', 8), d(6, 'T1', 5)],
+    longDraws: [],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 5,
+    name: 'Surface Shallows 5',
+    difficulty: 'easy',
+    durationSeconds: 60,
+    fishQuota: 15,
+    maxActive: 4,
+    baseSpeed: 72,
+    spawnRate: 0.62,
+    variantWeights: { blueShark: 0.36, greenShark: 0.38, orangeShark: 0.0, jelly: 0.10, piranha: 0.16 },
+    shortDraws: [d(3, 'T1', 1), d(4, 'T1', 9)],
+    mediumDraws: [d(5, 'T1', 9), d(6, 'T1', 9)],
+    longDraws: [],
+    xlongDraws: [],
+  },
+
+  // ── Zone 2: Coral Gardens (Levels 6–10; Menu Easy 6–10) ──────────────────
+  {
+    levelNumber: 6,
+    name: 'Surface Shallows 6',
+    difficulty: 'easy',
+    durationSeconds: 65,
+    fishQuota: 17,
+    maxActive: 4,
+    baseSpeed: 78,
+    spawnRate: 0.68,
+    variantWeights: { blueShark: 0.30, greenShark: 0.36, orangeShark: 0.12, jelly: 0.08, piranha: 0.14 },
+    shortDraws: [d(4, 'T1', 6), d(4, 'T2', 2)],
+    mediumDraws: [d(5, 'T1', 8), d(5, 'T2', 3), d(6, 'T1', 5), d(6, 'T2', 2)],
+    longDraws: [d(7, 'T1', 6)],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 7,
+    name: 'Surface Shallows 7',
+    difficulty: 'easy',
+    durationSeconds: 65,
+    fishQuota: 19,
+    maxActive: 4,
+    baseSpeed: 83,
+    spawnRate: 0.725,
+    variantWeights: { blueShark: 0.27, greenShark: 0.36, orangeShark: 0.15, jelly: 0.08, piranha: 0.14 },
+    shortDraws: [d(4, 'T1', 4), d(4, 'T2', 3)],
+    mediumDraws: [d(5, 'T1', 5), d(5, 'T2', 5), d(6, 'T1', 5), d(6, 'T2', 4)],
+    longDraws: [d(7, 'T1', 6), d(7, 'T2', 3)],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 8,
+    name: 'Surface Shallows 8',
+    difficulty: 'easy',
+    durationSeconds: 65,
+    fishQuota: 22,
+    maxActive: 5,
+    baseSpeed: 88,
+    spawnRate: 0.77,
+    variantWeights: { blueShark: 0.24, greenShark: 0.34, orangeShark: 0.20, jelly: 0.09, piranha: 0.13 },
+    shortDraws: [d(4, 'T1', 2), d(4, 'T2', 4)],
+    mediumDraws: [d(5, 'T1', 3), d(5, 'T2', 6), d(6, 'T1', 4), d(6, 'T2', 7)],
+    longDraws: [d(7, 'T1', 3), d(7, 'T2', 6), d(8, 'T1', 3)],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 9,
+    name: 'Surface Shallows 9',
+    difficulty: 'easy',
+    durationSeconds: 65,
+    fishQuota: 24,
+    maxActive: 5,
+    baseSpeed: 93,
+    spawnRate: 0.815,
+    variantWeights: { blueShark: 0.20, greenShark: 0.34, orangeShark: 0.24, jelly: 0.10, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 5)],
+    mediumDraws: [d(5, 'T2', 7), d(6, 'T1', 3), d(6, 'T2', 10)],
+    longDraws: [d(7, 'T2', 9), d(8, 'T1', 3), d(8, 'T2', 3)],
+    xlongDraws: [],
+  },
+  {
+    levelNumber: 10,
+    name: 'Surface Shallows 10',
+    difficulty: 'easy',
+    durationSeconds: 65,
+    fishQuota: 27,
+    maxActive: 5,
+    baseSpeed: 98,
+    spawnRate: 0.86,
+    variantWeights: { blueShark: 0.17, greenShark: 0.33, orangeShark: 0.28, jelly: 0.10, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 4)],
+    mediumDraws: [d(5, 'T2', 5), d(6, 'T2', 15)],
+    longDraws: [d(7, 'T2', 10), d(8, 'T2', 9)],
+    xlongDraws: [],
+  },
+
+  // ── Zone 3: Kelp Forest (Levels 11–15; Menu Medium 1–5) ──────────────────
+  {
+    levelNumber: 11,
+    name: 'Reef Run 1',
+    difficulty: 'medium',
+    durationSeconds: 75,
+    fishQuota: 29,
+    maxActive: 5,
+    baseSpeed: 104,
+    spawnRate: 0.92,
+    variantWeights: { blueShark: 0.15, greenShark: 0.30, orangeShark: 0.31, jelly: 0.12, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 4)],
+    mediumDraws: [d(5, 'T2', 4), d(6, 'T2', 14)],
+    longDraws: [d(7, 'T2', 8), d(8, 'T2', 8), d(9, 'T1', 4)],
+    xlongDraws: [d(10, 'T1', 4)],
+  },
+  {
+    levelNumber: 12,
+    name: 'Reef Run 2',
+    difficulty: 'medium',
+    durationSeconds: 75,
+    fishQuota: 31,
+    maxActive: 5,
+    baseSpeed: 109,
+    spawnRate: 0.965,
+    variantWeights: { blueShark: 0.14, greenShark: 0.29, orangeShark: 0.33, jelly: 0.12, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 3), d(4, 'T3', 1)],
+    mediumDraws: [d(5, 'T2', 3), d(6, 'T2', 11), d(6, 'T3', 3)],
+    longDraws: [d(7, 'T2', 7), d(8, 'T2', 9), d(9, 'T1', 3), d(9, 'T2', 3)],
+    xlongDraws: [d(10, 'T1', 3), d(10, 'T2', 2)],
+  },
+  {
+    levelNumber: 13,
+    name: 'Reef Run 3',
+    difficulty: 'medium',
+    durationSeconds: 75,
+    fishQuota: 34,
+    maxActive: 6,
+    baseSpeed: 114,
+    spawnRate: 1.01,
+    variantWeights: { blueShark: 0.13, greenShark: 0.28, orangeShark: 0.35, jelly: 0.12, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 2), d(4, 'T3', 1)],
+    mediumDraws: [d(5, 'T2', 2), d(6, 'T2', 9), d(6, 'T3', 5)],
+    longDraws: [d(7, 'T2', 6), d(8, 'T2', 10), d(9, 'T2', 8)],
+    xlongDraws: [d(10, 'T2', 7)],
+  },
+  {
+    levelNumber: 14,
+    name: 'Reef Run 4',
+    difficulty: 'medium',
+    durationSeconds: 75,
+    fishQuota: 36,
+    maxActive: 6,
+    baseSpeed: 119,
+    spawnRate: 1.055,
+    variantWeights: { blueShark: 0.12, greenShark: 0.26, orangeShark: 0.38, jelly: 0.12, piranha: 0.12 },
+    shortDraws: [d(4, 'T2', 1), d(4, 'T3', 2)],
+    mediumDraws: [d(5, 'T3', 2), d(6, 'T2', 7), d(6, 'T3', 6)],
+    longDraws: [d(7, 'T2', 4), d(8, 'T2', 9), d(8, 'T3', 3), d(9, 'T2', 10)],
+    xlongDraws: [d(10, 'T2', 5), d(11, 'T1', 3)],
+  },
+  {
+    levelNumber: 15,
+    name: 'Reef Run 5',
+    difficulty: 'medium',
+    durationSeconds: 75,
+    fishQuota: 39,
+    maxActive: 6,
+    baseSpeed: 124,
+    spawnRate: 1.10,
+    variantWeights: { blueShark: 0.11, greenShark: 0.25, orangeShark: 0.40, jelly: 0.13, piranha: 0.11 },
+    shortDraws: [d(4, 'T3', 3)],
+    mediumDraws: [d(5, 'T3', 1), d(6, 'T2', 5), d(6, 'T3', 8)],
+    longDraws: [d(7, 'T3', 4), d(8, 'T2', 6), d(8, 'T3', 6), d(9, 'T2', 8), d(9, 'T3', 4)],
+    xlongDraws: [d(10, 'T2', 5), d(11, 'T1', 3), d(11, 'T2', 2)],
+  },
+
+  // ── Zone 4: Twilight Drop-off (Levels 16–20; Menu Medium 6–10) ───────────
+  {
+    levelNumber: 16,
+    name: 'Reef Run 6',
+    difficulty: 'medium',
+    durationSeconds: 80,
+    fishQuota: 41,
+    maxActive: 6,
+    baseSpeed: 130,
+    spawnRate: 1.16,
+    variantWeights: { blueShark: 0.10, greenShark: 0.24, orangeShark: 0.42, jelly: 0.13, piranha: 0.11 },
+    shortDraws: [d(4, 'T3', 3)],
+    mediumDraws: [d(6, 'T2', 5), d(6, 'T3', 8)],
+    longDraws: [d(7, 'T3', 4), d(8, 'T2', 5), d(8, 'T3', 7), d(9, 'T2', 7), d(9, 'T3', 6)],
+    xlongDraws: [d(10, 'T2', 5), d(10, 'T3', 2), d(11, 'T2', 5)],
+  },
+  {
+    levelNumber: 17,
+    name: 'Reef Run 7',
+    difficulty: 'medium',
+    durationSeconds: 80,
+    fishQuota: 43,
+    maxActive: 6,
+    baseSpeed: 135,
+    spawnRate: 1.205,
+    variantWeights: { blueShark: 0.09, greenShark: 0.23, orangeShark: 0.44, jelly: 0.13, piranha: 0.11 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T2', 4), d(6, 'T3', 8)],
+    longDraws: [d(7, 'T3', 3), d(8, 'T2', 4), d(8, 'T3', 9), d(9, 'T2', 6), d(9, 'T3', 9)],
+    xlongDraws: [d(10, 'T2', 4), d(10, 'T3', 3), d(11, 'T2', 7)],
+  },
+  {
+    levelNumber: 18,
+    name: 'Reef Run 8',
+    difficulty: 'medium',
+    durationSeconds: 80,
+    fishQuota: 46,
+    maxActive: 7,
+    baseSpeed: 140,
+    spawnRate: 1.25,
+    variantWeights: { blueShark: 0.08, greenShark: 0.22, orangeShark: 0.46, jelly: 0.14, piranha: 0.10 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T2', 3), d(6, 'T3', 8)],
+    longDraws: [d(7, 'T3', 2), d(8, 'T3', 13), d(9, 'T2', 5), d(9, 'T3', 12)],
+    xlongDraws: [d(10, 'T3', 6), d(11, 'T2', 6), d(11, 'T3', 4)],
+  },
+  {
+    levelNumber: 19,
+    name: 'Reef Run 9',
+    difficulty: 'medium',
+    durationSeconds: 80,
+    fishQuota: 48,
+    maxActive: 7,
+    baseSpeed: 145,
+    spawnRate: 1.295,
+    variantWeights: { blueShark: 0.08, greenShark: 0.20, orangeShark: 0.48, jelly: 0.14, piranha: 0.10 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T2', 2), d(6, 'T3', 8)],
+    longDraws: [d(8, 'T3', 15), d(9, 'T2', 4), d(9, 'T3', 15)],
+    xlongDraws: [d(10, 'T3', 6), d(11, 'T2', 5), d(11, 'T3', 7)],
+  },
+  {
+    levelNumber: 20,
+    name: 'Reef Run 10',
+    difficulty: 'medium',
+    durationSeconds: 80,
+    fishQuota: 51,
+    maxActive: 7,
+    baseSpeed: 150,
+    spawnRate: 1.34,
+    variantWeights: { blueShark: 0.07, greenShark: 0.19, orangeShark: 0.50, jelly: 0.14, piranha: 0.10 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T3', 9)],
+    longDraws: [d(8, 'T3', 15), d(9, 'T2', 8), d(9, 'T3', 12)],
+    xlongDraws: [d(10, 'T3', 6), d(11, 'T2', 6), d(11, 'T3', 8)],
+  },
+
+  // ── Zone 5: Midnight Abyss (Levels 21–25; Menu Hard 1–5) ─────────────────
+  {
+    levelNumber: 21,
+    name: 'Twilight Trench 1',
+    difficulty: 'hard',
+    durationSeconds: 90,
+    fishQuota: 53,
+    maxActive: 7,
+    baseSpeed: 156,
+    spawnRate: 1.40,
+    variantWeights: { blueShark: 0.06, greenShark: 0.16, orangeShark: 0.54, jelly: 0.15, piranha: 0.09 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T3', 7)],
+    longDraws: [d(8, 'T3', 14), d(9, 'T2', 12), d(9, 'T3', 10)],
+    xlongDraws: [d(10, 'T3', 4), d(11, 'T2', 4), d(11, 'T3', 4), d(12, 'T2', 11)],
+  },
+  {
+    levelNumber: 22,
+    name: 'Twilight Trench 2',
+    difficulty: 'hard',
+    durationSeconds: 90,
+    fishQuota: 55,
+    maxActive: 7,
+    baseSpeed: 161.5,
+    spawnRate: 1.445,
+    variantWeights: { blueShark: 0.06, greenShark: 0.15, orangeShark: 0.55, jelly: 0.15, piranha: 0.09 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T3', 6)],
+    longDraws: [d(8, 'T3', 13), d(9, 'T2', 14), d(9, 'T3', 10)],
+    xlongDraws: [d(10, 'T3', 4), d(11, 'T2', 3), d(11, 'T3', 5), d(12, 'T2', 6), d(12, 'T3', 7)],
+  },
+  {
+    levelNumber: 23,
+    name: 'Twilight Trench 3',
+    difficulty: 'hard',
+    durationSeconds: 90,
+    fishQuota: 58,
+    maxActive: 8,
+    baseSpeed: 167,
+    spawnRate: 1.49,
+    variantWeights: { blueShark: 0.05, greenShark: 0.15, orangeShark: 0.56, jelly: 0.15, piranha: 0.09 },
+    shortDraws: [d(4, 'T3', 2)],
+    mediumDraws: [d(6, 'T3', 5)],
+    longDraws: [d(8, 'T3', 12), d(9, 'T2', 14), d(9, 'T3', 12)],
+    xlongDraws: [d(10, 'T3', 3), d(11, 'T3', 8), d(12, 'T3', 16)],
+  },
+  {
+    levelNumber: 24,
+    name: 'Twilight Trench 4',
+    difficulty: 'hard',
+    durationSeconds: 90,
+    fishQuota: 60,
+    maxActive: 8,
+    baseSpeed: 172.5,
+    spawnRate: 1.535,
+    variantWeights: { blueShark: 0.05, greenShark: 0.14, orangeShark: 0.57, jelly: 0.15, piranha: 0.09 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 5)],
+    longDraws: [d(8, 'T3', 11), d(9, 'T2', 16), d(9, 'T3', 12)],
+    xlongDraws: [d(10, 'T3', 3), d(11, 'T3', 7), d(12, 'T3', 15), d(13, 'T2', 5)],
+  },
+  {
+    levelNumber: 25,
+    name: 'Twilight Trench 5',
+    difficulty: 'hard',
+    durationSeconds: 90,
+    fishQuota: 63,
+    maxActive: 8,
+    baseSpeed: 178,
+    spawnRate: 1.58,
+    variantWeights: { blueShark: 0.05, greenShark: 0.13, orangeShark: 0.58, jelly: 0.15, piranha: 0.09 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 4)],
+    longDraws: [d(8, 'T3', 10), d(9, 'T2', 17), d(9, 'T3', 13)],
+    xlongDraws: [d(10, 'T3', 2), d(11, 'T3', 7), d(12, 'T3', 17), d(13, 'T2', 7)],
+  },
+
+  // ── Zone 6: Hadal Trench (Levels 26–30; Menu Hard 6–10) ──────────────────
+  {
+    levelNumber: 26,
+    name: 'Twilight Trench 6',
+    difficulty: 'hard',
+    durationSeconds: 95,
+    fishQuota: 65,
+    maxActive: 8,
+    baseSpeed: 184,
+    spawnRate: 1.64,
+    variantWeights: { blueShark: 0.04, greenShark: 0.12, orangeShark: 0.60, jelly: 0.16, piranha: 0.08 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 4)],
+    longDraws: [d(8, 'T3', 9), d(9, 'T2', 11), d(9, 'T3', 20)],
+    xlongDraws: [d(11, 'T3', 6), d(12, 'T3', 20), d(13, 'T2', 5), d(13, 'T3', 4)],
+  },
+  {
+    levelNumber: 27,
+    name: 'Twilight Trench 7',
+    difficulty: 'hard',
+    durationSeconds: 95,
+    fishQuota: 68,
+    maxActive: 9,
+    baseSpeed: 190,
+    spawnRate: 1.6925,
+    variantWeights: { blueShark: 0.04, greenShark: 0.11, orangeShark: 0.61, jelly: 0.16, piranha: 0.08 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 3)],
+    longDraws: [d(8, 'T3', 8), d(9, 'T2', 13), d(9, 'T3', 20)],
+    xlongDraws: [d(11, 'T3', 6), d(12, 'T3', 21), d(13, 'T2', 4), d(13, 'T3', 7)],
+  },
+  {
+    levelNumber: 28,
+    name: 'Twilight Trench 8',
+    difficulty: 'hard',
+    durationSeconds: 95,
+    fishQuota: 71,
+    maxActive: 9,
+    baseSpeed: 196,
+    spawnRate: 1.745,
+    variantWeights: { blueShark: 0.04, greenShark: 0.10, orangeShark: 0.62, jelly: 0.16, piranha: 0.08 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 3)],
+    longDraws: [d(8, 'T3', 7), d(9, 'T2', 14), d(9, 'T3', 20)],
+    xlongDraws: [d(11, 'T3', 5), d(12, 'T3', 23), d(13, 'T2', 3), d(13, 'T3', 10)],
+  },
+  {
+    levelNumber: 29,
+    name: 'Twilight Trench 9',
+    difficulty: 'hard',
+    durationSeconds: 95,
+    fishQuota: 74,
+    maxActive: 10,
+    baseSpeed: 202,
+    spawnRate: 1.7975,
+    variantWeights: { blueShark: 0.03, greenShark: 0.10, orangeShark: 0.63, jelly: 0.16, piranha: 0.08 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 2)],
+    longDraws: [d(8, 'T3', 6), d(9, 'T2', 15), d(9, 'T3', 21)],
+    xlongDraws: [d(11, 'T3', 5), d(12, 'T3', 24), d(13, 'T3', 15)],
+  },
+  {
+    levelNumber: 30,
+    name: 'Twilight Trench 10',
+    difficulty: 'hard',
+    durationSeconds: 95,
+    fishQuota: 78,
+    maxActive: 10,
+    baseSpeed: 208,
+    spawnRate: 1.85,
+    variantWeights: { blueShark: 0.03, greenShark: 0.09, orangeShark: 0.64, jelly: 0.16, piranha: 0.08 },
+    shortDraws: [d(4, 'T3', 1)],
+    mediumDraws: [d(6, 'T3', 2)],
+    longDraws: [d(8, 'T3', 5), d(9, 'T2', 15), d(9, 'T3', 23)],
+    xlongDraws: [d(11, 'T3', 4), d(12, 'T3', 25), d(13, 'T3', 18)],
+  },
+]);
+
+function sumDraws(draws: readonly CellDraw[]): number {
+  let total = 0;
+  for (const item of draws) total += item.count;
+  return total;
+}
+
+function getBlueprint(n: number): LevelBlueprint {
+  const bp = LEVEL_BLUEPRINTS[n - 1];
+  if (!bp) {
+    throw new Error(`Level number out of range (1..30): ${n}`);
+  }
+  return bp;
+}
 
 /**
  * Deterministic 32-bit PRNG (Mulberry32). Produces identical float sequences in
@@ -61,27 +560,24 @@ export function shuffleCopy(src: readonly string[], seed: number): string[] {
   return copy;
 }
 
-/** Short-word pool size for level n (total across 30 levels = 480). */
+/** Short-word (`3–4` char) pool size for level `n` (`1..30`). */
 export function sliceShort(n: number): number {
-  return n <= 10 ? 22 : n <= 20 ? 16 : 10;
+  return sumDraws(getBlueprint(n).shortDraws);
 }
 
-/** Medium-word pool size for level n (total across 30 levels = 620). */
+/** Medium-word (`5–6` char) pool size for level `n` (`1..30`; `0` on Level 1). */
 export function sliceMedium(n: number): number {
-  return n <= 10 ? 18 : n <= 20 ? 24 : 20;
+  return sumDraws(getBlueprint(n).mediumDraws);
 }
 
-/** Long-word pool size for level n (total across 30 levels = 500). */
+/** Long-word (`7–9` char) pool size for level `n` (`1..30`; `0` on Zone 1 L1–5). */
 export function sliceLong(n: number): number {
-  return n <= 10 ? 10 : n <= 20 ? 18 : 22;
+  return sumDraws(getBlueprint(n).longDraws);
 }
 
-/**
- * XLong-word pool size for level n (10–12 char words; total across 30 levels = 160).
- * Easy levels intentionally receive 0 xlong words to keep the beginner curve gentle.
- */
+/** XLong-word (`10–13` char) pool size for level `n` (`1..30`; `0` on Zones 1–2 L1–10). */
 export function sliceXlong(n: number): number {
-  return n <= 10 ? 0 : n <= 20 ? 6 : 10;
+  return sumDraws(getBlueprint(n).xlongDraws);
 }
 
 function cloneLevel(level: Level): Level {
@@ -101,19 +597,11 @@ function cloneLevel(level: Level): Level {
 }
 
 function buildRecord(
-  id: string,
-  name: string,
-  difficulty: Difficulty,
-  durationSeconds: number,
-  spawnRate: number,
-  fishQuota: number,
-  baseSpeed: number,
-  maxActive: number,
+  bp: LevelBlueprint,
   shortW: readonly string[],
   medW: readonly string[],
   longW: readonly string[],
   xlongW: readonly string[],
-  weights: Readonly<VariantWeights>,
 ): Level {
   const wordsByLength: WordsByLength = {
     short: [...shortW],
@@ -124,174 +612,120 @@ function buildRecord(
   const words = [...shortW, ...medW, ...longW, ...xlongW];
 
   return {
-    id,
-    name,
-    difficulty,
-    durationSeconds,
-    spawnRate: Number(spawnRate.toFixed(6)),
-    fishQuota,
-    baseSpeed,
-    maxActive,
+    id: `level-${bp.levelNumber}`,
+    name: bp.name,
+    difficulty: bp.difficulty,
+    durationSeconds: bp.durationSeconds,
+    spawnRate: Number(bp.spawnRate.toFixed(6)),
+    fishQuota: bp.fishQuota,
+    baseSpeed: bp.baseSpeed,
+    maxActive: bp.maxActive,
     words,
     wordsByLength,
-    variantWeights: { ...weights },
+    variantWeights: { ...bp.variantWeights },
   };
 }
 
-function buildLevel(
-  n: number,
-  shortSlice: readonly string[],
-  mediumSlice: readonly string[],
-  longSlice: readonly string[],
-  xlongSlice: readonly string[],
-): Level {
-  const id = `level-${n}`;
+type CellMap = Map<string, { words: string[]; cursor: number }>;
 
-  if (n <= 10) {
-    // Easy — Surface Shallows (1–10): gentle ramp from 38 -> 65 px/s.
-    const ti = n - 1;
-    const name = `Surface Shallows ${n}`;
-    const spawnRate = 0.35 + ti * 0.025;
-    const baseSpeed = 38 + ti * 3;
-    const fishQuota = 10 + ti * 2;
-    const durationSeconds = 60;
-    const maxActive = 3 + Math.floor(ti / 4);
-    return buildRecord(
-      id,
-      name,
-      'easy',
-      durationSeconds,
-      spawnRate,
-      fishQuota,
-      baseSpeed,
-      maxActive,
-      shortSlice,
-      mediumSlice,
-      longSlice,
-      xlongSlice,
-      EASY_WEIGHTS,
-    );
+function cellKey(len: WordLength, tier: WordTier): string {
+  return `${len}:${tier}`;
+}
+
+function buildDisjointCells(seed: number): CellMap {
+  const allWords = [
+    ...MasterWordList.SHORT,
+    ...MasterWordList.MEDIUM,
+    ...MasterWordList.LONG,
+    ...MasterWordList.XLONG,
+  ];
+
+  const byLen = new Map<WordLength, string[]>();
+  for (let len = 3 as WordLength; len <= 13; len = (len + 1) as WordLength) {
+    byLen.set(len, []);
+  }
+  for (const w of allWords) {
+    const bucket = byLen.get(w.length as WordLength);
+    if (!bucket) {
+      throw new Error(`Unexpected word length ${w.length} for '${w}'`);
+    }
+    bucket.push(w);
   }
 
-  if (n <= 20) {
-    // Medium — Reef Run (11–20): picks up smoothly from Easy (68 -> 95 px/s).
-    const ti = n - 11;
-    const name = `Reef Run ${ti + 1}`;
-    const spawnRate = 0.60 + ti * 0.03;
-    const baseSpeed = 68 + ti * 3;
-    const fishQuota = 20 + ti * 2;
-    const durationSeconds = 75;
-    const maxActive = 5 + Math.floor(ti / 5);
-    return buildRecord(
-      id,
-      name,
-      'medium',
-      durationSeconds,
-      spawnRate,
-      fishQuota,
-      baseSpeed,
-      maxActive,
-      shortSlice,
-      mediumSlice,
-      longSlice,
-      xlongSlice,
-      MEDIUM_WEIGHTS,
-    );
+  const cells: CellMap = new Map();
+  const tiers: readonly WordTier[] = ['T1', 'T2', 'T3'];
+
+  for (const [len, wordsOfLen] of byLen.entries()) {
+    const tertiles = partitionIntoTertiles(wordsOfLen);
+    tiers.forEach((tier, tierIdx) => {
+      const cellSeed = (seed + len * 97 + tierIdx * 13) >>> 0;
+      cells.set(cellKey(len, tier), {
+        words: shuffleCopy(tertiles[tier], cellSeed),
+        cursor: 0,
+      });
+    });
   }
 
-  // Hard — Twilight Trench (21–30): demanding climax (95 -> 122 px/s).
-  const ti = n - 21;
-  const name = `Twilight Trench ${ti + 1}`;
-  const spawnRate = 0.90 + ti * 0.03;
-  const baseSpeed = 95 + ti * 3;
-  const fishQuota = 32 + ti * 2;
-  const durationSeconds = 90;
-  const maxActive = 7 + Math.floor(ti / 5);
-  return buildRecord(
-    id,
-    name,
-    'hard',
-    durationSeconds,
-    spawnRate,
-    fishQuota,
-    baseSpeed,
-    maxActive,
-    shortSlice,
-    mediumSlice,
-    longSlice,
-    xlongSlice,
-    HARD_WEIGHTS,
-  );
+  return cells;
+}
+
+function drawFromCells(
+  cells: CellMap,
+  draws: readonly CellDraw[],
+  levelNumber: number,
+  bucketLabel: string,
+): string[] {
+  const out: string[] = [];
+  for (const req of draws) {
+    if (req.count <= 0) continue;
+    const key = cellKey(req.len, req.tier);
+    const cell = cells.get(key);
+    if (!cell) {
+      throw new Error(`Missing word cell ${key} for ${bucketLabel} at level ${levelNumber}`);
+    }
+    if (cell.cursor + req.count > cell.words.length) {
+      throw new Error(
+        `${bucketLabel} cell (${key}) exhausted at level ${levelNumber}: need ${req.count} but only ${
+          cell.words.length - cell.cursor
+        } remain`,
+      );
+    }
+    out.push(...cell.words.slice(cell.cursor, cell.cursor + req.count));
+    cell.cursor += req.count;
+  }
+  return out;
 }
 
 /**
  * In-memory deterministic catalog of all 30 single-player Adventure levels.
  *
- * Strict cross-level word uniqueness is guaranteed by a single cursor-advance
- * partition over seeded shuffles of each `MasterWordList` bucket.
+ * Strict cross-level word uniqueness (`R4`) is guaranteed by partitioning
+ * `MasterWordList` into 33 mutually disjoint `(exactLength, complexityTier)`
+ * cells and advancing a single monotonic cursor per cell across Levels 1–30.
  */
 export class LevelRepository {
   private readonly levelsById = new Map<string, Level>();
+  private readonly waveScriptsById = new Map<string, WaveScript>();
   private readonly orderedLevels: Level[] = [];
 
   constructor(seed: number = SHUFFLE_SEED) {
-    const shortShuffled = shuffleCopy(MasterWordList.SHORT, seed);
-    const mediumShuffled = shuffleCopy(MasterWordList.MEDIUM, seed + 1);
-    const longShuffled = shuffleCopy(MasterWordList.LONG, seed + 2);
-    const xlongShuffled = shuffleCopy(MasterWordList.XLONG, seed + 3);
+    const cells = buildDisjointCells(seed);
 
-    let shortCursor = 0;
-    let mediumCursor = 0;
-    let longCursor = 0;
-    let xlongCursor = 0;
+    for (const bp of LEVEL_BLUEPRINTS) {
+      const shortSlice = drawFromCells(cells, bp.shortDraws, bp.levelNumber, 'SHORT');
+      const mediumSlice = drawFromCells(cells, bp.mediumDraws, bp.levelNumber, 'MEDIUM');
+      const longSlice = drawFromCells(cells, bp.longDraws, bp.levelNumber, 'LONG');
+      const xlongSlice = drawFromCells(cells, bp.xlongDraws, bp.levelNumber, 'XLONG');
 
-    for (let n = 1; n <= 30; n++) {
-      const shortN = sliceShort(n);
-      const mediumN = sliceMedium(n);
-      const longN = sliceLong(n);
-      const xlongN = sliceXlong(n);
+      const level = buildRecord(bp, shortSlice, mediumSlice, longSlice, xlongSlice);
+      const waveScript = buildWaveScript(
+        bp.levelNumber,
+        bp.fishQuota,
+        bp.variantWeights,
+      );
 
-      if (shortCursor + shortN > shortShuffled.length) {
-        throw new Error(
-          `SHORT bucket exhausted at level ${n}: need ${shortN} but only ${
-            shortShuffled.length - shortCursor
-          } remain`,
-        );
-      }
-      if (mediumCursor + mediumN > mediumShuffled.length) {
-        throw new Error(
-          `MEDIUM bucket exhausted at level ${n}: need ${mediumN} but only ${
-            mediumShuffled.length - mediumCursor
-          } remain`,
-        );
-      }
-      if (longCursor + longN > longShuffled.length) {
-        throw new Error(
-          `LONG bucket exhausted at level ${n}: need ${longN} but only ${
-            longShuffled.length - longCursor
-          } remain`,
-        );
-      }
-      if (xlongCursor + xlongN > xlongShuffled.length) {
-        throw new Error(
-          `XLONG bucket exhausted at level ${n}: need ${xlongN} but only ${
-            xlongShuffled.length - xlongCursor
-          } remain`,
-        );
-      }
-
-      const shortSlice = shortShuffled.slice(shortCursor, shortCursor + shortN);
-      const mediumSlice = mediumShuffled.slice(mediumCursor, mediumCursor + mediumN);
-      const longSlice = longShuffled.slice(longCursor, longCursor + longN);
-      const xlongSlice = xlongShuffled.slice(xlongCursor, xlongCursor + xlongN);
-
-      shortCursor += shortN;
-      mediumCursor += mediumN;
-      longCursor += longN;
-      xlongCursor += xlongN;
-
-      const level = buildLevel(n, shortSlice, mediumSlice, longSlice, xlongSlice);
       this.levelsById.set(level.id, level);
+      this.waveScriptsById.set(level.id, waveScript);
       this.orderedLevels.push(level);
     }
   }
@@ -299,6 +733,15 @@ export class LevelRepository {
   findById(id: string): Level | undefined {
     const level = this.levelsById.get(id);
     return level ? cloneLevel(level) : undefined;
+  }
+
+  findWaveScript(idOrNumber: string | number): WaveScript | undefined {
+    const id = typeof idOrNumber === 'number' ? `level-${idOrNumber}` : idOrNumber;
+    return this.waveScriptsById.get(id);
+  }
+
+  getZoneProfile(levelNumber: number): ZoneProfile {
+    return getZoneProfileForLevel(levelNumber);
   }
 
   findAll(): Level[] {
@@ -310,7 +753,7 @@ export class LevelRepository {
       id: l.id,
       name: l.name,
       difficulty: l.difficulty ?? 'easy',
-      fishQuota: l.fishQuota ?? 10,
+      fishQuota: l.fishQuota ?? 5,
     }));
   }
 }

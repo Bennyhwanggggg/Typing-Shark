@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { runLevelingWavesE2E } from './leveling-waves.e2e.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -152,6 +153,8 @@ async function main() {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
   }
+
+  await runLevelingWavesE2E();
 }
 
 main().catch((err) => {

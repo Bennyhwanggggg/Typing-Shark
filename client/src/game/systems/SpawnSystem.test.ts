@@ -144,6 +144,58 @@ describe('SpawnSystem — fallback chain', () => {
     const requests = collectN(sys, 20).filter((r) => r.type === 'shark');
     expect(requests.every((r) => r.type === 'shark' && MEDIUM_WORDS.includes(r.word))).toBe(true);
   });
+
+  it('all shark variants fall back cleanly to short when medium, long, and xlong are empty (Level 1 shape)', () => {
+    for (const weights of [
+      { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+      { blueShark: 0, orangeShark: 1, greenShark: 0, jelly: 0, piranha: 0 },
+      { blueShark: 0, orangeShark: 0, greenShark: 1, jelly: 0, piranha: 0 },
+      { blueShark: 0, orangeShark: 0, greenShark: 0, jelly: 1, piranha: 0 },
+    ]) {
+      const cfg = makeConfig({
+        wordsByLength: { short: SHORT_WORDS, medium: [], long: [], xlong: [] },
+        variantWeights: weights,
+      });
+      const sys = new SpawnSystem(cfg);
+      const requests = collectN(sys, 25);
+      expect(requests).toHaveLength(25);
+      expect(
+        requests.every((r) => r.type === 'shark' && SHORT_WORDS.includes(r.word)),
+      ).toBe(true);
+    }
+  });
+
+  it('executes 4-beat waveBeats script cleanly for a 5-fish [1, 1, 1, 2] Level 1 warm-up', () => {
+    const cfg = makeConfig({
+      wordsByLength: { short: SHORT_WORDS, medium: [], long: [], xlong: [] },
+      variantWeights: { blueShark: 0.85, orangeShark: 0, greenShark: 0.15, jelly: 0, piranha: 0 },
+      baseSpawnRate: 1.0,
+      fishQuota: 5,
+      maxActive: 2,
+      waveBeats: [
+        { waveIndex: 1, quota: 1, spawnRateMultiplier: 1.0, breatherAfterMs: 1000 },
+        { waveIndex: 2, quota: 1, spawnRateMultiplier: 1.0, breatherAfterMs: 1000 },
+        { waveIndex: 3, quota: 1, spawnRateMultiplier: 1.0, breatherAfterMs: 1000 },
+        { waveIndex: 4, quota: 2, spawnRateMultiplier: 1.0, breatherAfterMs: 0 },
+      ],
+    });
+    const sys = new SpawnSystem(cfg);
+    sys.reset();
+
+    const spawned: SpawnRequest[] = [];
+    for (let step = 0; step < 30 && !sys.isWaveScriptComplete(); step++) {
+      spawned.push(...sys.tick(500, 0));
+    }
+
+    expect(sys.isWaveScriptComplete()).toBe(true);
+    expect(sys.getTotalSpawned()).toBe(5);
+    expect(spawned).toHaveLength(5);
+    expect(
+      spawned.every((r) => r.type === 'shark' && r.word.length <= 4),
+    ).toBe(true);
+    // Once complete, subsequent ticks emit zero spawns
+    expect(sys.tick(2000, 0)).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------
