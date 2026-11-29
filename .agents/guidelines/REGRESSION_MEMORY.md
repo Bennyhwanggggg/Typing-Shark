@@ -145,6 +145,17 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
 
 ## Verification blind spots (meta)
 
+### R10 — GitHub Actions `ubuntu-latest` (Ubuntu 26.04) rejects `playwright@1.59.1` browser/OS-deps install
+- **Symptom:** `npx playwright install --with-deps chromium` fails in CI with
+  `ERROR: Playwright does not support chromium on ubuntu26.04-x64`.
+- **Root cause:** GitHub Actions rolled `ubuntu-latest` to Ubuntu 26.04, which
+  predates the distro mapping in `playwright@1.59.1`.
+- **Guard:** pin `runs-on: ubuntu-24.04` in `.github/workflows/frontend-ci.yml`
+  and `.github/workflows/deploy-pages.yml` until Playwright is upgraded to a
+  release with native `ubuntu26.04` support.
+- **Ref:** `change_log/0039-github-pages-automatic-cicd/` · E2E
+  `client/e2e/github-pages-preview.e2e.mjs`.
+
 - **Logic-only tests can pass while the game is visually broken** (R3). For any
   gameplay/sprite/level/speed/visual change, add real-canvas evidence — see
   [`VERIFICATION.md`](VERIFICATION.md) → "Proving gameplay actually works".

@@ -62,6 +62,7 @@ function verifyWorkflowFiles() {
   for (const required of [
     'pull_request:',
     'branches: [main]',
+    'runs-on: ubuntu-24.04',
     'yarn install --frozen-lockfile',
     'yarn lint',
     'yarn tsc --noEmit',
@@ -76,6 +77,7 @@ function verifyWorkflowFiles() {
 
   for (const required of [
     'workflow_dispatch:',
+    'runs-on: ubuntu-24.04',
     'group: pages',
     'cancel-in-progress: false',
     'regenerate recent-changes digest',

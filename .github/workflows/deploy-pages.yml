@@ -13,7 +13,8 @@ permissions:
 jobs:
   verify-and-build:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'regenerate recent-changes digest')
-    runs-on: ubuntu-latest
+    # Pin ubuntu-24.04 LTS: ubuntu-latest (Ubuntu 26.04) is unsupported by playwright@1.59.1 --with-deps.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
@@ -57,7 +58,7 @@ jobs:
           path: client/dist
   deploy:
     needs: verify-and-build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read

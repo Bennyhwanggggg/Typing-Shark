@@ -13,7 +13,8 @@ permissions:
 jobs:
   lint-test-build:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, 'regenerate recent-changes digest')
-    runs-on: ubuntu-latest
+    # Pin ubuntu-24.04 LTS: ubuntu-latest (Ubuntu 26.04) is unsupported by playwright@1.59.1 --with-deps.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
