@@ -8,7 +8,7 @@ interface HUDProps {
   fishQuota?: number;
 }
 
-export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
+export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
   const score = useMatchStore((s) => s.score);
   const wpm = useMatchStore((s) => s.wpm);
   const accuracy = useMatchStore((s) => s.accuracy);
@@ -16,6 +16,7 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
   const combo = useMatchStore((s) => s.combo);
   const multiplier = useMatchStore((s) => s.multiplier);
   const zapperPct = useMatchStore((s) => s.zapperPct);
+  const storeFishProcessed = useMatchStore((s) => s.fishProcessed);
   const waveIndex = useMatchStore((s) => s.waveIndex);
   const totalWaves = useMatchStore((s) => s.totalWaves);
   const depthMeters = useMatchStore((s) => s.depthMeters);
@@ -36,55 +37,91 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
 
   const hearts = '❤'.repeat(Math.max(0, lives));
   const runTotal = runScore + score;
+  const clampedZapper = Math.max(0, Math.min(100, zapperPct));
+  const zapperReady = clampedZapper >= 100;
+  const fallbackProcessed = fishProcessed ?? storeFishProcessed;
   const effectiveTotal = totalThreats > 0 ? totalThreats : fishQuota;
-  const effectiveCleared = totalThreats > 0 ? threatsCleared : fishProcessed;
+  const effectiveCleared = totalThreats > 0 ? threatsCleared : fallbackProcessed;
 
   return (
-    <div className="hud">
-      <span>Run Score: {runTotal}</span>
-      <span>Level: {levelIndex}/30</span>
+    <div className="hud" role="region" aria-label="Gameplay HUD">
+      <span className="hud-pill">
+        <span className="hud-label">Run Score:</span>{' '}
+        <strong className="hud-value">{runTotal}</strong>
+      </span>
+
+      <span className="hud-pill">
+        <span className="hud-label">Level:</span>{' '}
+        <strong className="hud-value">{levelIndex}/30</strong>
+      </span>
+
       {effectiveTotal > 0 && (
         <>
           <span
+            className={`hud-pill hud-wave${descending ? ' is-descending' : ''}`}
             data-testid="hud-wave"
-            style={{ color: descending ? '#7ef9ff' : '#a5f3fc', fontWeight: 600 }}
           >
-            Wave {waveIndex}/{totalWaves}
+            <span className="hud-label">Wave</span>{' '}
+            <strong className="hud-value">
+              {waveIndex}/{totalWaves}
+            </strong>
             {descending ? ' ⏬' : ''}
           </span>
-          <span data-testid="hud-depth" style={{ color: '#93c5fd' }}>
-            Depth: {depthMeters}m
+
+          <span className="hud-pill hud-depth" data-testid="hud-depth">
+            <span className="hud-label">Depth:</span>{' '}
+            <strong className="hud-value">{depthMeters}m</strong>
           </span>
-          <span data-testid="hud-cleared" style={{ color: '#fde68a', fontWeight: 600 }}>
-            Cleared: {effectiveCleared}/{effectiveTotal}
+
+          <span className="hud-pill hud-cleared" data-testid="hud-cleared">
+            <span className="hud-label">Cleared:</span>{' '}
+            <strong className="hud-value">
+              {effectiveCleared}/{effectiveTotal}
+            </strong>
           </span>
         </>
       )}
-      <span>WPM: {wpm.toFixed(1)}</span>
-      <span>Acc: {(accuracy * 100).toFixed(1)}%</span>
-      <span className="hud-lives">{hearts || '💀'}</span>
 
-      {/* Zapper bar */}
-      <span className="hud-zapper">
-        ⚡
-        <span
-          className="hud-zapper-bar"
-          style={{
-            width: `${zapperPct}px`,
-            display: 'inline-block',
-            height: '8px',
-            background: zapperPct >= 100 ? '#ffe060' : '#4090e0',
-            verticalAlign: 'middle',
-            borderRadius: '4px',
-            marginLeft: '4px',
-          }}
-        />
-        <span style={{ marginLeft: '4px' }}>{Math.round(zapperPct)}%</span>
+      <span className="hud-pill">
+        <span className="hud-label">WPM:</span>{' '}
+        <strong className="hud-value">{wpm.toFixed(1)}</strong>
       </span>
 
-      {/* Combo badge — only shown when multiplier > 1 */}
+      <span className="hud-pill">
+        <span className="hud-label">Acc:</span>{' '}
+        <strong className="hud-value">{(accuracy * 100).toFixed(1)}%</strong>
+      </span>
+
+      <span className="hud-pill hud-lives" aria-label={`Lives: ${Math.max(0, lives)}`}>
+        {hearts || '💀'}
+      </span>
+
+      <span className={`hud-pill hud-zapper${zapperReady ? ' hud-zapper-ready' : ''}`}>
+        <span className="hud-zapper-icon" aria-hidden="true">
+          ⚡
+        </span>
+        <span
+          className="hud-zapper-track"
+          role="progressbar"
+          aria-label="Shark Zapper charge"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(clampedZapper)}
+        >
+          <span
+            className="hud-zapper-bar"
+            style={{ width: `${clampedZapper}%` }}
+          />
+        </span>
+        <strong className="hud-zapper-pct">
+          {zapperReady ? 'READY!' : `${Math.round(clampedZapper)}%`}
+        </strong>
+      </span>
+
       {multiplier > 1 && (
-        <span className="hud-combo">x{multiplier} ({combo} kills)</span>
+        <span className="hud-pill hud-combo">
+          x{multiplier} ({combo} kills)
+        </span>
       )}
 
       <button
@@ -105,6 +142,7 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
 
       <button
         type="button"
+        className="hud-quit"
         tabIndex={-1}
         onMouseDown={(e) => e.preventDefault()}
         onClick={handleQuit}

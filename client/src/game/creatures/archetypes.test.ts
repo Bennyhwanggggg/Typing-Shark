@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   ALL_CREATURE_KEYS,
   CREATURE_ARCHETYPES,
+  MIN_RIGHT_PILL_MARGIN_PX,
   parseLevelNumber,
   depthZoneForLevel,
   unlockedArchetypesForLevel,
   formatArmorPips,
   getArmorPipStates,
   clampPlateKnockbackX,
+  computeRightPillMarginPx,
   computeBarracudaSpeed,
   computeJellyfishPulse,
   computeTigerEnrageMultiplier,
@@ -18,6 +20,10 @@ import {
   pickSpawnY,
   buildPiranhaSchoolSlots,
   LANE_COUNT,
+  LANE_MARGIN_Y,
+  LANE_TOP_MARGIN_Y,
+  MIN_LANE_CLEARANCE_PX,
+  SPAWN_DECONFLICT_WINDOW_PX,
 } from './lanePicker';
 import { PiranhaSchoolTracker } from './schoolTracker';
 
@@ -34,6 +40,23 @@ describe('Sea Creature Archetypes — roster, depth-zone unlocks & mechanics', (
       'anglerfish',
     ]);
     expect(Object.keys(CREATURE_ARCHETYPES)).toHaveLength(8);
+
+    expect(CREATURE_ARCHETYPES.reef_shark.width).toBe(136);
+    expect(CREATURE_ARCHETYPES.reef_shark.height).toBe(54);
+    expect(CREATURE_ARCHETYPES.piranha.width).toBe(52);
+    expect(CREATURE_ARCHETYPES.piranha.height).toBe(32);
+    expect(CREATURE_ARCHETYPES.electric_jellyfish.width).toBe(66);
+    expect(CREATURE_ARCHETYPES.electric_jellyfish.height).toBe(78);
+    expect(CREATURE_ARCHETYPES.barracuda.width).toBe(170);
+    expect(CREATURE_ARCHETYPES.barracuda.height).toBe(42);
+    expect(CREATURE_ARCHETYPES.great_white.width).toBe(170);
+    expect(CREATURE_ARCHETYPES.great_white.height).toBe(70);
+    expect(CREATURE_ARCHETYPES.hammerhead.width).toBe(162);
+    expect(CREATURE_ARCHETYPES.hammerhead.height).toBe(68);
+    expect(CREATURE_ARCHETYPES.tiger_shark.width).toBe(186);
+    expect(CREATURE_ARCHETYPES.tiger_shark.height).toBe(76);
+    expect(CREATURE_ARCHETYPES.anglerfish.width).toBe(144);
+    expect(CREATURE_ARCHETYPES.anglerfish.height).toBe(82);
 
     expect(CREATURE_ARCHETYPES.reef_shark.plateCount).toBe(1);
     expect(CREATURE_ARCHETYPES.piranha.swimHz).toBe(3.8);
@@ -101,13 +124,27 @@ describe('Sea Creature Archetypes — roster, depth-zone unlocks & mechanics', (
     expect(getArmorPipStates(3, 1)).toEqual(['broken', 'active', 'queued']);
   });
 
-  it('clamps multi-word plate knockback inside viewport so Word 2 pill never goes off-screen right', () => {
+  it('clamps multi-word plate knockback dynamically (<= viewportW - Math.max(76, pillHalfWidth + 16)) including edge-sniped short Plate 1 -> XLONG Plate 2 across 800px-1920px', () => {
+    expect(MIN_RIGHT_PILL_MARGIN_PX).toBe(76);
+    expect(computeRightPillMarginPx(90)).toBe(76);
+    expect(computeRightPillMarginPx(191)).toBe(96 + 16); // 112 px for 13-char 21px XLONG words!
+
     // Mid-screen break: full +35 px knockback
-    expect(clampPlateKnockbackX(480, 35, 800)).toBe(515);
-    // Near right margin (viewportW - 48 = 752): clamps cleanly at 752
-    expect(clampPlateKnockbackX(735, 35, 800)).toBe(752);
-    // Sniped right at spawnX (785 > 752): never pushes further right than prevX (785)
-    expect(clampPlateKnockbackX(785, 35, 800)).toBe(785);
+    expect(clampPlateKnockbackX(480, 35, 800, 100)).toBe(515);
+    // Near right margin with standard pill (viewportW - 76 = 724): clamps cleanly at 724
+    expect(clampPlateKnockbackX(705, 35, 800, 100)).toBe(724);
+    // Wide 21px XLONG pill ('bioluminescen', pillWidth = 191 -> margin = 112):
+    // Even when short Plate 1 ('reef') is sniped at viewportW - 80 or viewportW - 50,
+    // Plate 2 X is pulled cleanly inside viewportW - 112 so pillRightEdge <= viewportW - 16!
+    for (const vw of [800, 1024, 1280, 1440, 1920]) {
+      for (const edgeOffset of [80, 50, -40]) {
+        const prevX = vw - edgeOffset;
+        const clamped = clampPlateKnockbackX(prevX, 35, vw, 191);
+        expect(clamped).toBe(vw - 112);
+        const pillRightEdge = clamped + 191 / 2;
+        expect(pillRightEdge).toBeLessThanOrEqual(vw - 16);
+      }
+    }
   });
 
   it('computes Barracuda Stealth Ambush sprint (1.65x outer 35%) -> cruise (1.10x) curve', () => {
@@ -199,14 +236,17 @@ describe('PiranhaSchoolTracker — wipe bonus vs diver-hit tainting', () => {
   });
 });
 
-describe('7-Lane Spawn De-Confliction (pickSpawnY)', () => {
-  it('prevents vertical stacking near spawnX across 100 simulated spawns', () => {
-    const viewportW = 960;
-    const viewportH = 640;
+describe('Soft-Lane Spawn De-Confliction (pickSpawnY)', () => {
+  it('enforces HUD-safe [158, viewportH - 96] margins and >= 84px clearance across 100 simulated spawns', () => {
+    const viewportW = 1280;
+    const viewportH = 720;
     const centers = computeLaneCenters(viewportH);
     expect(centers).toHaveLength(LANE_COUNT);
-    expect(centers[0]).toBe(75);
-    expect(centers[LANE_COUNT - 1]).toBe(viewportH - 75);
+    expect(centers[0]).toBe(LANE_TOP_MARGIN_Y);
+    expect(LANE_TOP_MARGIN_Y).toBe(158);
+    expect(LANE_MARGIN_Y).toBe(96);
+    expect(MIN_LANE_CLEARANCE_PX).toBe(84);
+    expect(centers[LANE_COUNT - 1]).toBe(viewportH - LANE_MARGIN_Y);
 
     // Deterministic LCG
     let seed = 42;
@@ -217,27 +257,27 @@ describe('7-Lane Spawn De-Confliction (pickSpawnY)', () => {
 
     const active: { x: number; y: number }[] = [];
     for (let step = 0; step < 100; step++) {
-      // Advance existing creatures leftward between spawns so up to ~5 remain in spawn window
+      // Advance existing creatures leftward between spawns so up to 5 remain in spawn window
       for (const c of active) {
-        c.x -= 48;
+        c.x -= 78;
       }
       while (active.length > 0 && active[0].x < 80) {
         active.shift();
       }
 
-      const nearBefore = active.filter((c) => c.x > viewportW - 260);
+      const nearBefore = active.filter((c) => c.x > viewportW - SPAWN_DECONFLICT_WINDOW_PX);
       const { y } = pickSpawnY(viewportW, viewportH, active, rng);
-      expect(y).toBeGreaterThanOrEqual(75);
-      expect(y).toBeLessThanOrEqual(viewportH - 75);
+      expect(y).toBeGreaterThanOrEqual(LANE_TOP_MARGIN_Y);
+      expect(y).toBeLessThanOrEqual(viewportH - LANE_MARGIN_Y);
 
-      // As long as fewer than 7 enemies occupy the right-edge spawn window,
-      // the newly picked lane must never stack on top of an existing spawn-zone enemy.
+      // As long as fewer than LANE_COUNT enemies occupy the right-edge spawn window,
+      // the newly picked lane must keep >= 84px vertical clearance from every spawn-zone occupant.
       if (nearBefore.length < LANE_COUNT) {
         for (const existing of nearBefore) {
-          expect(Math.abs(y - existing.y)).toBeGreaterThanOrEqual(45);
+          expect(Math.abs(y - existing.y)).toBeGreaterThanOrEqual(MIN_LANE_CLEARANCE_PX);
         }
       }
-      active.push({ x: viewportW + 40, y });
+      active.push({ x: viewportW + 68, y });
     }
   });
 

@@ -121,6 +121,12 @@ export function canUseWebGLRope(scene: Phaser.Scene): boolean {
 
 // ── Stationary Fixed-Left-Anchor WordPill ────────────────────────────────────
 
+export const WORD_PILL_DEFAULT_FONT_PX = 21;
+export const WORD_PILL_CORNER_RADIUS_PX = 8;
+export const WORD_PILL_STROKE_THICKNESS_PX = 3;
+export const ARMOR_PIP_RADIUS_PX = 6.5;
+export const WORD_PILL_FIN_CLEARANCE_PX = 28;
+
 export interface WordPillOptions {
   fontSizePx?: number;
   yOffset: number;
@@ -129,39 +135,46 @@ export interface WordPillOptions {
 
 const ROLE_STYLE: Record<
   WordPillRole,
-  { prefixColor: string; remainColor: string; borderColor: number; borderWidth: number; bgColor: number; bgAlpha: number }
+  {
+    prefixColor: string;
+    remainColor: string;
+    borderColor: number;
+    borderWidth: number;
+    bgColor: number;
+    bgAlpha: number;
+  }
 > = {
   idle: {
     prefixColor: '#5FFBF1',
     remainColor: '#F8FAFC',
-    borderColor: 0x334155,
-    borderWidth: 1,
-    bgColor: 0x0a1626,
-    bgAlpha: 0.8,
+    borderColor: 0x475569,
+    borderWidth: 2,
+    bgColor: 0x050e1c,
+    bgAlpha: 0.93,
   },
   candidate: {
     prefixColor: '#FFD166',
-    remainColor: '#E2E8F0',
+    remainColor: '#F1F5F9',
     borderColor: 0xf4a261,
-    borderWidth: 1.5,
-    bgColor: 0x132033,
-    bgAlpha: 0.86,
+    borderWidth: 2,
+    bgColor: 0x0b192e,
+    bgAlpha: 0.95,
   },
   primary: {
     prefixColor: '#5FFBF1',
     remainColor: '#FFFFFF',
     borderColor: 0x38bdf8,
-    borderWidth: 2,
-    bgColor: 0x081c30,
-    bgAlpha: 0.9,
+    borderWidth: 2.5,
+    bgColor: 0x061a30,
+    bgAlpha: 0.96,
   },
   'typo-flash': {
     prefixColor: '#FF6B6B',
     remainColor: '#FFFFFF',
     borderColor: 0xef4444,
-    borderWidth: 2,
-    bgColor: 0x2b0b12,
-    bgAlpha: 0.92,
+    borderWidth: 2.5,
+    bgColor: 0x320a14,
+    bgAlpha: 0.96,
   },
 };
 
@@ -178,8 +191,8 @@ export class WordPill {
   private typedLength = 0;
   private role: WordPillRole = 'idle';
   private fixedLeftX = 0;
-  private charAdvance = 11;
-  private pillWidth = 32;
+  private charAdvance = 12.6;
+  private pillWidth = 38;
   private typoResetTimer = 0;
   private popScale = 1;
   private cloakAlpha = 1;
@@ -191,18 +204,29 @@ export class WordPill {
 
   constructor(scene: Phaser.Scene, initialWord: string, opts: WordPillOptions) {
     this.scene = scene;
-    this.fontSizePx = opts.fontSizePx ?? 19;
-    this.pillHeight = Math.round(this.fontSizePx + 6);
+    this.fontSizePx = opts.fontSizePx ?? WORD_PILL_DEFAULT_FONT_PX;
+    this.pillHeight = Math.round(this.fontSizePx + 12);
 
     const fontSpec = {
       fontSize: `${this.fontSizePx}px`,
       fontFamily:
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
       fontStyle: 'bold',
+      stroke: '#020814',
+      strokeThickness: WORD_PILL_STROKE_THICKNESS_PX,
+      shadow: {
+        offsetX: 0,
+        offsetY: 1,
+        color: 'rgba(0, 0, 0, 0.85)',
+        blur: 2,
+        stroke: true,
+        fill: true,
+      },
     } as const;
 
-    this.bg = scene.add.rectangle(0, 0, 40, this.pillHeight, 0x0a1626, 0.8);
-    this.bg.setStrokeStyle?.(1, 0x334155);
+    this.bg = scene.add.rectangle(0, 0, 44, this.pillHeight, 0x050e1c, 0.93);
+    this.bg.setRounded?.(WORD_PILL_CORNER_RADIUS_PX);
+    this.bg.setStrokeStyle?.(2, 0x475569);
 
     this.typedText = scene.add
       .text(0, 0, '', { ...fontSpec, color: '#5FFBF1' })
@@ -237,19 +261,40 @@ export class WordPill {
     this.remainText.setText(nextWord);
 
     const fallbackAdvance = Math.round(this.fontSizePx * 0.6 * 100) / 100;
-    const measuredW =
+    const rawMeasuredW =
       typeof this.remainText.width === 'number' && this.remainText.width > 0
         ? this.remainText.width
         : nextWord.length * fallbackAdvance;
 
+    // Real Phaser Text adds `strokeThickness` once to total canvas width; subtract
+    // that constant pad when computing per-character monospace advance so `remainText`
+    // aligns seamlessly behind `typedText` with zero sub-pixel drift.
+    const hasRealPhaserStyle = Boolean(
+      (this.remainText as unknown as { style?: unknown }).style,
+    );
+    const strokePad =
+      hasRealPhaserStyle && rawMeasuredW > WORD_PILL_STROKE_THICKNESS_PX
+        ? WORD_PILL_STROKE_THICKNESS_PX
+        : 0;
+    const glyphSpanW = Math.max(0, rawMeasuredW - strokePad);
+
     this.charAdvance =
-      nextWord.length > 0 ? measuredW / nextWord.length : fallbackAdvance;
-    this.fixedLeftX = -Math.round(measuredW / 2);
-    this.pillWidth = Math.max(Math.ceil(measuredW) + 18, 26);
+      nextWord.length > 0 ? glyphSpanW / nextWord.length : fallbackAdvance;
+    this.fixedLeftX = -Math.round(rawMeasuredW / 2);
+    this.pillWidth = Math.max(Math.ceil(rawMeasuredW) + 24, 36);
 
     this.bg.setSize?.(this.pillWidth, this.pillHeight);
+    this.bg.setRounded?.(WORD_PILL_CORNER_RADIUS_PX);
     this.applyLayout();
     this.applyRoleStyle('idle');
+  }
+
+  getFontSizePx(): number {
+    return this.fontSizePx;
+  }
+
+  getPillHeight(): number {
+    return this.pillHeight;
   }
 
   getFixedLeftX(): number {
@@ -307,20 +352,44 @@ export class WordPill {
 
     const inner = formatArmorPips(total, this.armorBroken);
     this.armorPipsLabel = `[${inner}]`;
-    const pipY = -Math.round(this.pillHeight / 2) - 9;
+    const pipY = -Math.round(this.pillHeight / 2) - 11;
 
-    if (!this.armorPipsText && typeof this.scene.add?.text === 'function') {
+    if (typeof this.scene.add?.circle === 'function') {
+      this.armorPipsText?.destroy?.();
+      this.armorPipsText = undefined;
+      const spacing = 18;
+      const startX = -((total - 1) * spacing) / 2;
+      for (let i = 0; i < total; i++) {
+        const isBroken = i < this.armorBroken;
+        const isActive = i === this.armorBroken;
+        const fillColor = isBroken ? 0x34d399 : isActive ? 0x5ffbf1 : 0x0b192e;
+        const fillAlpha = isBroken ? 0.95 : isActive ? 1.0 : 0.92;
+        const strokeColor = isBroken ? 0x052e16 : isActive ? 0x38bdf8 : 0x94a3b8;
+        const pip = this.scene.add.circle(
+          Math.round((startX + i * spacing) * 10) / 10,
+          pipY,
+          ARMOR_PIP_RADIUS_PX,
+          fillColor,
+          fillAlpha,
+        );
+        pip.setStrokeStyle?.(2, strokeColor, 1);
+        // Appended after [bg, typedText, remainText] so container.list[0..2] stays invariant
+        this.container.add?.(pip);
+        this.pipObjects.push(pip);
+      }
+    } else if (!this.armorPipsText && typeof this.scene.add?.text === 'function') {
       this.armorPipsText = this.scene.add
         .text(0, pipY, this.armorPipsLabel, {
-          fontSize: '12px',
+          fontSize: '15px',
           fontFamily:
             '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
           fontStyle: 'bold',
           color: '#7EF9FF',
+          stroke: '#020814',
+          strokeThickness: 2.5,
         })
         .setOrigin?.(0.5, 0.5) ?? undefined;
       if (this.armorPipsText) {
-        // Appended after [bg, typedText, remainText] so container.list[0..2] stays invariant
         this.container.add?.(this.armorPipsText);
       }
     } else if (this.armorPipsText) {
@@ -331,6 +400,14 @@ export class WordPill {
 
   getArmorPipsLabel(): string {
     return this.armorPipsLabel;
+  }
+
+  getArmorPipRadiusPx(): number {
+    return ARMOR_PIP_RADIUS_PX;
+  }
+
+  getArmorPipCount(): number {
+    return this.pipObjects.length;
   }
 
   getArmorTotal(): number {

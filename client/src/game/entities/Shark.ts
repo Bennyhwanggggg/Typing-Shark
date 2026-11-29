@@ -10,6 +10,8 @@ import type { Enemy } from './Enemy';
 import { pickEnemyVisualKind } from '../sprites/variants';
 import {
   CreatureRig,
+  WORD_PILL_DEFAULT_FONT_PX,
+  WORD_PILL_FIN_CLEARANCE_PX,
   WordPill,
   computeSwimOmega,
   type WordPillRole,
@@ -33,9 +35,9 @@ export function createShark(
     speed,
   });
 
-  const pillOffset = -Math.round(rig.logicalHeight / 2) - 18;
+  const pillOffset = -Math.round(rig.logicalHeight / 2) - WORD_PILL_FIN_CLEARANCE_PX;
   const pill = new WordPill(scene, word, {
-    fontSizePx: 19,
+    fontSizePx: WORD_PILL_DEFAULT_FONT_PX,
     yOffset: pillOffset,
   });
 

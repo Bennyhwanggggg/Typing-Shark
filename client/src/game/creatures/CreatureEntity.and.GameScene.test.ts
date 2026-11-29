@@ -286,16 +286,16 @@ describe('PR 3 Integration — 8 Sea Creature Archetypes & GameScene Behaviors',
     scene.create();
     scene.update(5000, 16);
 
-    // 1. Spawn a Hammerhead near the right edge (x = 742 on an 800 px viewport)
+    // 1. Spawn a Hammerhead near the right edge (x = 705 on an 800 px viewport)
     //    holding ['reef', 'harpoon'] to verify BOTH queued-plate collision guard AND
-    //    viewport-clamped knockback (742 + 35 = 777 -> clamped cleanly to 800 - 48 = 752!).
+    //    dynamic viewport-clamped knockback (705 + 35 = 740 -> clamped cleanly to 800 - 76 = 724!).
     const hammer = createCreatureEntity(scene as never, {
       id: 101,
       archetype: 'hammerhead',
       wordsQueue: ['reef', 'harpoon'],
       y: 300,
       baseLevelSpeed: 65,
-      spawnX: 742,
+      spawnX: 705,
     });
     scene.getEnemiesForTest().push(hammer);
 
@@ -320,24 +320,30 @@ describe('PR 3 Integration — 8 Sea Creature Archetypes & GameScene Behaviors',
     expect(hammer.pill?.getArmorPipsLabel()).toBe('[✓ ●]');
     expect(scene.getZapperChargeForTest()).toBe(4);
     expect(hammer.x).toBeGreaterThan(xBeforeBreak);
-    expect(hammer.x).toBeLessThanOrEqual(800 - 48);
+    const pillHalf = Math.ceil((hammer.pill?.getPillWidth() ?? 0) / 2);
+    const dynamicMargin = Math.max(76, pillHalf + 16);
+    expect(hammer.x).toBeLessThanOrEqual(800 - dynamicMargin);
 
-    // Subsequent ticks must NEVER push Word 2's pill rightward past 800 - 48 (752)
+    // Subsequent ticks must NEVER push Word 2's pill rightward past 800 - dynamicMargin
     hammer.tick?.(0.016);
-    expect(hammer.x).toBeLessThanOrEqual(800 - 48);
+    expect(hammer.x).toBeLessThanOrEqual(800 - dynamicMargin);
 
-    // Also verify sniping right at spawnX (785 > 752) never moves rightward past 785
+    // Also verify sniping a short Plate 1 near the right edge (x = 750 on 800px viewport)
+    // revealing a 13-char XLONG Plate 2 ('bioluminescen') pulls X cleanly inside viewportW - rightMargin!
     const edgeHammer = createCreatureEntity(scene as never, {
       id: 102,
       archetype: 'hammerhead',
-      wordsQueue: ['tide', 'anchor'],
+      wordsQueue: ['tide', 'bioluminescen'],
       y: 180,
       baseLevelSpeed: 65,
-      spawnX: 785,
+      spawnX: 750,
     });
     scene.getEnemiesForTest().push(edgeHammer);
     pressWord(scene, 'tide');
-    expect(edgeHammer.x).toBe(785);
+    const edgePillW = edgeHammer.pill?.getPillWidth() ?? 0;
+    const edgeMargin = Math.max(76, Math.ceil(edgePillW / 2) + 16);
+    expect(edgeHammer.x).toBeLessThanOrEqual(800 - edgeMargin);
+    expect(edgeHammer.x + edgePillW / 2).toBeLessThanOrEqual(800 - 15.5);
 
     // Complete Plate 2 ('harpoon') -> Hammerhead #101 is destroyed!
     pressWord(scene, 'harpoon');
