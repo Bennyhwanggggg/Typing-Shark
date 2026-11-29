@@ -27,6 +27,7 @@ export interface Level {
   words: string[];                            // legacy union
   wordsByLength?: WordsByLength;
   variantWeights?: VariantWeights;
+  archetypeWeights?: Record<string, number>;
 }
 
 export interface LevelSummary {

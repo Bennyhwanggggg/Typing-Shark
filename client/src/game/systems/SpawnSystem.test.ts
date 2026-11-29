@@ -340,3 +340,103 @@ describe('SpawnSystem — prefix-substring collision avoidance', () => {
     expect(count).toBeGreaterThanOrEqual(50);
   });
 });
+
+// ---------------------------------------------------------------------------
+// PR 3: 8-Archetype Depth Gating, Piranha Schools & Multi-Word Plate Queues
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — PR 3 depth-zone archetypes, piranha schools & multi-word queues', () => {
+  it('gates Level 1 strictly to reef_shark even when piranha/jelly weights are positive', () => {
+    const sys = new SpawnSystem(makeConfig({ levelNumber: 1, baseSpawnRate: 1.0 }));
+    const spawns = collectN(sys, 60);
+    expect(spawns.every((s) => s.archetype === 'reef_shark' && s.wordsQueue.length === 1)).toBe(
+      true,
+    );
+  });
+
+  it('spawns coordinated 3–5 piranha schools with guaranteed unique letters on Level 2+', () => {
+    const sys = new SpawnSystem(
+      makeConfig({
+        levelNumber: 2,
+        variantWeights: { blueShark: 0, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 1 },
+        baseSpawnRate: 1.0,
+      }),
+    );
+    sys.reset();
+
+    for (let i = 0; i < 25; i++) {
+      const batch = sys.tick(1000, 0, ['shark', 'wave']);
+      expect(batch.length).toBeGreaterThanOrEqual(3);
+      expect(batch.length).toBeLessThanOrEqual(5);
+
+      const letters = batch.map((b) => b.word);
+      expect(new Set(letters).size).toBe(batch.length);
+      for (const b of batch) {
+        expect(b.type).toBe('piranha');
+        if (b.type !== 'piranha') throw new Error('Expected piranha request');
+        expect(b.archetype).toBe('piranha');
+        expect(['s', 'w']).not.toContain(b.word);
+        expect(b.schoolSize).toBe(batch.length);
+        expect(b.schoolId).toBe(i + 1);
+      }
+    }
+  });
+
+  it('generates collision-free 2-word Hammerhead (L11+) and 3-word Tiger Shark (L16+) queues', () => {
+    const hammerSys = new SpawnSystem(
+      makeConfig({
+        levelNumber: 11,
+        archetypeWeights: { hammerhead: 1 },
+        baseSpawnRate: 1.0,
+      }),
+    );
+    hammerSys.reset();
+    const [hammer] = hammerSys.tick(1000, 0, ['catch']);
+    expect(hammer.archetype).toBe('hammerhead');
+    expect(hammer.wordsQueue).toHaveLength(2);
+    expect(hammer.word).toBe(hammer.wordsQueue[0]);
+    expect(hasPrefixCollision(hammer.wordsQueue[0], [hammer.wordsQueue[1]])).toBe(false);
+    expect(hasPrefixCollision(hammer.wordsQueue[0], ['catch'])).toBe(false);
+    expect(hasPrefixCollision(hammer.wordsQueue[1], ['catch'])).toBe(false);
+
+    const tigerSys = new SpawnSystem(
+      makeConfig({
+        levelNumber: 16,
+        archetypeWeights: { tiger_shark: 1 },
+        baseSpawnRate: 1.0,
+      }),
+    );
+    tigerSys.reset();
+    const [tiger] = tigerSys.tick(1000, 0);
+    expect(tiger.archetype).toBe('tiger_shark');
+    expect(tiger.wordsQueue).toHaveLength(3);
+    expect(hasPrefixCollision(tiger.wordsQueue[0], [tiger.wordsQueue[1], tiger.wordsQueue[2]])).toBe(
+      false,
+    );
+    expect(hasPrefixCollision(tiger.wordsQueue[1], [tiger.wordsQueue[2]])).toBe(false);
+  });
+
+  it('guards hidden queued plates (wordsQueue.slice(plateIndex)) from colliding with new spawns', () => {
+    const sys = new SpawnSystem(
+      makeConfig({
+        levelNumber: 11,
+        wordsByLength: {
+          short: ['harp', 'reef', 'kelp', 'tide', 'wave'],
+          medium: ['coral', 'shell'],
+          long: ['harpoon'],
+        },
+        archetypeWeights: { reef_shark: 1 },
+        baseSpawnRate: 1.0,
+      }),
+    );
+    sys.reset();
+
+    // Active Hammerhead currently displays "reef" (plate 0) with hidden queued plate "harpoon" (plate 1)
+    const remainingQueuedPlates = ['reef', 'harpoon'];
+    for (let i = 0; i < 30; i++) {
+      const [spawned] = sys.tick(1000, 1, remainingQueuedPlates);
+      expect(spawned.word).not.toBe('harp');
+      expect(spawned.word).not.toBe('reef');
+    }
+  });
+});

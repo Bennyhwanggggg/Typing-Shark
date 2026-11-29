@@ -68,3 +68,7 @@ export const useRunStore = create<RunState>((set, get) => ({
     return totalCorrectChars / totalKeystrokes;
   },
 }));
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __runStore?: typeof useRunStore }).__runStore = useRunStore;
+}

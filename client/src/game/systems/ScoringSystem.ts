@@ -1,7 +1,7 @@
 /**
  * ScoringSystem — pure TypeScript, no Phaser dependency.
  * Implements scoring, combo/multiplier, WPM (net), and accuracy per
- * mechanics-rules.md §8–§10.
+ * mechanics-rules.md §8–§10, plus PR 3 species multipliers and school-wipe bonuses.
  */
 
 export class ScoringSystem {
@@ -41,11 +41,13 @@ export class ScoringSystem {
   }
 
   /**
-   * Award points for successfully typing an enemy.
+   * Award points for successfully typing a word/plate.
    * mechanics-rules.md §8: combo only advances when cleanSinceLastZap === true.
+   * Optional `speciesMultiplier` supports apex kill bonuses (e.g. Tiger Shark 1.5x).
    */
-  onZap(word: string, type: 'shark' | 'piranha'): void {
-    const base = type === 'shark' ? 10 * word.length : 5;
+  onZap(word: string, type: 'shark' | 'piranha', speciesMultiplier = 1): void {
+    const rawBase = type === 'shark' ? 10 * word.length : 5;
+    const base = Math.round(rawBase * speciesMultiplier);
     if (this.cleanSinceLastZap) {
       this.combo++;
       this.multiplier = this.calcMultiplier(this.combo);
@@ -53,6 +55,12 @@ export class ScoringSystem {
     this.score += base * this.multiplier;
     // Next zap will be clean only if no miss occurs between now and then.
     this.cleanSinceLastZap = true;
+  }
+
+  /** Award flat bonus points (e.g. +25 pts "SCHOOL CLEARED! +25" piranha school wipe). */
+  awardBonus(points: number): void {
+    if (points <= 0) return;
+    this.score += Math.round(points);
   }
 
   /**

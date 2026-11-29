@@ -104,7 +104,22 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
   (`active={appState === 'playing'}` pauses `GameScene` under overlays), unmount
   completely on `menu`, and guard `handleEnd` with `appStateRef.current === 'playing'`.
 - **Ref:** `change_log/0028-spine-animation-ocean-backdrop/` · test
-  `client/src/App.test.tsx`.
+  `client/src/game/rendering/CombatFx.and.Backdrop.test.ts`, `client/src/App.test.tsx`.
+
+### R9 — Multi-word plate knockback pushing Word 2 off-screen & hidden queued-plate prefix collisions
+- **Symptom:** breaking Plate 1 of a Hammerhead/Tiger Shark near `spawnX` pushes
+  its newly revealed `WordPill` past the right canvas edge (`x > viewportW`), or
+  a newly spawned enemy receives `"harp"` while a Hammerhead holds
+  `["reef", "harpoon"]`.
+- **Root cause:** applying unclamped/double knockback near `spawnX`, and building
+  `activeWords` from `e.word` (Plate 1 only) instead of `e.remainingWords()`.
+- **Guard:** clamp single-impulse plate knockback and rightward `dx` to
+  `<= Math.max(prevX, viewportW - 48)` (`clampPlateKnockbackX`), and flatten
+  `e.remainingWords()` (`wordsQueue.slice(plateIndex)`) into `activeWords` in
+  `GameScene.update()`.
+- **Ref:** `change_log/0029-sea-creature-variety-behaviors/` · test
+  `client/src/game/creatures/CreatureEntity.and.GameScene.test.ts`,
+  `client/e2e/sea-creatures.e2e.mjs`.
 
 ---
 

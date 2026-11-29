@@ -139,4 +139,13 @@ describe('ScoringSystem', () => {
     const snap = s.snapshot(1000);
     expect(snap.accuracy).toBe(0);
   });
+
+  it('supports Tiger Shark 1.5x final-kill multiplier and +25 Piranha School wipe bonus', () => {
+    const s = makeScoring();
+    s.onZap('stripes', 'shark', 1.5); // round(70 * 1.5) = 105
+    expect(s.score).toBe(105);
+    s.awardBonus(25);
+    expect(s.score).toBe(130);
+    expect(s.charsTyped).toBe(0);
+  });
 });
