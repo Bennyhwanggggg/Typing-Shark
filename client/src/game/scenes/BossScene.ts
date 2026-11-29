@@ -678,9 +678,10 @@ export class BossScene extends Phaser.Scene {
   private startTime = -1;
   private battleStartTime = -1;
   private battleEndedAt = -1;
+  private battleElapsedMs = 0;
+  private scoreEmitAccMs = 0;
   private paused = false;
   private pausedAt = -1;
-  private lastScoreEmit = 0;
   private nextFireAt = 600;
   private nextHelperAt = 1350;
   private bossStunMs = 0;
@@ -721,10 +722,12 @@ export class BossScene extends Phaser.Scene {
     this.startTime = -1;
     this.battleStartTime = -1;
     this.battleEndedAt = -1;
+    this.battleElapsedMs = 0;
+    this.scoreEmitAccMs = 0;
+    this.scoringSystem.enableTickClock();
     this.paused = false;
     this.pausedAt = -1;
     if (this.time) this.time.paused = false;
-    this.lastScoreEmit = 0;
     this.nextFireAt = 600;
     this.nextHelperAt = 1350;
     this.bossStunMs = 0;
@@ -979,10 +982,12 @@ export class BossScene extends Phaser.Scene {
     if (this.startTime !== -1) {
       this.battleStartTime = this.time.now;
       this.scoringSystem.start(this.battleStartTime);
-      this.lastScoreEmit = this.battleStartTime;
+      this.scoringSystem.enableTickClock();
     } else {
       this.battleStartTime = -1;
     }
+    this.battleElapsedMs = 0;
+    this.scoreEmitAccMs = 0;
     this.nextFireAt = 550;
     this.nextHelperAt = 1250;
   }
@@ -1000,10 +1005,10 @@ export class BossScene extends Phaser.Scene {
     const now = this.time.now;
     if (this.startTime === -1) {
       this.startTime = now;
-      this.lastScoreEmit = now;
     }
 
     const dtSec = clampDeltaSec(delta);
+    const clampedDeltaMs = dtSec * 1000;
 
     this.backdrop?.tick(dtSec);
     stepCombatFx(this, dtSec);
@@ -1015,9 +1020,15 @@ export class BossScene extends Phaser.Scene {
 
     if (this.battleStartTime === -1) {
       this.battleStartTime = now;
+      this.battleElapsedMs = 0;
+      this.scoreEmitAccMs = 0;
       this.scoringSystem.start(now);
-      this.lastScoreEmit = now;
+      this.scoringSystem.enableTickClock();
     }
+
+    this.battleElapsedMs += clampedDeltaMs;
+    this.scoringSystem.tick(clampedDeltaMs);
+    this.scoreEmitAccMs += clampedDeltaMs;
 
     this.diver?.tick(dtSec);
 
@@ -1054,7 +1065,7 @@ export class BossScene extends Phaser.Scene {
       this.bossStunMs = Math.max(0, this.bossStunMs - dtSec * 1000);
     }
 
-    const battleElapsedMs = now - this.battleStartTime;
+    const battleElapsedMs = this.battleElapsedMs;
 
     // 1. Spawn Megalodon word-torpedoes
     if (this.bossStunMs <= 0 && battleElapsedMs >= this.nextFireAt) {
@@ -1128,9 +1139,9 @@ export class BossScene extends Phaser.Scene {
       }
     }
 
-    if (now - this.lastScoreEmit >= SCORE_EMIT_INTERVAL) {
+    if (this.scoreEmitAccMs >= SCORE_EMIT_INTERVAL) {
+      this.scoreEmitAccMs = 0;
       this.emitScore();
-      this.lastScoreEmit = now;
     }
   }
 
@@ -2157,8 +2168,7 @@ export class BossScene extends Phaser.Scene {
         );
       }
       if (this.battleStartTime !== -1) {
-        const battleElapsed = this.time.now - this.battleStartTime;
-        this.nextHelperAt = Math.min(this.nextHelperAt, battleElapsed + 420);
+        this.nextHelperAt = Math.min(this.nextHelperAt, this.battleElapsedMs + 420);
       }
     }
   }
@@ -2292,7 +2302,6 @@ export class BossScene extends Phaser.Scene {
         this.pausedAt >= 0 ? Math.max(0, (this.time?.now ?? 0) - this.pausedAt) : 0;
       if (this.startTime !== -1 && pauseDur > 0) {
         this.startTime += pauseDur;
-        this.lastScoreEmit += pauseDur;
       }
       if (this.battleStartTime !== -1 && pauseDur > 0) {
         this.battleStartTime += pauseDur;

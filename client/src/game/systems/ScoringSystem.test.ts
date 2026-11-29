@@ -162,4 +162,36 @@ describe('ScoringSystem', () => {
     expect(slowClear.timeBonus).toBe(0);
     expect(slowClear.totalScore).toBe(450);
   });
+
+  it('aligns tenths-rounded clearTimeSec boundary with formatClearTime (23.04s -> 0:23.0 -> 3★ Time ✓)', () => {
+    const l1 = getStarTargetsForLevel(1); // threeStarMaxClearSec === 23
+    const at23_04 = calculateStageMastery({
+      combatScore: 200,
+      clearTimeSec: l1.threeStarMaxClearSec + 0.04,
+      accuracy: 0.96,
+      charsTyped: 18,
+      levelNumber: 1,
+    });
+    expect(at23_04.metThreeStarTime).toBe(true);
+    expect(at23_04.stars).toBe(3);
+
+    const at23_06 = calculateStageMastery({
+      combatScore: 200,
+      clearTimeSec: l1.threeStarMaxClearSec + 0.06,
+      accuracy: 0.96,
+      charsTyped: 18,
+      levelNumber: 1,
+    });
+    expect(at23_06.metThreeStarTime).toBe(false);
+    expect(at23_06.stars).toBe(2);
+  });
+
+  it('enableTickClock() accumulates frame deltas cleanly and ignores wall-clock jumps', () => {
+    const s = makeScoring(1000);
+    s.enableTickClock();
+    s.tick(500);
+    s.tick(250);
+    // Even if performance.now() jumped +60,000ms while tab was hidden, snapshot reports 0.75s
+    expect(s.snapshot(99_999).clearTimeSec).toBeCloseTo(0.75, 4);
+  });
 });

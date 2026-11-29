@@ -740,6 +740,13 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       sendKey(scene, 'Escape');
       expect(scene.isPausedForTest()).toBe(false);
 
+      // Simulate a +15,000ms hidden-tab performance.now() jump without pressing Escape:
+      // must NOT inflate Boss clearTimeSec by +15s!
+      const rawTimeObj = scene.time as unknown as { now: number };
+      const jumpedNow = rawTimeObj.now + 15_016;
+      Object.defineProperty(scene.time, 'now', { get: () => jumpedNow, configurable: true });
+      scene.update(jumpedNow, 15_016);
+
       // Reduce Megalodon to 1 HP and deflect final torpedo -> victory!
       scene.setBossHpForTest(1);
       const finalTorpedo = scene.getProjectilesForTest()[0];
@@ -753,7 +760,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       h.step(1400);
       expect(endedEvents).toHaveLength(1);
       expect(endedEvents[0].won).toBe(true);
-      expect(endedEvents[0].clearTimeSec).toBeCloseTo(0.7, 1); // frozen at defeatBoss(), excludes 1.3s victory explosion
+      expect(endedEvents[0].clearTimeSec).toBeCloseTo(0.75, 2); // 0.70s battle + 0.05s clamped resume tick (0s hidden inflation!)
       expect(endedEvents[0].accuracy).toBe(1);
       expect(endedEvents[0].mastery?.stars).toBe(3);
       expect('wpm' in endedEvents[0]).toBe(false);

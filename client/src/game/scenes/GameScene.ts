@@ -100,7 +100,8 @@ export class GameScene extends Phaser.Scene {
   private pausedAt = -1;
   private gameEnded = false;
   private startTime = 0;
-  private lastScoreEmit = 0;
+  private activeElapsedMs = 0;
+  private scoreEmitAccMs = 0;
   private nextEnemyId = 1;
   private lastBannerText = '';
   private lastWaveBannerText = '';
@@ -129,7 +130,8 @@ export class GameScene extends Phaser.Scene {
     this.pausedAt = -1;
     this.gameEnded = false;
     this.startTime = 0;
-    this.lastScoreEmit = 0;
+    this.activeElapsedMs = 0;
+    this.scoreEmitAccMs = 0;
     this.nextEnemyId = 1;
     this.lastBannerText = '';
     this.lastWaveBannerText = '';
@@ -190,8 +192,11 @@ export class GameScene extends Phaser.Scene {
 
     // R1: never capture this.time.now in create(); rebase on first update() tick.
     this.startTime = -1;
+    this.activeElapsedMs = 0;
+    this.scoreEmitAccMs = 0;
     this.pausedAt = -1;
     if (this.time) this.time.paused = false;
+    this.scoringSystem.enableTickClock();
     this.spawnSystem.reset();
     this.schoolTracker.reset();
     this.threatsCleared = 0;
@@ -251,12 +256,17 @@ export class GameScene extends Phaser.Scene {
     if (this.startTime === -1) {
       this.startTime = now;
       this.scoringSystem.start(now);
-      this.lastScoreEmit = now;
+      this.scoringSystem.enableTickClock();
+      this.activeElapsedMs = 0;
+      this.scoreEmitAccMs = 0;
     }
 
-    // Clamp delta to <= 50 ms (0.05 s) to eliminate hitch teleports & spawn bursts
+    // Clamp delta to <= 50 ms (0.05 s) to eliminate hitch teleports, spawn bursts & hidden-tab clock jumps
     const dtSec = clampDeltaSec(delta);
     const clampedDeltaMs = dtSec * 1000;
+    this.activeElapsedMs += clampedDeltaMs;
+    this.scoringSystem.tick(clampedDeltaMs);
+    this.scoreEmitAccMs += clampedDeltaMs;
 
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
@@ -346,9 +356,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     // ── 4. Throttled score emit ─────────────────────────────────────────────
-    if (now - this.lastScoreEmit >= SCORE_EMIT_INTERVAL) {
+    if (this.scoreEmitAccMs >= SCORE_EMIT_INTERVAL) {
+      this.scoreEmitAccMs = 0;
       this.emitScore();
-      this.lastScoreEmit = now;
     }
   }
 
@@ -783,8 +793,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private computeBaseRampSpeed(): number {
-    const elapsedSec =
-      this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
+    const elapsedSec = this.activeElapsedMs / 1000;
     const ramp = Math.min(1 + 0.25 * (elapsedSec / 60), 1.6);
     const jitter = 0.92 + Math.random() * 0.16;
     return (this.level.baseSpeed ?? 60) * jitter * ramp;
@@ -959,7 +968,6 @@ export class GameScene extends Phaser.Scene {
         this.pausedAt >= 0 ? Math.max(0, now - this.pausedAt) : 0;
       if (this.startTime !== -1 && pauseDuration > 0) {
         this.startTime += pauseDuration;
-        this.lastScoreEmit += pauseDuration;
         if (this.scoringSystem.startTime >= 0) {
           this.scoringSystem.startTime += pauseDuration;
         }

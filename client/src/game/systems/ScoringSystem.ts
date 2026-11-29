@@ -1,8 +1,8 @@
 /**
  * ScoringSystem — pure TypeScript, no Phaser dependency.
- * Implements combat scoring, combo/multiplier, elapsed clear time, accuracy,
- * end-of-stage Precision Bonus, Clear-Time Bonus, and 1–3 Star Mastery
- * calibrated against per-level `WaveDirector` / `BossScene` par clear times.
+ * Implements combat scoring, combo/multiplier, active unpaused clear time,
+ * precision/accuracy, end-of-stage Precision Bonus, Clear-Time Bonus, and
+ * 1–3 Star Mastery calibrated against per-level `WaveDirector` / `BossScene` par times.
  */
 
 import type { StageMasteryBreakdown } from '../../types/dto';
@@ -26,10 +26,10 @@ export interface StageMasteryInput {
  * Computes end-of-stage Precision Bonus, Clear-Time Bonus, and 1–3 Star Mastery:
  * - Precision Bonus: `100% Flawless` -> `+600`, `>= 95%` -> `+250`, else `+0`
  * - Clear-Time Bonus: scaled by `zoneNumber` when clearing at or faster than `twoStarMaxClearSec`
- * - 1–3 Star Mastery:
+ * - 1–3 Star Mastery (evaluated on tenths-rounded `clearTimeSec` matching `formatClearTime`):
  *   - `1★`: Always awarded on level / boss clear
- *   - `2★`: Requires BOTH `clearTimeSec <= twoStarMaxClearSec` AND `accuracy >= 90%`
- *   - `3★`: Requires BOTH `clearTimeSec <= threeStarMaxClearSec` AND `accuracy >= 95%`
+ *   - `2★`: Requires BOTH `roundedTenthsSec <= twoStarMaxClearSec` AND `accuracy >= 90%`
+ *   - `3★`: Requires BOTH `roundedTenthsSec <= threeStarMaxClearSec` AND `accuracy >= 95%`
  */
 export function calculateStageMastery(
   input: StageMasteryInput,
@@ -48,6 +48,8 @@ export function calculateStageMastery(
     0,
     Number.isFinite(input.clearTimeSec) ? input.clearTimeSec : 0,
   );
+  // Compare on tenths-rounded seconds so e.g. 23.04s ("0:23.0") never shows "Time ✗" next to "≤ 0:23"
+  const roundedClearSec = Math.round(safeClearSec * 10) / 10;
 
   let accuracyBonus = 0;
   let accuracyTier: 'flawless' | 'precision' | 'none' = 'none';
@@ -59,31 +61,31 @@ export function calculateStageMastery(
     accuracyTier = 'precision';
   }
 
+  const metThreeStarTime = roundedClearSec <= targets.threeStarMaxClearSec;
+  const metThreeStarAccuracy =
+    hasTyped && safeAcc + 1e-9 >= targets.threeStarMinAccuracy;
+  const metTwoStarTime = roundedClearSec <= targets.twoStarMaxClearSec;
+  const metTwoStarAccuracy =
+    hasTyped && safeAcc + 1e-9 >= targets.twoStarMinAccuracy;
+
   let timeBonus = 0;
   if (hasTyped) {
-    if (safeClearSec <= targets.threeStarMaxClearSec) {
+    if (metThreeStarTime) {
       const span = Math.max(1, targets.threeStarMaxClearSec - targets.spawnFloorSec);
       const margin01 = Math.max(
         0,
-        Math.min(1, (targets.threeStarMaxClearSec - safeClearSec) / span),
+        Math.min(1, (targets.threeStarMaxClearSec - roundedClearSec) / span),
       );
       timeBonus = Math.round((250 + 150 * margin01) * zone.zoneNumber);
-    } else if (safeClearSec <= targets.twoStarMaxClearSec) {
+    } else if (metTwoStarTime) {
       const span = Math.max(1, targets.twoStarMaxClearSec - targets.threeStarMaxClearSec);
       const band01 = Math.max(
         0,
-        Math.min(1, (targets.twoStarMaxClearSec - safeClearSec) / span),
+        Math.min(1, (targets.twoStarMaxClearSec - roundedClearSec) / span),
       );
       timeBonus = Math.round((100 + 150 * band01) * zone.zoneNumber);
     }
   }
-
-  const metThreeStarTime = safeClearSec <= targets.threeStarMaxClearSec + 1e-6;
-  const metThreeStarAccuracy =
-    hasTyped && safeAcc + 1e-9 >= targets.threeStarMinAccuracy;
-  const metTwoStarTime = safeClearSec <= targets.twoStarMaxClearSec + 1e-6;
-  const metTwoStarAccuracy =
-    hasTyped && safeAcc + 1e-9 >= targets.twoStarMinAccuracy;
 
   let stars: 1 | 2 | 3 = 1;
   if (metThreeStarTime && metThreeStarAccuracy) {
@@ -122,19 +124,41 @@ export class ScoringSystem {
   multiplier = 1;
   /** R1: `-1` sentinel until `start(now)` rebases on the first active battle tick. */
   startTime = -1;
+  /** Accumulated active unpaused battle time (ms), immune to hidden-tab wall-clock jumps. */
+  elapsedMs = 0;
 
+  private usesTickClock = false;
   /** Track whether the last zap was "clean" (no miss since last zap). */
   private cleanSinceLastZap = false;
 
   /** Call once when active gameplay starts. */
-  start(now: number): void {
+  start(now = 0): void {
     this.score = 0;
     this.charsTyped = 0;
     this.charsCorrect = 0;
     this.combo = 0;
     this.multiplier = 1;
     this.startTime = now;
+    this.elapsedMs = 0;
+    this.usesTickClock = false;
     this.cleanSinceLastZap = false;
+  }
+
+  /**
+   * Switches this instance into frame-stepped delta accumulation mode so
+   * `snapshot()` reports `this.elapsedMs` regardless of `performance.now()` jumps
+   * while a browser tab is hidden or minimized.
+   */
+  enableTickClock(): void {
+    this.usesTickClock = true;
+    this.elapsedMs = 0;
+  }
+
+  /** Advances accumulated active battle time by `deltaMs` (called with clamped frame delta). */
+  tick(deltaMs: number): void {
+    this.usesTickClock = true;
+    if (!Number.isFinite(deltaMs) || deltaMs <= 0) return;
+    this.elapsedMs += deltaMs;
   }
 
   /** Called for every correct character (progress + completions). */
@@ -192,7 +216,7 @@ export class ScoringSystem {
   }
 
   /** Snapshot current stats for HUD & end-of-match event emission. */
-  snapshot(now: number): {
+  snapshot(now?: number): {
     score: number;
     elapsedMs: number;
     clearTimeSec: number;
@@ -218,8 +242,9 @@ export class ScoringSystem {
     return 1;
   }
 
-  private calcElapsedMs(now: number): number {
-    if (this.startTime < 0 || !Number.isFinite(now)) return 0;
+  private calcElapsedMs(now?: number): number {
+    if (this.usesTickClock) return this.elapsedMs;
+    if (this.startTime < 0 || now === undefined || !Number.isFinite(now)) return 0;
     return Math.max(0, now - this.startTime);
   }
 

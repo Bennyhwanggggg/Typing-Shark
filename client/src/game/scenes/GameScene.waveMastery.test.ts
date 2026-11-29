@@ -594,4 +594,59 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     useRunStore.getState().startRun();
     expect(useRunStore.getState().levelStars[1]).toBe(3);
   });
+
+  it('does NOT inflate clearTimeSec when browser tab hides and Phaser time.now jumps ahead by +15s', () => {
+    const scoreEvents: Array<{ clearTimeSec: number }> = [];
+    const onScore = (p: { clearTimeSec: number }) => scoreEvents.push(p);
+    eventBus.on('match:scoreChanged', onScore);
+
+    try {
+      const scene = new GameScene();
+      scene.init({
+        level: {
+          id: 'level-1',
+          name: 'Surface Shallows 1',
+          durationSeconds: 60,
+          spawnRate: 0.46,
+          fishQuota: 5,
+          baseSpeed: 54,
+          maxActive: 2,
+          words: ['sea', 'fin', 'oar', 'bay', 'ray'],
+        },
+      });
+      let fakeNow = 1000;
+      attachFakePhaserScene(scene, 1000);
+      Object.defineProperty(scene.time, 'now', {
+        get: () => fakeNow,
+      });
+      scene.create();
+
+      // Advance 1.0s of active play (20 frames * 50ms)
+      for (let i = 0; i < 20; i++) {
+        fakeNow += 50;
+        scene.update(fakeNow, 50);
+      }
+
+      // Simulate user hiding browser tab for 15.0 seconds without pressing Escape:
+      // RAF freezes during hidden interval, then resumes with time.now jumping +15,016ms!
+      fakeNow += 15_016;
+      scene.update(fakeNow, 15_016);
+
+      // Step 3 * 50ms more (reaching next 100ms throttled scoreChanged boundary at 1.20s)
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+      fakeNow += 50;
+      scene.update(fakeNow, 50);
+
+      const latest = scoreEvents[scoreEvents.length - 1];
+      expect(latest).toBeDefined();
+      // 20*50ms + clamped 50ms + 3*50ms = 1.20s emitted on 100ms boundary, NEVER ~16.2s!
+      expect(latest.clearTimeSec).toBeCloseTo(1.20, 2);
+      expect(latest.clearTimeSec).toBeLessThan(2.0);
+    } finally {
+      eventBus.off('match:scoreChanged', onScore);
+    }
+  });
 });
