@@ -1,4 +1,4 @@
-import type { StageMasteryBreakdown } from '../types/dto';
+import type { BonusStageSummary, StageMasteryBreakdown } from '../types/dto';
 
 export type AudioSfxName =
   | 'key_match'
@@ -9,6 +9,8 @@ export type AudioSfxName =
   | 'zapper_discharge'
   | 'school_cleared'
   | 'jellyfish_zap'
+  | 'clam_open'
+  | 'pearl_found'
   | 'diver_wounded'
   | 'diver_hit'
   | 'dive_deeper'
@@ -60,6 +62,10 @@ export type GameEvents = {
   };
   /** Boss encounter: current boss health as a 0–100 percentage. */
   'boss:hpChanged': { hpPct: number };
+  /** Clam & Pearl Bonus Stage live HUD telemetry. */
+  'bonus:stateChanged': BonusStageSummary;
+  /** Clam & Pearl Bonus Stage completion summary. */
+  'bonus:ended': BonusStageSummary;
   /** Decoupled procedural Web Audio SFX trigger from Phaser scenes or UI transitions. */
   'audio:sfx': { sfx: AudioSfxName; typedLength?: number };
 };

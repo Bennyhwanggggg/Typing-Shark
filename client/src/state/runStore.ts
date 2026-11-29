@@ -95,6 +95,7 @@ export interface RunState {
   runId: string;                           // unique ID per run for leaderboard upsert
   score: number;                           // sum of best per-level scores in this run
   levelBestScores: Record<number, number>; // guards against replay score inflation
+  bonusBestScores: Record<number, number>; // best Clam & Pearl Bonus score per depth zone (1..6)
   levelStars: Record<number, 1 | 2 | 3>;   // persistent best 1–3 star mastery per level
   levelIndex: number;                      // 1..30, current level number
   highestUnlocked: number;                 // highest level the user can play (= max won + 1)
@@ -111,6 +112,7 @@ export interface RunState {
     keystrokes: number,
     stars?: 1 | 2 | 3,
   ) => void;
+  recordBonusScore: (zoneNumber: number, earned: number) => number;
   setLevelIndex: (n: number) => void;
   cumulativeAccuracy: () => number;
 }
@@ -123,6 +125,7 @@ function createInitialRunData(
     runId: generateRunId(),
     score: 0,
     levelBestScores: {} as Record<number, number>,
+    bonusBestScores: {} as Record<number, number>,
     levelStars: preserveStars ? { ...preserveStars } : ({} as Record<number, 1 | 2 | 3>),
     levelIndex: 1,
     highestUnlocked: initialHighestUnlocked,
@@ -187,6 +190,25 @@ export const useRunStore = create<RunState>((set, get) => ({
     }),
 
   setLevelIndex: (n: number) => set({ levelIndex: n }),
+
+  recordBonusScore: (zoneNumber: number, earned: number) => {
+    const safeZone = Math.max(1, Math.min(6, Math.round(zoneNumber || 1)));
+    const safeEarned = Math.max(0, Math.round(earned || 0));
+    let delta = 0;
+    set((state) => {
+      const prevBest = state.bonusBestScores[safeZone] ?? 0;
+      const nextBest = Math.max(prevBest, safeEarned);
+      delta = nextBest - prevBest;
+      return {
+        score: state.score + delta,
+        bonusBestScores: {
+          ...state.bonusBestScores,
+          [safeZone]: nextBest,
+        },
+      };
+    });
+    return delta;
+  },
 
   cumulativeAccuracy: () => {
     const { totalCorrectChars, totalKeystrokes } = get();

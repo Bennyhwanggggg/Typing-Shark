@@ -252,6 +252,12 @@ export class SoundEngine {
       case 'jellyfish_zap':
         this.playJellyfishZap();
         break;
+      case 'clam_open':
+        this.playClamOpen();
+        break;
+      case 'pearl_found':
+        this.playPearlFound();
+        break;
       case 'diver_wounded':
         this.playDiverWounded();
         break;
@@ -1037,6 +1043,65 @@ export class SoundEngine {
       this.spawnChimeNote(ctx, this.sfxBus!, now + idx * 0.04, freq, 0.15, 0.105);
     });
     this.spawnNoiseBurst(ctx, this.sfxBus, now, 0.09, 'bandpass', 2400, 2.5, 0.06);
+  }
+
+  /**
+   * Clam shell hinge pop: crisp organic calcium-shell click + warm water pop + rising bubbles.
+   */
+  public playClamOpen(): void {
+    this.recordEvent('sfx:clamOpen');
+    if (this.muted || this.paused) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxBus) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Hollow shell-hinge pop
+    const popOsc = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    popOsc.type = 'triangle';
+    popOsc.frequency.setValueAtTime(235, now);
+    popOsc.frequency.exponentialRampToValueAtTime(445, now + 0.052);
+
+    popGain.gain.setValueAtTime(0.0001, now);
+    popGain.gain.linearRampToValueAtTime(0.13, now + 0.006);
+    popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+
+    popOsc.connect(popGain);
+    popGain.connect(this.sfxBus);
+    popOsc.start(now);
+    popOsc.stop(now + 0.074);
+    popOsc.onended = () => {
+      popOsc.disconnect();
+      popGain.disconnect();
+    };
+    this.scheduledNodeCount += 1;
+
+    // 2. Subtle shell-lip release click + 2 buoyant bubble droplets
+    this.spawnNoiseBurst(ctx, this.sfxBus, now, 0.038, 'bandpass', 1320, 2.1, 0.065);
+    this.spawnBubbleDroplet(ctx, this.sfxBus, now + 0.022, 390, 710, 0.055, 0.062);
+    this.spawnBubbleDroplet(ctx, this.sfxBus, now + 0.056, 480, 860, 0.05, 0.048);
+  }
+
+  /**
+   * Radiant pearl discovery: shimmering iridescent Lydian treasure chime arpeggio + sparkle.
+   */
+  public playPearlFound(): void {
+    this.recordEvent('sfx:pearlFound');
+    if (this.muted || this.paused) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxBus) return;
+
+    const now = ctx.currentTime;
+    // Luminous F-Lydian shimmer: F5 -> A5 -> C6 -> E6 -> G6
+    const notes = [698.46, 880.0, 1046.5, 1318.51, 1567.98];
+    notes.forEach((freq, idx) => {
+      const dur = idx === notes.length - 1 ? 0.34 : 0.19;
+      this.spawnChimeNote(ctx, this.sfxBus!, now + idx * 0.052, freq, dur, 0.115);
+    });
+    // High pearlescent starlight overtone
+    this.spawnChimeNote(ctx, this.sfxBus, now + 0.22, 2093.0, 0.28, 0.06);
+    this.spawnBubbleDroplet(ctx, this.sfxBus, now + 0.08, 560, 1020, 0.065, 0.05);
   }
 
   /**

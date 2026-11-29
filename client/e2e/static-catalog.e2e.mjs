@@ -97,11 +97,11 @@ async function main() {
     assert(pingButtons === 0, 'Obsolete "Ping server" button must not exist');
 
     const levelButtons = await page.locator('button').all();
-    // New Run + Sound toggle + 30 level tiles = 32 buttons on prod Menu
-    assert(levelButtons.length === 32, `Expected 32 buttons on prod Menu, got ${levelButtons.length}`);
+    // New Run + Bonus Stage + Sound toggle + 30 level tiles = 33 buttons on prod Menu
+    assert(levelButtons.length === 33, `Expected 33 buttons on prod Menu, got ${levelButtons.length}`);
 
-    const l11Title = await page.locator('button').nth(12).getAttribute('title');
-    const l21Title = await page.locator('button').nth(22).getAttribute('title');
+    const l11Title = await page.locator('button').nth(13).getAttribute('title');
+    const l21Title = await page.locator('button').nth(23).getAttribute('title');
     assert(l11Title?.includes('Locked'), 'Level 11 should start locked');
     assert(l21Title?.includes('Locked'), 'Level 21 should start locked');
 

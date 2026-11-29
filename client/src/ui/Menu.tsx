@@ -9,6 +9,8 @@ import { ZONE_PROFILES, getZoneProfileForLevel } from '../catalog/waveScripts';
 
 interface MenuProps {
   onPlay: (level: Level) => void;
+  /** Launch the Clam & Pearl Bonus Stage directly from Menu / Level Select. */
+  onBonus?: (zoneNumber?: number) => void;
   /** DEV-only shortcut to jump straight to the final boss (stripped in prod). */
   onBoss?: () => void;
 }
@@ -62,7 +64,7 @@ function parseSummaryLevelNumber(id: string, fallbackIndex: number): number {
   return Number.isFinite(n) && n >= 1 ? n : fallbackIndex + 1;
 }
 
-export function Menu({ onPlay, onBoss }: MenuProps) {
+export function Menu({ onPlay, onBonus, onBoss }: MenuProps) {
   const [summaries, setSummaries] = useState<LevelSummary[]>([]);
   const [topRuns, setTopRuns] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -151,6 +153,22 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
         <button onClick={handleNewRun} style={{ background: '#1a7acc', fontWeight: 'bold' }}>
           New Run
         </button>
+        {onBonus && (
+          <button
+            type="button"
+            data-testid="menu-bonus-stage"
+            onClick={() =>
+              onBonus(getZoneProfileForLevel(highestUnlocked ?? 1).zoneNumber)
+            }
+            style={{
+              background: '#0e7490',
+              borderColor: '#67e8f9',
+              fontWeight: 'bold',
+            }}
+          >
+            🦪 Bonus Stage
+          </button>
+        )}
         <button
           type="button"
           className={`audio-toggle-btn${muted ? ' is-muted' : ''}`}

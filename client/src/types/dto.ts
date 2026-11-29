@@ -47,3 +47,21 @@ export interface LevelSummary {
   difficulty: Difficulty;
   fishQuota: number;
 }
+
+export type BonusEndReason = 'in_progress' | 'all_opened' | 'timeout';
+
+export interface BonusStageSummary {
+  zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  zoneName: string;
+  totalClams: number;
+  clamsOpened: number;
+  totalPearls: number;
+  pearlsFound: number;
+  shellPoints: number;
+  pearlBonusPoints: number;
+  totalBonusPoints: number;
+  durationSec: number;
+  remainingSec: number;
+  endReason: BonusEndReason;
+}
+

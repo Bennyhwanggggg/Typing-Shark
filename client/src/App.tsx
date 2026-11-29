@@ -5,9 +5,15 @@ import { GameOver } from './ui/GameOver';
 import { WinScreen } from './ui/WinScreen';
 import { DiveTransition } from './ui/DiveTransition';
 import { PauseOverlay } from './ui/PauseOverlay';
+import { BonusSummaryModal } from './ui/BonusSummaryModal';
 import { UnsupportedDevice } from './ui/UnsupportedDevice';
 import { PhaserGame } from './game/PhaserGame';
 import { BossGame } from './game/BossGame';
+import { BonusGame } from './game/BonusGame';
+import {
+  getBonusZoneForLevel,
+  isBonusMilestoneLevel,
+} from './game/systems/ClamBonus';
 import { calculateStageMastery } from './game/systems/ScoringSystem';
 import { useMatchStore } from './state/matchStore';
 import { useRunStore } from './state/runStore';
@@ -15,12 +21,18 @@ import { getLevel } from './net/api';
 import { leaderboardService } from './leaderboard';
 import { soundEngine } from './audio';
 import { FALLBACK_LEVEL } from './game/levels';
-import type { Level, StageMasteryBreakdown } from './types/dto';
+import type {
+  BonusStageSummary,
+  Level,
+  StageMasteryBreakdown,
+} from './types/dto';
 
 type AppState =
   | 'menu'
   | 'playing'
   | 'win'
+  | 'bonus'
+  | 'bonus_summary'
   | 'diving'
   | 'gameover'
   | 'boss'
@@ -58,12 +70,26 @@ interface PendingDive {
   isBossDescent: boolean;
 }
 
+interface ActiveBonusConfig {
+  zoneNumber: number;
+  runNonce: number;
+  nextLevelNumber: number | null;
+}
+
+interface CompletedBonusState {
+  summary: BonusStageSummary;
+  runTotalScore: number;
+  nextLevelNumber: number | null;
+}
+
 export function App() {
   const [appState, setAppState] = useState<AppState>('menu');
   const [level, setLevel] = useState<Level | null>(null);
   const [matchKey, setMatchKey] = useState(0);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
   const [pendingDive, setPendingDive] = useState<PendingDive | null>(null);
+  const [bonusConfig, setBonusConfig] = useState<ActiveBonusConfig | null>(null);
+  const [bonusSummary, setBonusSummary] = useState<CompletedBonusState | null>(null);
   const [gameOverResult, setGameOverResult] = useState<MatchResult | null>(null);
   const [lostToBoss, setLostToBoss] = useState(false);
 
@@ -73,10 +99,14 @@ export function App() {
   const pendingDiveRef = useRef<PendingDive | null>(pendingDive);
   pendingDiveRef.current = pendingDive;
 
+  const bonusConfigRef = useRef<ActiveBonusConfig | null>(bonusConfig);
+  bonusConfigRef.current = bonusConfig;
+
   const resetMatch = useMatchStore((s) => s.reset);
 
   const runLevelIndex = useRunStore((s) => s.levelIndex);
   const recordLevelWin = useRunStore((s) => s.recordLevelWin);
+  const recordBonusScore = useRunStore((s) => s.recordBonusScore);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const startRun = useRunStore((s) => s.startRun);
 
@@ -84,7 +114,7 @@ export function App() {
 
   useEffect(() => {
     if (isCoarsePointer) return undefined;
-    if (appState === 'playing') {
+    if (appState === 'playing' || appState === 'bonus') {
       soundEngine.startAmbience();
       return () => {
         soundEngine.stopAmbience();
@@ -97,7 +127,7 @@ export function App() {
       };
     }
     soundEngine.stopAllLoops();
-    if (appState === 'win') {
+    if (appState === 'win' || appState === 'bonus_summary') {
       soundEngine.playLevelWin();
     } else if (appState === 'champion') {
       soundEngine.playLevelWin({ champion: true });
@@ -229,6 +259,22 @@ export function App() {
     const fromLevel = runLevelIndex;
     const nextIndex = runLevelIndex + 1;
     const clampedIndex = Math.min(nextIndex, FINAL_LEVEL);
+
+    if (isBonusMilestoneLevel(fromLevel)) {
+      const zoneNumber = getBonusZoneForLevel(fromLevel);
+      setPendingDive(null);
+      resetMatch();
+      setLevel(null);
+      setBonusSummary(null);
+      setBonusConfig({
+        zoneNumber,
+        runNonce: Date.now(),
+        nextLevelNumber: clampedIndex,
+      });
+      setAppState('bonus');
+      return;
+    }
+
     setLevelIndex(clampedIndex);
 
     let nextLevel: Level;
@@ -242,6 +288,90 @@ export function App() {
     setPendingDive({
       fromLevel,
       toLevel: clampedIndex,
+      nextLevel,
+      isBossDescent: false,
+    });
+    setAppState('diving');
+  };
+
+  const handleBonusFromMenu = (zoneNumber?: number) => {
+    const targetZone = Math.min(
+      6,
+      Math.max(
+        1,
+        zoneNumber ?? getBonusZoneForLevel(useRunStore.getState().highestUnlocked),
+      ),
+    );
+    setPendingDive(null);
+    resetMatch();
+    setLevel(null);
+    setBonusSummary(null);
+    setBonusConfig({
+      zoneNumber: targetZone,
+      runNonce: Date.now(),
+      nextLevelNumber: null,
+    });
+    setAppState('bonus');
+  };
+
+  const handleBonusEnd = (summary: BonusStageSummary) => {
+    if (appStateRef.current !== 'bonus') return;
+
+    recordBonusScore(summary.zoneNumber, summary.totalBonusPoints);
+    const updatedRun = useRunStore.getState();
+
+    if (updatedRun.score > 0) {
+      void leaderboardService.recordRun({
+        runId: updatedRun.runId,
+        score: updatedRun.score,
+        wpm: updatedRun.bestWpm,
+        accuracy: updatedRun.cumulativeAccuracy(),
+        maxLevel: Math.max(updatedRun.levelIndex, updatedRun.highestUnlocked),
+      });
+    }
+
+    resetMatch();
+    setBonusSummary({
+      summary,
+      runTotalScore: updatedRun.score,
+      nextLevelNumber: bonusConfigRef.current?.nextLevelNumber ?? null,
+    });
+    setAppState('bonus_summary');
+  };
+
+  const handleReplayBonus = () => {
+    resetMatch();
+    setBonusSummary(null);
+    setBonusConfig((prev) => ({
+      zoneNumber: prev?.zoneNumber ?? 1,
+      runNonce: Date.now(),
+      nextLevelNumber: null,
+    }));
+    setAppState('bonus');
+  };
+
+  const handleContinueAfterBonus = async () => {
+    const nextIdx = bonusSummary?.nextLevelNumber ?? null;
+    if (nextIdx === null) {
+      handleMenu();
+      return;
+    }
+    const fromLevel = Math.max(1, nextIdx - 1);
+    setLevelIndex(nextIdx);
+
+    let nextLevel: Level;
+    try {
+      nextLevel = await getLevel(`level-${nextIdx}`);
+    } catch {
+      nextLevel = { ...FALLBACK_LEVEL, id: `level-${nextIdx}` };
+    }
+    if (appStateRef.current !== 'bonus_summary') return;
+
+    setBonusSummary(null);
+    setBonusConfig(null);
+    setPendingDive({
+      fromLevel,
+      toLevel: nextIdx,
       nextLevel,
       isBossDescent: false,
     });
@@ -278,6 +408,8 @@ export function App() {
 
   const handleQuit = () => {
     setPendingDive(null);
+    setBonusConfig(null);
+    setBonusSummary(null);
     resetMatch();
     setLevel(null);
     setAppState('menu');
@@ -294,6 +426,8 @@ export function App() {
 
   const handleMenu = () => {
     setPendingDive(null);
+    setBonusConfig(null);
+    setBonusSummary(null);
     resetMatch();
     setLevel(null);
     startRun();
@@ -302,6 +436,8 @@ export function App() {
 
   const handleBossDev = () => {
     setPendingDive(null);
+    setBonusConfig(null);
+    setBonusSummary(null);
     resetMatch();
     setLevel(null);
     startRun();
@@ -309,7 +445,13 @@ export function App() {
   };
 
   if (appState === 'menu') {
-    return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
+    return (
+      <Menu
+        onPlay={handlePlay}
+        onBonus={handleBonusFromMenu}
+        onBoss={handleBossDev}
+      />
+    );
   }
 
   // Keep PhaserGame mounted across playing / win / level-dive / non-boss gameover
@@ -360,6 +502,19 @@ export function App() {
               onReplay={handleReplay}
               onMenu={handleMenu}
             />
+            {isBonusMilestoneLevel(runLevelIndex) && (
+              <p
+                data-testid="win-bonus-milestone-hint"
+                style={{
+                  marginTop: '-1rem',
+                  fontSize: '0.86rem',
+                  color: '#67e8f9',
+                  fontWeight: 600,
+                }}
+              >
+                🦪 Zone Cleared! Click Next Level for the Clam &amp; Pearl Bonus Stage!
+              </p>
+            )}
             {runLevelIndex >= FINAL_LEVEL && (
               <button
                 onClick={handleDescendToBoss}
@@ -404,6 +559,33 @@ export function App() {
           </div>
         )}
       </div>
+    );
+  }
+
+  if (appState === 'bonus' && bonusConfig) {
+    return (
+      <div style={{ position: 'relative' }}>
+        <BonusGame
+          zoneNumber={bonusConfig.zoneNumber}
+          runNonce={bonusConfig.runNonce}
+          onQuit={handleQuit}
+          onEnd={handleBonusEnd}
+        />
+        <PauseOverlay />
+      </div>
+    );
+  }
+
+  if (appState === 'bonus_summary' && bonusSummary) {
+    return (
+      <BonusSummaryModal
+        summary={bonusSummary.summary}
+        runTotalScore={bonusSummary.runTotalScore}
+        nextLevelNumber={bonusSummary.nextLevelNumber}
+        onContinueCampaign={handleContinueAfterBonus}
+        onReplayBonus={handleReplayBonus}
+        onMenu={handleMenu}
+      />
     );
   }
 
@@ -466,5 +648,11 @@ export function App() {
     );
   }
 
-  return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
+  return (
+    <Menu
+      onPlay={handlePlay}
+      onBonus={handleBonusFromMenu}
+      onBoss={handleBossDev}
+    />
+  );
 }
