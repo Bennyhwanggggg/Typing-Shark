@@ -21,7 +21,8 @@
 | **Language** | TypeScript 5.x | Strict type safety across catalog, game systems, stores, and UI |
 | **Game engine / renderer** | **Phaser 3** (`^3.85.0`) | WebGL + Canvas2D 2D game framework: scene lifecycle, input, tweens, procedural textures |
 | **UI shell (menus, HUD, results)** | **React 18** + Vite 5 | Declarative menus, HUD overlays, post-level summary, and leaderboard UI |
-| **State management** | **Zustand** (`^4.5.0`) | Lightweight reactive stores (`matchStore`, `runStore`) bridging React and Phaser |
+| **State management** | **Zustand** (`^4.5.0`) | Lightweight reactive stores (`matchStore`, `runStore`, `audioStore`) bridging React, audio, and Phaser |
+| **Procedural Audio** | **Web Audio API** (`src/audio/SoundEngine.ts`) | Zero-asset synthesis for subtle underwater ambience, tactile typing/zap SFX, and 3-phase Megalodon boss music |
 | **Catalog & Word Lists** | In-memory TypeScript (`src/catalog/`) | Seeded Mulberry32 PRNG (`8675309`) + fail-fast bucket validators guaranteeing 30 deterministic, cross-level word-unique stages |
 | **High-Score Leaderboard** | `LeaderboardService` + `localStorage` (`src/leaderboard/`) | Async `LeaderboardRepository` upserting top runs by `runId`; ready for Phase 2 Cloudflare Workers + D1 adapter |
 | **Testing** | Vitest + Testing Library (unit), Playwright (E2E) | Fast unit tests in `jsdom` + headless Chromium verification of live Phaser canvas & static build |
@@ -58,14 +59,16 @@ client/
 │   ├── multi-word-prefix.e2e.mjs   # Live-canvas prefix matching E2E
 │   ├── static-catalog.e2e.mjs      # Static 30-level GitHub Pages build & leaderboard E2E
 │   ├── animation-backdrop.e2e.mjs  # WebGL Rope spine rig, 2x atlas, hitch clamp & 6-zone ocean E2E
-│   └── sea-creatures.e2e.mjs       # 8 sea creature archetypes, multi-word armor, schools & cloak E2E
+│   ├── sea-creatures.e2e.mjs       # 8 sea creature archetypes, multi-word armor, schools & cloak E2E
+│   └── audio-system.e2e.mjs        # Procedural Web Audio ambience, SFX, Boss Music & Mute E2E
 ├── scripts/
 │   └── check-bundle-size.mjs       # Hard <= 1.6 MB gzipped JS chunk gate
 ├── src/
+│   ├── audio/                      # Zero-dependency Web Audio SoundEngine (ambience, SFX, Boss Music)
 │   ├── catalog/                    # MasterWordList (2,301 words) + 30-level LevelRepository
 │   ├── leaderboard/                # Async LeaderboardRepository + localStorage implementation
 │   ├── net/                        # api.ts (in-memory catalog facade: getLevels, getLevel)
-│   ├── state/                      # matchStore.ts, runStore.ts (with persistent runId & replay guard)
+│   ├── state/                      # matchStore.ts, runStore.ts, audioStore.ts
 │   ├── types/                      # dto.ts (Level, LevelSummary, WordsByLength, VariantWeights)
 │   ├── ui/                         # Menu, HUD, WinScreen, GameOver, PauseOverlay, UnsupportedDevice
 │   ├── game/

@@ -15,6 +15,7 @@ export function BossGame({ onEnd }: BossGameProps) {
 
   const setStats = useMatchStore((s) => s.setStats);
   const setLives = useMatchStore((s) => s.setLives);
+  const setPaused = useMatchStore((s) => s.setPaused);
   const end = useMatchStore((s) => s.end);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function BossGame({ onEnd }: BossGameProps) {
       setStats(p);
     const onLives = (p: { lives: number }) => setLives(p.lives);
     const onHp = (p: { hpPct: number }) => setHpPct(p.hpPct);
+    const onPaused = (p: { paused: boolean }) => setPaused(p.paused);
     const onEnded = (p: { won: boolean; score: number; wpm: number; accuracy: number }) => {
       end(p.won);
       onEnd(p);
@@ -46,12 +48,14 @@ export function BossGame({ onEnd }: BossGameProps) {
     eventBus.on('match:scoreChanged', onScore);
     eventBus.on('match:livesChanged', onLives);
     eventBus.on('boss:hpChanged', onHp);
+    eventBus.on('match:paused', onPaused);
     eventBus.on('match:ended', onEnded);
 
     return () => {
       eventBus.off('match:scoreChanged', onScore);
       eventBus.off('match:livesChanged', onLives);
       eventBus.off('boss:hpChanged', onHp);
+      eventBus.off('match:paused', onPaused);
       eventBus.off('match:ended', onEnded);
       gameRef.current?.destroy(true);
       gameRef.current = null;

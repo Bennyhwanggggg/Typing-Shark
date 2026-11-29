@@ -277,6 +277,7 @@ export class GameScene extends Phaser.Scene {
         this.typingSystem.onEnemyRemoved(removedId, this.enemies);
         this.syncHighlights();
         this.lives--;
+        eventBus.emit('audio:sfx', { sfx: 'diver_wounded' });
         eventBus.emit('match:livesChanged', { lives: this.lives });
         if (this.lives <= 0) {
           this.endMatch(false);
@@ -346,6 +347,10 @@ export class GameScene extends Phaser.Scene {
         if (primary) {
           this.fireHarpoonAtEnemy(primary);
         }
+        eventBus.emit('audio:sfx', {
+          sfx: 'key_match',
+          typedLength: this.typingSystem.typedPrefix.length,
+        });
         break;
       }
 
@@ -366,6 +371,7 @@ export class GameScene extends Phaser.Scene {
               // Multi-word Hammerhead / Tiger Shark intermediate armor plate break
               this.scoringSystem.onZap(completedWord, enemy.type, 1.0);
               this.zapperSystem.gainAmount(plateRes.zapperGainPct);
+              eventBus.emit('audio:sfx', { sfx: 'armor_break' });
 
               const packOrigin = this.diver?.rig.getPackOrigin() ?? {
                 x: DIVER_X - 4,
@@ -394,6 +400,13 @@ export class GameScene extends Phaser.Scene {
               const killedArchetype = enemy.archetype;
               const killedSchoolId = enemy.schoolId;
 
+              eventBus.emit('audio:sfx', {
+                sfx:
+                  killedArchetype === 'electric_jellyfish' || enemy.spriteKey === 'jellyfish'
+                    ? 'jellyfish_zap'
+                    : 'word_zap',
+              });
+
               this.zapEnemyAt(idx);
 
               if (killedArchetype === 'electric_jellyfish') {
@@ -404,6 +417,7 @@ export class GameScene extends Phaser.Scene {
                   this.schoolTracker.onMemberKilledByPlayer(killedSchoolId);
                 if (schoolRes.schoolClearedBonus) {
                   this.scoringSystem.awardBonus(schoolRes.bonusPoints);
+                  eventBus.emit('audio:sfx', { sfx: 'school_cleared' });
                   this.spawnFloatingBanner(
                     `SCHOOL CLEARED! +${schoolRes.bonusPoints}`,
                     killX,
@@ -418,6 +432,12 @@ export class GameScene extends Phaser.Scene {
           } else {
             this.scoringSystem.onZap(completedWord, enemy.type);
             this.zapperSystem.gainOnZap(completedWord);
+            eventBus.emit('audio:sfx', {
+              sfx:
+                enemy.archetype === 'electric_jellyfish' || enemy.spriteKey === 'jellyfish'
+                  ? 'jellyfish_zap'
+                  : 'word_zap',
+            });
             this.zapEnemyAt(idx);
             const prev = useMatchStore.getState().fishProcessed;
             useMatchStore.getState().setFishProcessed(prev + 1);
@@ -435,6 +455,7 @@ export class GameScene extends Phaser.Scene {
         this.scoringSystem.onMiss();
         const primary = this.syncHighlights();
         primary?.flashTypo?.();
+        eventBus.emit('audio:sfx', { sfx: 'key_miss' });
         this.emitScore();
         break;
       }
@@ -510,6 +531,8 @@ export class GameScene extends Phaser.Scene {
   private handleSpace(): void {
     if (!this.zapperSystem.isFull()) return;
 
+    eventBus.emit('audio:sfx', { sfx: 'zapper_discharge' });
+
     const packOrigin = this.diver?.rig.getPackOrigin() ?? {
       x: DIVER_X - 4,
       y: (this.scale.height || FALLBACK_HEIGHT) / 2 - 8,
@@ -529,6 +552,7 @@ export class GameScene extends Phaser.Scene {
         const schoolRes = this.schoolTracker.onMemberKilledByPlayer(schoolId);
         if (schoolRes.schoolClearedBonus) {
           this.scoringSystem.awardBonus(schoolRes.bonusPoints);
+          eventBus.emit('audio:sfx', { sfx: 'school_cleared' });
           this.spawnFloatingBanner(
             `SCHOOL CLEARED! +${schoolRes.bonusPoints}`,
             killX,
@@ -547,9 +571,13 @@ export class GameScene extends Phaser.Scene {
   private handleBackspace(): void {
     this.typingSystem.backspace(this.enemies);
     this.syncHighlights();
+    eventBus.emit('audio:sfx', { sfx: 'backspace' });
   }
 
   private handleTab(): void {
+    if (this.typingSystem.typedPrefix.length > 0) {
+      eventBus.emit('audio:sfx', { sfx: 'backspace' });
+    }
     this.typingSystem.clearPrefix();
     this.syncHighlights();
   }

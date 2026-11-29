@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Enemy } from '../entities/Enemy';
+import { eventBus, type AudioSfxName } from '../eventBus';
 
 vi.mock('phaser', () => {
   class FakeScene {
@@ -188,6 +189,105 @@ describe('GameScene — multi-word prefix highlight synchronization', () => {
 
     expect(scene.getTypedPrefixForTest()).toBe('');
     expect(scene.getEnemiesForTest()).toHaveLength(0);
+  });
+
+  it('emits armor_break, jellyfish_zap, and school_cleared audio:sfx cues across specialty creatures', () => {
+    const emitted: AudioSfxName[] = [];
+    const onSfx = (p: { sfx: AudioSfxName }) => emitted.push(p.sfx);
+    eventBus.on('audio:sfx', onSfx);
+
+    try {
+      // 1. Multi-word Hammerhead: plate 1 -> armor_break, plate 2 -> word_zap
+      let plateBroken = false;
+      const hammerhead = makeFakeEnemy(10, 'reef', 300);
+      hammerhead.archetype = 'hammerhead';
+      hammerhead.onPlateCompleted = () => {
+        if (!plateBroken) {
+          plateBroken = true;
+          hammerhead.word = 'kelp';
+          return {
+            destroyed: false,
+            newWord: 'kelp',
+            knockbackAppliedPx: 32,
+            zapperGainPct: 4,
+            scoreMultiplier: 1,
+          };
+        }
+        return {
+          destroyed: true,
+          newWord: '',
+          knockbackAppliedPx: 0,
+          zapperGainPct: 8,
+          scoreMultiplier: 1.5,
+        };
+      };
+
+      // 2. Electric Jellyfish -> jellyfish_zap
+      const jelly = makeFakeEnemy(11, 'glow', 340);
+      jelly.archetype = 'electric_jellyfish';
+      jelly.onPlateCompleted = () => ({
+        destroyed: true,
+        newWord: '',
+        knockbackAppliedPx: 0,
+        zapperGainPct: 12,
+        scoreMultiplier: 1.2,
+      });
+
+      // 3. Piranha school (2 members) -> school_cleared on final member
+      const pA = makeFakeEnemy(12, 'a', 260);
+      pA.archetype = 'piranha';
+      pA.schoolId = 77;
+      pA.onPlateCompleted = () => ({
+        destroyed: true,
+        newWord: '',
+        knockbackAppliedPx: 0,
+        zapperGainPct: 2,
+        scoreMultiplier: 1,
+      });
+      const pB = makeFakeEnemy(13, 'b', 280);
+      pB.archetype = 'piranha';
+      pB.schoolId = 77;
+      pB.onPlateCompleted = () => ({
+        destroyed: true,
+        newWord: '',
+        knockbackAppliedPx: 0,
+        zapperGainPct: 2,
+        scoreMultiplier: 1,
+      });
+
+      const scene = setupGameScene([hammerhead, jelly, pA, pB]);
+      (scene as unknown as { schoolTracker: { registerSchool: (id: number, n: number) => void } })
+        .schoolTracker.registerSchool(77, 2);
+
+      for (const ch of 'reef') sendKey(scene, key(ch));
+      expect(emitted).toContain('armor_break');
+
+      for (const ch of 'kelp') sendKey(scene, key(ch));
+      expect(emitted).toContain('word_zap');
+
+      for (const ch of 'glow') sendKey(scene, key(ch));
+      expect(emitted).toContain('jellyfish_zap');
+
+      sendKey(scene, key('a'));
+      expect(emitted).not.toContain('school_cleared');
+      sendKey(scene, key('b'));
+      expect(emitted).toContain('school_cleared');
+
+      // 4. Zapper clearing a piranha school also emits school_cleared
+      emitted.length = 0;
+      const zP = makeFakeEnemy(14, 'c', 250);
+      zP.archetype = 'piranha';
+      zP.schoolId = 88;
+      scene.getEnemiesForTest().push(zP);
+      (scene as unknown as { schoolTracker: { registerSchool: (id: number, n: number) => void } })
+        .schoolTracker.registerSchool(88, 1);
+      setZapperCharge(scene, 100);
+      sendKey(scene, key(' '));
+      expect(emitted).toContain('zapper_discharge');
+      expect(emitted).toContain('school_cleared');
+    } finally {
+      eventBus.off('audio:sfx', onSfx);
+    }
   });
 });
 

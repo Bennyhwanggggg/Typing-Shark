@@ -1,3 +1,24 @@
+export type AudioSfxName =
+  | 'key_match'
+  | 'key_miss'
+  | 'backspace'
+  | 'word_zap'
+  | 'armor_break'
+  | 'zapper_discharge'
+  | 'school_cleared'
+  | 'jellyfish_zap'
+  | 'diver_wounded'
+  | 'diver_hit'
+  | 'dive_deeper'
+  | 'wave_descent'
+  | 'boss_intro'
+  | 'torpedo_launch'
+  | 'torpedo_deflect'
+  | 'boss_impact'
+  | 'level_win'
+  | 'champion'
+  | 'game_over';
+
 export type GameEvents = {
   'match:scoreChanged': {
     score: number;
@@ -12,6 +33,8 @@ export type GameEvents = {
   'match:ended': { won: boolean; score: number; wpm: number; accuracy: number };
   /** Boss encounter: current boss health as a 0–100 percentage. */
   'boss:hpChanged': { hpPct: number };
+  /** Decoupled procedural Web Audio SFX trigger from Phaser scenes or UI transitions. */
+  'audio:sfx': { sfx: AudioSfxName; typedLength?: number };
 };
 
 type Handler<T> = (payload: T) => void;

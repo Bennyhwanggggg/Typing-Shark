@@ -18,6 +18,8 @@ export interface PlateCompletionResult {
 export interface Enemy extends Targetable {
   type: 'shark' | 'piranha';
   archetype?: CreatureArchetypeKey;
+  /** Optional registered sprite texture key (e.g. `'jellyfish'`, `'shark_tiger'`). */
+  spriteKey?: string;
   /** Sequential armor word plates (length 1..3). `word` always equals `wordsQueue[plateIndex]`. */
   wordsQueue?: readonly string[];
   plateIndex?: number;

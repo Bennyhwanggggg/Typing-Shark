@@ -33,6 +33,7 @@ vi.mock('../state/runStore', async (importOriginal) => {
 });
 
 import { getLevels, getLevel } from '../net/api';
+import { AUDIO_STORAGE_KEY, DEFAULT_MASTER_VOLUME, useAudioStore } from '../state/audioStore';
 import type { LevelSummary } from '../types/dto';
 
 const mockSummaries: LevelSummary[] = [
@@ -49,6 +50,8 @@ afterEach(async () => {
 
 describe('<Menu />', () => {
   beforeEach(async () => {
+    window.localStorage.removeItem(AUDIO_STORAGE_KEY);
+    useAudioStore.setState({ muted: false, masterVolume: DEFAULT_MASTER_VOLUME });
     await leaderboardService.clear();
     vi.mocked(getLevels).mockResolvedValue(mockSummaries);
     vi.mocked(getLevel).mockResolvedValue({
@@ -137,5 +140,16 @@ describe('<Menu />', () => {
     expect(screen.getByText('72.5')).toBeInTheDocument();
     expect(screen.getByText('96.4%')).toBeInTheDocument();
     expect(screen.getByText('Lv 8')).toBeInTheDocument();
+  });
+
+  it('toggles Menu sound button and persists muted preference', async () => {
+    const { Menu } = await import('./Menu');
+    render(<Menu onPlay={vi.fn()} />);
+
+    const toggle = screen.getByTestId('menu-mute-toggle');
+    expect(toggle).toHaveTextContent('🔊 Sound On');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveTextContent('🔇 Muted');
+    expect(useAudioStore.getState().muted).toBe(true);
   });
 });

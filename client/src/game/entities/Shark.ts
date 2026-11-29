@@ -51,6 +51,7 @@ export function createShark(
     word,
     x: spawnX,
     type: 'shark',
+    spriteKey: speciesKey,
     speed,
     visual: container,
     highlightedLength: 0,
