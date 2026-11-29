@@ -14,8 +14,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 import { runLevelingWavesE2E } from './leveling-waves.e2e.mjs';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -58,11 +58,7 @@ function startStaticServer(rootDir) {
 }
 
 async function launchBrowser() {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 function assert(condition, message) {

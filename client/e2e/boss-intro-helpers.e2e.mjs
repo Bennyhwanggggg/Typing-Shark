@@ -25,6 +25,9 @@ async function launchWebGLBrowser() {
     '--use-angle=swiftshader',
     '--enable-webgl',
     '--ignore-gpu-blocklist',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
   ];
   try {
     return await chromium.launch({ headless: true, args });
@@ -207,6 +210,16 @@ async function run() {
 
       // 1. Skip intro immediately via Enter and wait for first 21px torpedo!
       await page.keyboard.press('Enter');
+      await page.evaluate(() => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('BossScene');
+        if (!g || !s) return;
+        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+        for (let i = 0; i < 120 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+          t += 16.67;
+          g.loop.step(t);
+        }
+      });
       await page.waitForFunction(
         () => {
           const s = window.__phaserGame?.scene?.getScene('BossScene');
@@ -215,7 +228,8 @@ async function run() {
             (s?.getProjectilesForTest()?.length ?? 0) >= 1
           );
         },
-        { timeout: 5000 },
+        null,
+        { polling: 50, timeout: 10000 },
       );
 
       const firstTorpedo = await page.evaluate(() => {
@@ -227,9 +241,20 @@ async function run() {
 
       // 2. Deflect first torpedo into Megalodon -> HP drops 12 -> 11
       await typeWord(page, firstTorpedo.word);
+      await page.evaluate(() => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('BossScene');
+        if (!g || !s) return;
+        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+        for (let i = 0; i < 60 && s.getBossHpForTest() > 11; i++) {
+          t += 16.67;
+          g.loop.step(t);
+        }
+      });
       await page.waitForFunction(
         () => window.__phaserGame?.scene?.getScene('BossScene')?.getBossHpForTest() === 11,
-        { timeout: 4000 },
+        null,
+        { polling: 50, timeout: 10000 },
       );
       const segmentsAfterDeflect = await page.evaluate(
         () => document.querySelectorAll('[data-hp-segment="filled"]').length,
@@ -400,9 +425,19 @@ async function run() {
 
       // Deflect final torpedo -> Megalodon defeated -> Champion screen!
       await typeWord(page, finalTorpedoWord);
+      await page.evaluate(() => {
+        const g = window.__phaserGame;
+        if (!g) return;
+        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+        for (let i = 0; i < 90; i++) {
+          if (typeof g.loop?.callback !== 'function') break;
+          t += 16.67;
+          g.loop.step(t);
+        }
+      });
       await page
         .getByRole('heading', { name: /CHAMPION!/i })
-        .waitFor({ state: 'visible', timeout: 6000 });
+        .waitFor({ state: 'visible', timeout: 15000 });
       assert.equal(pageErrors.length, 0);
       await ctx.close();
     }

@@ -29,7 +29,10 @@ const SUITES = [
   'e2e/visual-scale-legibility.e2e.mjs',
 ];
 
-const defaultConcurrency = Math.max(1, Math.min(4, os.availableParallelism?.() ?? os.cpus().length));
+const cpuCount = os.availableParallelism?.() ?? os.cpus().length;
+// Each SwiftShader WebGL Chromium instance uses ~2 CPU cores; run 1 at a time on
+// 2-vCPU CI VMs to prevent GPU/compositor starvation, and up to 4 on larger hosts.
+const defaultConcurrency = cpuCount <= 2 ? 1 : Math.min(4, Math.floor(cpuCount / 2));
 const concurrency = Math.max(
   1,
   Number.parseInt(process.env.E2E_CONCURRENCY ?? String(defaultConcurrency), 10) || defaultConcurrency,
