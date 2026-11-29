@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
 - [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
 - [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0011-smoother-tweens`](../change_log/0011-smoother-tweens/change_summary.md) — 0011 — Smoother sprite tweens
 - [`0010-fix-replay-instant-win`](../change_log/0010-fix-replay-instant-win/change_summary.md) — 0010 — Fix replay insta-win bug
 - [`0009-sprite-flip-and-word-list-expansion`](../change_log/0009-sprite-flip-and-word-list-expansion/change_summary.md) — 0009 — Sprite flip & word-list expansion
-- [`0008-fullscreen-canvas`](../change_log/0008-fullscreen-canvas/change_summary.md) — 0008 — Fullscreen game canvas
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+412e07e  2026-11-29  Merge pull request #20 from Bennyhwanggggg/cursor/static-ts-catalog-migration-eca6
+09a7b16  2026-11-29  feat(catalog): migrate 30-level catalog to static TypeScript and remove Spring Boot server
+05ebb97  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 8faa23f  2026-11-29  Merge pull request #19 from Bennyhwanggggg/cursor/multi-word-prefix-matching-706c
 8419e60  2026-11-29  feat(gameplay): implement multi-word prefix matching across active targets
 5c08e13  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
@@ -54,7 +57,4 @@ b133b37  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 37cbbc3  2026-07-17  boss impl
 d68547f  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 8b7f22e  2026-07-17  Merge pull request #16 from Bennyhwanggggg/harness/agent-engineering-setup
-9b69353  2026-07-17  setup dev server
-a248cc7  2026-07-17  Game polish: sprite/word variety, fluid FX, smoother curve, final boss
-510e51e  2026-07-16  Add agent harness (context, guidelines, verify, recent-changes automation)
 ```
