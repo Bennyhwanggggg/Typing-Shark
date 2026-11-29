@@ -26,7 +26,7 @@ import { eventBus, type AudioSfxName } from '../eventBus';
 import { TypingSystem } from '../systems/TypingSystem';
 import type { Targetable } from '../systems/TypingSystem';
 import { hasPrefixCollision, pickUniqueSchoolLetters } from '../systems/SpawnSystem';
-import { ScoringSystem } from '../systems/ScoringSystem';
+import { ScoringSystem, calculateStageMastery } from '../systems/ScoringSystem';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
 import type { Enemy, PlateCompletionResult } from '../entities/Enemy';
@@ -677,6 +677,7 @@ export class BossScene extends Phaser.Scene {
 
   private startTime = -1;
   private battleStartTime = -1;
+  private battleEndedAt = -1;
   private paused = false;
   private pausedAt = -1;
   private lastScoreEmit = 0;
@@ -719,6 +720,7 @@ export class BossScene extends Phaser.Scene {
     // R1: never capture this.time.now in create(); rebase on first update() tick.
     this.startTime = -1;
     this.battleStartTime = -1;
+    this.battleEndedAt = -1;
     this.paused = false;
     this.pausedAt = -1;
     if (this.time) this.time.paused = false;
@@ -998,7 +1000,6 @@ export class BossScene extends Phaser.Scene {
     const now = this.time.now;
     if (this.startTime === -1) {
       this.startTime = now;
-      this.scoringSystem.start(now);
       this.lastScoreEmit = now;
     }
 
@@ -2166,7 +2167,9 @@ export class BossScene extends Phaser.Scene {
     if (this.gameEnded) return;
     this.phase = 'defeated';
     this.gameEnded = true;
+    this.battleEndedAt = this.time?.now ?? 0;
     this.input.keyboard?.off('keydown', this.onKey, this);
+    this.emitScore();
 
     // Vaporize all remaining torpedoes and escort creatures in a victory shockwave
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -2290,10 +2293,12 @@ export class BossScene extends Phaser.Scene {
       if (this.startTime !== -1 && pauseDur > 0) {
         this.startTime += pauseDur;
         this.lastScoreEmit += pauseDur;
-        this.scoringSystem.startTime += pauseDur;
       }
       if (this.battleStartTime !== -1 && pauseDur > 0) {
         this.battleStartTime += pauseDur;
+        if (this.scoringSystem.startTime >= 0) {
+          this.scoringSystem.startTime += pauseDur;
+        }
       }
       this.pausedAt = -1;
       if (this.time) this.time.paused = false;
@@ -2350,7 +2355,11 @@ export class BossScene extends Phaser.Scene {
 
   private emitScore(): void {
     const effectiveNow =
-      this.paused && this.pausedAt >= 0 ? this.pausedAt : this.time.now;
+      this.battleEndedAt >= 0
+        ? this.battleEndedAt
+        : this.paused && this.pausedAt >= 0
+          ? this.pausedAt
+          : (this.time?.now ?? 0);
     eventBus.emit('match:scoreChanged', this.scoringSystem.snapshot(effectiveNow));
   }
 
@@ -2358,12 +2367,38 @@ export class BossScene extends Phaser.Scene {
     if (this.gameEnded && !won) return;
     this.gameEnded = true;
     this.input.keyboard?.off('keydown', this.onKey, this);
-    const snap = this.scoringSystem.snapshot(this.time.now);
+    const endNow = this.battleEndedAt >= 0 ? this.battleEndedAt : (this.time?.now ?? 0);
+    const snap = this.scoringSystem.snapshot(endNow);
+    if (won) {
+      const mastery = calculateStageMastery({
+        combatScore: snap.score,
+        clearTimeSec: snap.clearTimeSec,
+        accuracy: snap.accuracy,
+        charsTyped: this.scoringSystem.charsTyped,
+        livesRemaining: this.lives,
+        levelNumber: 30,
+        isBoss: true,
+      });
+      eventBus.emit('match:ended', {
+        won: true,
+        score: mastery.totalScore,
+        clearTimeSec: snap.clearTimeSec,
+        accuracy: snap.accuracy,
+        charsCorrect: this.scoringSystem.charsCorrect,
+        charsTyped: this.scoringSystem.charsTyped,
+        livesRemaining: this.lives,
+        mastery,
+      });
+      return;
+    }
     eventBus.emit('match:ended', {
-      won,
+      won: false,
       score: snap.score,
-      wpm: snap.wpm,
+      clearTimeSec: snap.clearTimeSec,
       accuracy: snap.accuracy,
+      charsCorrect: this.scoringSystem.charsCorrect,
+      charsTyped: this.scoringSystem.charsTyped,
+      livesRemaining: this.lives,
     });
   }
 

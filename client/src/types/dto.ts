@@ -15,14 +15,37 @@ export interface VariantWeights {
   piranha: number;
 }
 
+export interface LevelStarTargets {
+  levelNumber: number;
+  /** Unavoidable WaveDirector / Boss phase spawn + breather floor (seconds). */
+  spawnFloorSec: number;
+  /** Maximum clear time (seconds, inclusive) required for 3-Star mastery. */
+  threeStarMaxClearSec: number;
+  /** Maximum clear time (seconds, inclusive) required for 2-Star mastery. */
+  twoStarMaxClearSec: number;
+  /** Minimum precision / accuracy [0, 1] required for 3-Star mastery. */
+  threeStarMinAccuracy: number;
+  /** Minimum precision / accuracy [0, 1] required for 2-Star mastery. */
+  twoStarMinAccuracy: number;
+}
+
 export interface StageMasteryBreakdown {
   combatScore: number;
   accuracyBonus: number;
   accuracyTier: 'flawless' | 'precision' | 'none';
-  wpmBonus: number;
+  timeBonus: number;
   totalScore: number;
   stars: 1 | 2 | 3;
-  targetWpm: number;
+  clearTimeSec: number;
+  accuracy: number;
+  threeStarMaxClearSec: number;
+  twoStarMaxClearSec: number;
+  threeStarMinAccuracy: number;
+  twoStarMinAccuracy: number;
+  metThreeStarTime: boolean;
+  metThreeStarAccuracy: boolean;
+  metTwoStarTime: boolean;
+  metTwoStarAccuracy: boolean;
   livesRemaining: number;
 }
 

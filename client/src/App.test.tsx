@@ -18,9 +18,14 @@ vi.mock('phaser', () => ({
   },
 }));
 
-// Mock the PhaserGame component so the playing screen doesn't try to
-// instantiate a real Phaser.Game inside jsdom.
-let latestCapturedOnEnd: ((r: { won: boolean; score: number; wpm: number; accuracy: number }) => void) | null = null;
+type MockEndResult = {
+  won: boolean;
+  score: number;
+  clearTimeSec: number;
+  accuracy: number;
+};
+
+let latestCapturedOnEnd: ((r: MockEndResult) => void) | null = null;
 vi.mock('./game/PhaserGame', () => ({
   PhaserGame: ({
     level,
@@ -29,7 +34,7 @@ vi.mock('./game/PhaserGame', () => ({
   }: {
     level: { id: string; name: string };
     active?: boolean;
-    onEnd: (r: { won: boolean; score: number; wpm: number; accuracy: number }) => void;
+    onEnd: (r: MockEndResult) => void;
   }) => {
     latestCapturedOnEnd = onEnd;
     if (active === false) {
@@ -37,10 +42,10 @@ vi.mock('./game/PhaserGame', () => ({
     }
     return (
       <div data-testid="phaser-active" data-level={level.id}>
-        <button onClick={() => onEnd({ won: true, score: 500, wpm: 60, accuracy: 0.95 })}>
+        <button onClick={() => onEnd({ won: true, score: 500, clearTimeSec: 18.2, accuracy: 0.96 })}>
           Trigger Win
         </button>
-        <button onClick={() => onEnd({ won: false, score: 100, wpm: 30, accuracy: 0.7 })}>
+        <button onClick={() => onEnd({ won: false, score: 100, clearTimeSec: 27.5, accuracy: 0.7 })}>
           Trigger Lose
         </button>
       </div>
@@ -49,9 +54,9 @@ vi.mock('./game/PhaserGame', () => ({
 }));
 
 vi.mock('./game/BossGame', () => ({
-  BossGame: ({ onEnd }: { onEnd: (r: { won: boolean; score: number; wpm: number; accuracy: number }) => void }) => (
+  BossGame: ({ onEnd }: { onEnd: (r: MockEndResult) => void }) => (
     <div data-testid="boss-game-active">
-      <button onClick={() => onEnd({ won: true, score: 1200, wpm: 80, accuracy: 0.98 })}>
+      <button onClick={() => onEnd({ won: true, score: 1200, clearTimeSec: 29.4, accuracy: 0.98 })}>
         Trigger Boss Win
       </button>
     </div>
@@ -81,9 +86,9 @@ describe('<App /> smoke render', () => {
     });
   });
 
-  it('renders the menu with "New Run", all 30 static levels, and no "Ping server" button', async () => {
+  it('renders the menu with "New Run", all 30 static levels, and no "Ping server" or WPM text', async () => {
     const { App } = await import('./App');
-    render(<App />);
+    const { container } = render(<App />);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /new run/i })).toBeInTheDocument(),
     );
@@ -92,6 +97,7 @@ describe('<App /> smoke render', () => {
     );
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /high scores/i })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('shows the unsupported-device overlay on coarse-pointer devices', async () => {
@@ -114,7 +120,7 @@ describe('<App /> smoke render', () => {
   });
 });
 
-describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flow', () => {
+describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run leaderboard flow', () => {
   beforeEach(async () => {
     await leaderboardService.clear();
     useRunStore.getState().startRun();
@@ -131,9 +137,9 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     });
   });
 
-  it('navigates to win screen (not gameover) when result.won = true', async () => {
+  it('navigates to win screen with Clear Time + ★★★ Mastery (and zero WPM) when result.won = true', async () => {
     const { App } = await import('./App');
-    render(<App />);
+    const { container } = render(<App />);
 
     await waitFor(() =>
       expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
@@ -148,12 +154,15 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/you pass level/i),
     );
+    expect(screen.getByTestId('win-stars')).toHaveTextContent('★★★');
+    expect(screen.getAllByText('0:18.2').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/game over/i)).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('navigates to gameover screen when result.won = false', async () => {
     const { App } = await import('./App');
-    render(<App />);
+    const { container } = render(<App />);
 
     await waitFor(() =>
       expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
@@ -168,14 +177,15 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     await waitFor(() =>
       expect(screen.getByText(/game over/i)).toBeInTheDocument(),
     );
+    expect(screen.getByText(/Survival Time: 0:27\.5/)).toBeInTheDocument();
     expect(screen.queryByText(/you pass level/i)).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('shows "DIVING DEEPER..." transition on Next Level (skippable via Enter/Space/click) and upserts L1 -> L2 -> L3 into 1 leaderboard row', async () => {
     const { App } = await import('./App');
     render(<App />);
 
-    // Start Run 1: Level 1 Win (+500)
     await waitFor(() =>
       expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
     );
@@ -185,7 +195,6 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     );
     await userEvent.click(screen.getByRole('button', { name: /trigger win/i }));
 
-    // Click Next Level -> shows "DIVING DEEPER..." (15m -> 35m), skip via Enter -> Level 2 Win (+500 -> 1000)
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /next level/i })).toBeInTheDocument(),
     );
@@ -202,7 +211,6 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     );
     await userEvent.click(screen.getByRole('button', { name: /trigger win/i }));
 
-    // Advance to Level 3 (skip dive via click) and Game Over (+100 -> 1100 total, maxLevel 3)
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /next level/i })).toBeInTheDocument(),
     );
@@ -225,8 +233,8 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     expect(afterRun1).toHaveLength(1);
     expect(afterRun1[0].score).toBe(1100);
     expect(afterRun1[0].maxLevel).toBe(3);
+    expect(afterRun1[0].clearTimeSec).toBeCloseTo(63.9, 1);
 
-    // Return to Main Menu (resets run & mints a new runId) and click New Run + play Level 1
     await userEvent.click(screen.getByRole('button', { name: /main menu/i }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /new run/i })).toBeInTheDocument(),
@@ -244,16 +252,15 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     expect(afterRun2.map((r) => r.score)).toEqual([1100, 500]);
   });
 
-  it('transitions from Level 30 WinScreen -> "DESCENDING TO THE OCEAN FLOOR..." -> BossGame', async () => {
+  it('transitions from Level 30 WinScreen -> BossGame -> Boss Champion with ★★★ Boss Mastery and Clear Time', async () => {
     const { App } = await import('./App');
-    // Unlock all 30 levels in runStore so Level 30 can be launched directly
     for (let lv = 1; lv < 30; lv++) {
       useRunStore.getState().setLevelIndex(lv);
-      useRunStore.getState().recordLevelWin(100, 50, 50, 50);
+      useRunStore.getState().recordLevelWin(100, 35, 50, 50);
     }
     useRunStore.getState().setLevelIndex(30);
 
-    render(<App />);
+    const { container } = render(<App />);
     await waitFor(() =>
       expect(screen.getByTitle('Twilight Trench 10')).toBeInTheDocument(),
     );
@@ -264,23 +271,30 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     );
     await userEvent.click(screen.getByRole('button', { name: /trigger win/i }));
 
-    // Level 30 WinScreen appears with Descend to Ocean Floor CTA
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/you pass level 30/i),
     );
     const descendBtn = screen.getByRole('button', { name: /descend to ocean floor/i });
     await userEvent.click(descendBtn);
 
-    // Boss dive transition mounts
     await waitFor(() =>
       expect(screen.getByText(/descending to the ocean floor/i)).toBeInTheDocument(),
     );
     await userEvent.keyboard(' ');
 
-    // Enters BossGame
     await waitFor(() =>
       expect(screen.getByTestId('boss-game-active')).toBeInTheDocument(),
     );
+
+    await userEvent.click(screen.getByRole('button', { name: /trigger boss win/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /champion/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('boss-stars')).toHaveTextContent('★★★');
+    expect(screen.getByText('Boss Clear Time')).toBeInTheDocument();
+    expect(screen.getByText('0:29.4')).toBeInTheDocument();
+    expect(screen.getByText('98.0%')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('does not inflate cumulative run score when replaying an already-cleared level', async () => {
@@ -292,13 +306,11 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     );
     await userEvent.click(screen.getByTitle('Surface Shallows 1'));
 
-    // Win Level 1 (+500)
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /trigger win/i })).toBeInTheDocument(),
     );
     await userEvent.click(screen.getByRole('button', { name: /trigger win/i }));
 
-    // Click "Play Again" on Level 1 and win with the same 500 score
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /play again/i })).toBeInTheDocument(),
     );
@@ -328,7 +340,6 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     const staleOnEnd = latestCapturedOnEnd;
     expect(staleOnEnd).not.toBeNull();
 
-    // Quit mid-level back to Menu
     await userEvent.click(screen.getByRole('button', { name: /quit/i }));
 
     await waitFor(() =>
@@ -336,8 +347,7 @@ describe('<App /> win/lose, DiveTransition, & single-row-per-run leaderboard flo
     );
     expect(screen.queryByRole('button', { name: /trigger lose/i })).not.toBeInTheDocument();
 
-    // Even if a stale callback fires after quitting, Menu stays active and 0 phantom runs are saved
-    staleOnEnd?.({ won: false, score: 0, wpm: 0, accuracy: 0 });
+    staleOnEnd?.({ won: false, score: 0, clearTimeSec: 0, accuracy: 0 });
     expect(screen.queryByText(/game over/i)).not.toBeInTheDocument();
     expect(await leaderboardService.getTopRuns(10)).toHaveLength(0);
   });

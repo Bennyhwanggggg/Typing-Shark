@@ -4,8 +4,21 @@ import { BOSS_MAX_HP, BossScene, getBossHpTier } from './scenes/BossScene';
 import { eventBus } from './eventBus';
 import { useMatchStore } from '../state/matchStore';
 
+import type { StageMasteryBreakdown } from '../types/dto';
+
+interface BossEndPayload {
+  won: boolean;
+  score: number;
+  clearTimeSec: number;
+  accuracy: number;
+  charsCorrect?: number;
+  charsTyped?: number;
+  livesRemaining?: number;
+  mastery?: StageMasteryBreakdown;
+}
+
 interface BossGameProps {
-  onEnd: (result: { won: boolean; score: number; wpm: number; accuracy: number }) => void;
+  onEnd: (result: BossEndPayload) => void;
 }
 
 export function BossGame({ onEnd }: BossGameProps) {
@@ -40,7 +53,7 @@ export function BossGame({ onEnd }: BossGameProps) {
 
     const onScore = (p: {
       score: number;
-      wpm: number;
+      clearTimeSec: number;
       accuracy: number;
       combo: number;
       multiplier: number;
@@ -48,7 +61,7 @@ export function BossGame({ onEnd }: BossGameProps) {
     const onLives = (p: { lives: number }) => setLives(p.lives);
     const onHp = (p: { hpPct: number }) => setHpPct(p.hpPct);
     const onPaused = (p: { paused: boolean }) => setPaused(p.paused);
-    const onEnded = (p: { won: boolean; score: number; wpm: number; accuracy: number }) => {
+    const onEnded = (p: BossEndPayload) => {
       end(p.won);
       onEndRef.current(p);
     };

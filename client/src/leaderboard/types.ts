@@ -9,9 +9,12 @@ export interface LeaderboardEntry {
   playerName?: string;
   /** Cumulative run score (best per-level sum, immune to level-replay farming). */
   score: number;
-  /** Best net WPM achieved during the run. */
-  wpm: number;
-  /** Run accuracy in [0, 1]. */
+  /**
+   * Cumulative clear time in seconds across the run (`undefined` only when
+   * loading pre-existing legacy `localStorage` rows saved prior to Clear Time).
+   */
+  clearTimeSec?: number;
+  /** Run precision / accuracy in [0, 1]. */
   accuracy: number;
   /** Highest Adventure level reached in the run (1..30). */
   maxLevel: number;
@@ -25,7 +28,7 @@ export interface NewLeaderboardEntry {
   runId?: string;
   playerName?: string;
   score: number;
-  wpm: number;
+  clearTimeSec?: number;
   accuracy: number;
   maxLevel: number;
   defeatedBoss?: boolean;

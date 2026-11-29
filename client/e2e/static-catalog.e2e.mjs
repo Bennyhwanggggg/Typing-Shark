@@ -114,22 +114,34 @@ async function main() {
     await page.waitForSelector('.hud');
     const hudText = await page.locator('.hud').innerText();
     assert(hudText.includes('Run Score:'), `HUD should display Run Score during gameplay, got: ${hudText}`);
+    assert(hudText.includes('Time:'), `HUD should display Time during gameplay, got: ${hudText}`);
+    assert(!/\bwpm\b/i.test(hudText), `HUD must not display WPM, got: ${hudText}`);
 
     await page.click('button:has-text("Quit")');
     await page.waitForSelector('button[title="Surface Shallows 1"]');
 
-    // 3. Seed localStorage leaderboard & verify persistence across reload
+    // 3. Seed both a legacy pre-Clear-Time localStorage entry and a new Clear-Time entry & verify persistence across reload
     await page.evaluate(() => {
       localStorage.setItem(
         'typing_shark_leaderboard_v1',
         JSON.stringify([
           {
-            runId: 'e2e-run-1',
+            runId: 'e2e-legacy-run',
             playerName: 'Diver',
             score: 1850,
             wpm: 76.4,
             accuracy: 0.972,
             maxLevel: 12,
+            defeatedBoss: false,
+            date: '2026-11-28T00:00:00.000Z',
+          },
+          {
+            runId: 'e2e-new-run',
+            playerName: 'Diver',
+            score: 2150,
+            clearTimeSec: 142.3,
+            accuracy: 0.985,
+            maxLevel: 14,
             defeatedBoss: false,
             date: '2026-11-29T00:00:00.000Z',
           },
@@ -139,7 +151,14 @@ async function main() {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('table[aria-label="High Scores"]');
     const tableText = await page.locator('table[aria-label="High Scores"]').innerText();
-    assert(tableText.includes('1850') && tableText.includes('Lv 12'), 'Leaderboard row should render after reload');
+    assert(
+      tableText.includes('2150') &&
+        tableText.includes('2:22.3') &&
+        tableText.includes('1850') &&
+        tableText.includes('Lv 12') &&
+        !/\bwpm\b/i.test(tableText),
+      `Leaderboard rows (including legacy row) should render Clear Time & Acc without WPM, got: ${tableText}`,
+    );
 
     assert(failedApiCalls.length === 0, `Expected zero /api or /ws requests, saw: ${failedApiCalls.join(', ')}`);
     assert(pageErrors.length === 0, `Unexpected page errors: ${pageErrors.join('; ')}`);

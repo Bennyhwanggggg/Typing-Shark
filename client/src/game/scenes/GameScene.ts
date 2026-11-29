@@ -258,15 +258,6 @@ export class GameScene extends Phaser.Scene {
     const dtSec = clampDeltaSec(delta);
     const clampedDeltaMs = dtSec * 1000;
 
-    // Do not penalize player WPM during empty-ocean wave/Diver-Descent breathers
-    // when zero targets are on screen to type.
-    if (this.enemies.length === 0 && this.scoringSystem.charsTyped > 0) {
-      this.scoringSystem.startTime = Math.min(
-        now,
-        this.scoringSystem.startTime + clampedDeltaMs,
-      );
-    }
-
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
     stepCombatFx(this, dtSec);
@@ -465,14 +456,6 @@ export class GameScene extends Phaser.Scene {
 
   private handleLetter(letter: string): void {
     const result = this.typingSystem.pressLetter(letter, this.enemies);
-
-    if (
-      result.kind !== 'noop' &&
-      this.scoringSystem.charsTyped === 0 &&
-      this.startTime >= 0
-    ) {
-      this.scoringSystem.startTime = this.time.now;
-    }
 
     switch (result.kind) {
       case 'match': {
@@ -977,7 +960,9 @@ export class GameScene extends Phaser.Scene {
       if (this.startTime !== -1 && pauseDuration > 0) {
         this.startTime += pauseDuration;
         this.lastScoreEmit += pauseDuration;
-        this.scoringSystem.startTime += pauseDuration;
+        if (this.scoringSystem.startTime >= 0) {
+          this.scoringSystem.startTime += pauseDuration;
+        }
       }
       this.pausedAt = -1;
       if (this.time) this.time.paused = false;
@@ -998,7 +983,7 @@ export class GameScene extends Phaser.Scene {
     if (won) {
       const mastery = calculateStageMastery({
         combatScore: snap.score,
-        wpm: snap.wpm,
+        clearTimeSec: snap.clearTimeSec,
         accuracy: snap.accuracy,
         charsTyped: this.scoringSystem.charsTyped,
         livesRemaining: this.lives,
@@ -1007,8 +992,10 @@ export class GameScene extends Phaser.Scene {
       eventBus.emit('match:ended', {
         won: true,
         score: mastery.totalScore,
-        wpm: snap.wpm,
+        clearTimeSec: snap.clearTimeSec,
         accuracy: snap.accuracy,
+        charsCorrect: this.scoringSystem.charsCorrect,
+        charsTyped: this.scoringSystem.charsTyped,
         livesRemaining: this.lives,
         mastery,
       });
@@ -1018,8 +1005,10 @@ export class GameScene extends Phaser.Scene {
     eventBus.emit('match:ended', {
       won: false,
       score: snap.score,
-      wpm: snap.wpm,
+      clearTimeSec: snap.clearTimeSec,
       accuracy: snap.accuracy,
+      charsCorrect: this.scoringSystem.charsCorrect,
+      charsTyped: this.scoringSystem.charsTyped,
       livesRemaining: this.lives,
     });
   }

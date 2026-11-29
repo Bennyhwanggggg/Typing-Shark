@@ -16,7 +16,6 @@ export interface ZoneProfile {
   zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
   zoneName: string;
   depthRangeMeters: readonly [number, number];
-  targetWpmRange: readonly [number, number];
   unlockedCreatures: readonly CreatureArchetypeKey[];
 }
 
@@ -55,7 +54,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 1,
     zoneName: 'Surface Shallows',
     depthRangeMeters: Object.freeze([0, 15] as const),
-    targetWpmRange: Object.freeze([12, 24] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -66,7 +64,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 2,
     zoneName: 'Coral Gardens',
     depthRangeMeters: Object.freeze([15, 40] as const),
-    targetWpmRange: Object.freeze([25, 40] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -79,7 +76,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 3,
     zoneName: 'Kelp Forest',
     depthRangeMeters: Object.freeze([40, 80] as const),
-    targetWpmRange: Object.freeze([40, 55] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -93,7 +89,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 4,
     zoneName: 'Twilight Drop-off',
     depthRangeMeters: Object.freeze([80, 200] as const),
-    targetWpmRange: Object.freeze([55, 70] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -108,7 +103,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 5,
     zoneName: 'Midnight Abyss',
     depthRangeMeters: Object.freeze([200, 1000] as const),
-    targetWpmRange: Object.freeze([70, 90] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -124,7 +118,6 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 6,
     zoneName: 'Hadal Trench',
     depthRangeMeters: Object.freeze([1000, 4000] as const),
-    targetWpmRange: Object.freeze([90, 110] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -180,18 +173,6 @@ export function computeLevelDepthMeters(
   const spanPerLevel = (maxD - minD) / 5;
   const startDepth = minD + subIdx * spanPerLevel;
   return Math.round(startDepth + clampedProg * spanPerLevel);
-}
-
-/**
- * Returns the designed Target WPM for `levelNumber` (`1..30`) interpolated
- * across its Depth Zone's `targetWpmRange` (used for 2★ and 3★ mastery ratings).
- */
-export function getTargetWpmForLevel(levelNumber: number): number {
-  const clampedLv = Math.min(30, Math.max(1, Math.floor(levelNumber)));
-  const zone = getZoneProfileForLevel(clampedLv);
-  const [minWpm, maxWpm] = zone.targetWpmRange;
-  const subFrac = ((clampedLv - 1) % 5) / 4; // 0, 0.25, 0.5, 0.75, 1.0
-  return Math.round(minWpm + subFrac * (maxWpm - minWpm));
 }
 
 export function getAllowedCreaturesForLevel(

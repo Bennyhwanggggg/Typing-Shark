@@ -700,8 +700,14 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
   });
 
   it('freezes all phases on Escape pause, deduplicates R5 KeyboardEvents, defeats Megalodon at 0 HP, and cleans up on SHUTDOWN', () => {
-    const endedEvents: Array<{ won: boolean; score: number }> = [];
-    const onEnded = (p: { won: boolean; score: number }) => endedEvents.push(p);
+    const endedEvents: Array<{
+      won: boolean;
+      score: number;
+      clearTimeSec: number;
+      accuracy: number;
+      mastery?: { stars: 1 | 2 | 3 };
+    }> = [];
+    const onEnded = (p: (typeof endedEvents)[number]) => endedEvents.push(p);
     eventBus.on('match:ended', onEnded);
 
     try {
@@ -747,6 +753,10 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       h.step(1400);
       expect(endedEvents).toHaveLength(1);
       expect(endedEvents[0].won).toBe(true);
+      expect(endedEvents[0].clearTimeSec).toBeCloseTo(0.7, 1); // frozen at defeatBoss(), excludes 1.3s victory explosion
+      expect(endedEvents[0].accuracy).toBe(1);
+      expect(endedEvents[0].mastery?.stars).toBe(3);
+      expect('wpm' in endedEvents[0]).toBe(false);
 
       // Trigger SHUTDOWN cleanup
       h.triggerShutdown();

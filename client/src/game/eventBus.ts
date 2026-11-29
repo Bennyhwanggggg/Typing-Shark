@@ -34,7 +34,8 @@ export function extractAudioSfxName(payload: AudioSfxPayload): AudioSfxName {
 export type GameEvents = {
   'match:scoreChanged': {
     score: number;
-    wpm: number;
+    elapsedMs?: number;
+    clearTimeSec: number;
     accuracy: number;
     combo: number;
     multiplier: number;
@@ -55,8 +56,10 @@ export type GameEvents = {
   'match:ended': {
     won: boolean;
     score: number;
-    wpm: number;
+    clearTimeSec: number;
     accuracy: number;
+    charsCorrect?: number;
+    charsTyped?: number;
     livesRemaining?: number;
     mastery?: StageMasteryBreakdown;
   };

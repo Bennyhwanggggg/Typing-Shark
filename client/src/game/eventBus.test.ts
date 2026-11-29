@@ -5,9 +5,21 @@ describe('eventBus', () => {
   it('calls registered listener with correct payload', () => {
     const handler = vi.fn();
     eventBus.on('match:scoreChanged', handler);
-    eventBus.emit('match:scoreChanged', { score: 42, wpm: 30, accuracy: 0.95, combo: 0, multiplier: 1 });
+    eventBus.emit('match:scoreChanged', {
+      score: 42,
+      clearTimeSec: 12.4,
+      accuracy: 0.95,
+      combo: 0,
+      multiplier: 1,
+    });
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith({ score: 42, wpm: 30, accuracy: 0.95, combo: 0, multiplier: 1 });
+    expect(handler).toHaveBeenCalledWith({
+      score: 42,
+      clearTimeSec: 12.4,
+      accuracy: 0.95,
+      combo: 0,
+      multiplier: 1,
+    });
     eventBus.off('match:scoreChanged', handler);
   });
 
@@ -24,7 +36,7 @@ describe('eventBus', () => {
     const h2 = vi.fn();
     eventBus.on('match:ended', h1);
     eventBus.on('match:ended', h2);
-    eventBus.emit('match:ended', { won: true, score: 100, wpm: 50, accuracy: 1 });
+    eventBus.emit('match:ended', { won: true, score: 100, clearTimeSec: 18.2, accuracy: 1 });
     expect(h1).toHaveBeenCalledTimes(1);
     expect(h2).toHaveBeenCalledTimes(1);
     eventBus.off('match:ended', h1);

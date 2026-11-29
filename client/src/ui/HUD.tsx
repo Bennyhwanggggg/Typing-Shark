@@ -1,3 +1,4 @@
+import { formatClearTime } from '../catalog/starTargets';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
@@ -10,7 +11,7 @@ interface HUDProps {
 
 export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
   const score = useMatchStore((s) => s.score);
-  const wpm = useMatchStore((s) => s.wpm);
+  const clearTimeSec = useMatchStore((s) => s.clearTimeSec);
   const accuracy = useMatchStore((s) => s.accuracy);
   const lives = useMatchStore((s) => s.lives);
   const combo = useMatchStore((s) => s.combo);
@@ -82,12 +83,12 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
         </>
       )}
 
-      <span className="hud-pill">
-        <span className="hud-label">WPM:</span>{' '}
-        <strong className="hud-value">{wpm.toFixed(1)}</strong>
+      <span className="hud-pill hud-time" data-testid="hud-time">
+        <span className="hud-label">Time:</span>{' '}
+        <strong className="hud-value">{formatClearTime(clearTimeSec)}</strong>
       </span>
 
-      <span className="hud-pill">
+      <span className="hud-pill" data-testid="hud-accuracy">
         <span className="hud-label">Acc:</span>{' '}
         <strong className="hud-value">{(accuracy * 100).toFixed(1)}%</strong>
       </span>

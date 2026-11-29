@@ -96,7 +96,7 @@ client/
 3. **GameScene** — Adventure play scene composed of pure subsystems:
    - `SpawnSystem` — schedules weighted creature spawns with anti-repeat ring buffer.
    - `TypingSystem` — captures keydown, dynamically matches `typedPrefix` across all active creatures simultaneously.
-   - `ScoringSystem` — net WPM, accuracy, combo multiplier.
+   - `ScoringSystem` — combat score, elapsed clear time, precision/accuracy, combo multiplier, and Clear-Time + Precision 1–3 Star Mastery.
    - `ZapperSystem` — charges and discharges the full-screen Shark Zapper.
 4. **BossScene** — Level 30 Megalodon word-torpedo deflection duel.
 

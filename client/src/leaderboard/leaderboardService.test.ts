@@ -31,12 +31,11 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     service = new LeaderboardService(repo);
   });
 
-  it('upserts intermediate checkpoints of the same runId into a single leaderboard row', async () => {
-    // Win Level 1 -> Win Level 2 -> Game Over on Level 3 within a single run ('run-alpha')
+  it('upserts intermediate checkpoints of the same runId with clearTimeSec and accuracy', async () => {
     await service.recordRun({
       runId: 'run-alpha',
       score: 320,
-      wpm: 52.4,
+      clearTimeSec: 18.4,
       accuracy: 0.94,
       maxLevel: 1,
       date: '2026-11-29T00:10:00.000Z',
@@ -44,7 +43,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     await service.recordRun({
       runId: 'run-alpha',
       score: 790,
-      wpm: 61.2,
+      clearTimeSec: 41.2,
       accuracy: 0.96,
       maxLevel: 2,
       date: '2026-11-29T00:12:00.000Z',
@@ -52,7 +51,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     await service.recordRun({
       runId: 'run-alpha',
       score: 860,
-      wpm: 58.0,
+      clearTimeSec: 63.7,
       accuracy: 0.93,
       maxLevel: 3,
       date: '2026-11-29T00:14:00.000Z',
@@ -63,16 +62,17 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     expect(afterFirstRun[0]).toMatchObject({
       runId: 'run-alpha',
       score: 860,
-      wpm: 61.2, // preserves best WPM achieved in the run
+      clearTimeSec: 63.7,
       accuracy: 0.93,
       maxLevel: 3,
     });
+    expect('wpm' in afterFirstRun[0]).toBe(false);
 
     // Starting a New Run ('run-beta') creates a 2nd distinct leaderboard entry
     await service.recordRun({
       runId: 'run-beta',
       score: 510,
-      wpm: 68.5,
+      clearTimeSec: 36.5,
       accuracy: 0.98,
       maxLevel: 2,
       date: '2026-11-29T00:20:00.000Z',
@@ -83,12 +83,57 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     expect(afterSecondRun.map((r) => r.runId)).toEqual(['run-alpha', 'run-beta']);
   });
 
-  it('sorts runs by score descending, caps at maxEntries, and skips zero-score runs', async () => {
+  it('loads pre-existing legacy localStorage entries (with legacy wpm and no clearTimeSec) without errors', async () => {
+    const legacySavedEntries = JSON.stringify([
+      {
+        runId: 'legacy-run-1',
+        playerName: 'VeteranDiver',
+        score: 1850,
+        wpm: 76.4,
+        accuracy: 0.972,
+        maxLevel: 12,
+        defeatedBoss: false,
+        date: '2026-11-28T10:00:00.000Z',
+      },
+      {
+        runId: 'new-run-2',
+        playerName: 'Diver',
+        score: 2100,
+        clearTimeSec: 184.6,
+        accuracy: 0.981,
+        maxLevel: 14,
+        defeatedBoss: false,
+        date: '2026-11-29T00:00:00.000Z',
+      },
+    ]);
+    storage.setItem('typing_shark_leaderboard_v1', legacySavedEntries);
+
+    const top = await service.getTopRuns(10);
+    expect(top).toHaveLength(2);
+    expect(top[0]).toMatchObject({
+      runId: 'new-run-2',
+      score: 2100,
+      clearTimeSec: 184.6,
+      accuracy: 0.981,
+      maxLevel: 14,
+    });
+    expect(top[1]).toMatchObject({
+      runId: 'legacy-run-1',
+      playerName: 'VeteranDiver',
+      score: 1850,
+      accuracy: 0.972,
+      maxLevel: 12,
+    });
+    expect(top[1].clearTimeSec).toBeUndefined();
+    expect('wpm' in top[1]).toBe(false);
+  });
+
+  it('sorts runs by score descending (tie-breaking on accuracy then faster clearTimeSec), caps at maxEntries, and skips zero-score runs', async () => {
     expect(
       await service.recordRun({
         runId: 'zero-run',
         score: 0,
-        wpm: 0,
+        clearTimeSec: 12,
         accuracy: 1,
         maxLevel: 1,
       }),
@@ -98,7 +143,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
       await service.recordRun({
         runId: `run-${i}`,
         score: i * 100,
-        wpm: 40 + i,
+        clearTimeSec: 20 + i,
         accuracy: 0.9,
         maxLevel: i,
         date: `2026-11-29T00:${String(i).padStart(2, '0')}:00.000Z`,
@@ -135,7 +180,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
     await fallbackService.recordRun({
       runId: 'mem-1',
       score: 440,
-      wpm: 55,
+      clearTimeSec: 39.2,
       accuracy: 0.95,
       maxLevel: 2,
     });
@@ -155,7 +200,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
           runId: entry.runId ?? 'cf-1',
           playerName: entry.playerName ?? 'Diver',
           score: entry.score,
-          wpm: entry.wpm,
+          clearTimeSec: entry.clearTimeSec,
           accuracy: entry.accuracy,
           maxLevel: entry.maxLevel,
           defeatedBoss: Boolean(entry.defeatedBoss),
@@ -174,7 +219,7 @@ describe('LeaderboardService & LocalStorageLeaderboardRepository', () => {
       runId: 'cf-run-1',
       playerName: 'SharkSlayer',
       score: 2450,
-      wpm: 88.4,
+      clearTimeSec: 215.4,
       accuracy: 0.985,
       maxLevel: 14,
     });

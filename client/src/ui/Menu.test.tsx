@@ -63,11 +63,13 @@ describe('<Menu />', () => {
     });
   });
 
-  it('renders level tiles without obsolete "Ping server" button', async () => {
+  it('renders level tiles with 3★ par clear-time hint and without obsolete "Ping server" or WPM text', async () => {
     const { Menu } = await import('./Menu');
-    render(<Menu onPlay={vi.fn()} />);
+    const { container } = render(<Menu onPlay={vi.fn()} />);
     await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
+    expect(screen.getByTestId('level-par-1')).toHaveTextContent('3★ ≤0:23');
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('locked levels (> highestUnlocked=1) are disabled', async () => {
@@ -114,7 +116,7 @@ describe('<Menu />', () => {
     expect(startRun).toHaveBeenCalledOnce();
   });
 
-  it('renders empty state then saved local high-score rows on the Menu leaderboard', async () => {
+  it('renders Clear Time + Acc leaderboard rows and gracefully renders legacy localStorage rows without clearTimeSec', async () => {
     const { Menu } = await import('./Menu');
     const { unmount } = render(<Menu onPlay={vi.fn()} />);
     await waitFor(() =>
@@ -122,23 +124,43 @@ describe('<Menu />', () => {
     );
     unmount();
 
+    // Seed both a legacy pre-existing entry (with wpm, no clearTimeSec) and a new Clear-Time entry
+    window.localStorage.setItem(
+      'typing_shark_leaderboard_v1',
+      JSON.stringify([
+        {
+          runId: 'legacy-saved-run',
+          playerName: 'Diver',
+          score: 990,
+          wpm: 72.5,
+          accuracy: 0.941,
+          maxLevel: 6,
+          date: '2026-11-28T00:00:00.000Z',
+        },
+      ]),
+    );
     await leaderboardService.recordRun({
       runId: 'menu-test-run',
       score: 1280,
-      wpm: 72.5,
+      clearTimeSec: 138.4,
       accuracy: 0.964,
       maxLevel: 8,
       date: '2026-11-29T00:00:00.000Z',
     });
 
-    render(<Menu onPlay={vi.fn()} />);
+    const { container } = render(<Menu onPlay={vi.fn()} />);
     await waitFor(() =>
       expect(screen.getByRole('table', { name: /high scores/i })).toBeInTheDocument(),
     );
+    expect(screen.getByText('Clear Time')).toBeInTheDocument();
     expect(screen.getByText('1280')).toBeInTheDocument();
-    expect(screen.getByText('72.5')).toBeInTheDocument();
+    expect(screen.getByText('2:18.4')).toBeInTheDocument();
     expect(screen.getByText('96.4%')).toBeInTheDocument();
     expect(screen.getByText('Lv 8')).toBeInTheDocument();
+    // Legacy row renders cleanly with '—' in Clear Time column
+    expect(screen.getByText('990')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
   it('toggles Menu sound button and persists muted preference', async () => {

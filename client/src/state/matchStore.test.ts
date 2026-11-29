@@ -6,15 +6,15 @@ beforeEach(() => {
 });
 
 describe('matchStore', () => {
-  it('has correct initial state', () => {
+  it('has correct initial state with clearTimeSec and no wpm', () => {
     const s = useMatchStore.getState();
     expect(s.score).toBe(0);
-    expect(s.wpm).toBe(0);
+    expect(s.clearTimeSec).toBe(0);
+    expect('wpm' in s).toBe(false);
     expect(s.accuracy).toBe(1);
     expect(s.lives).toBe(3);
     expect(s.status).toBe('idle');
     expect(s.winner).toBe(false);
-    // New fields
     expect(s.combo).toBe(0);
     expect(s.multiplier).toBe(1);
     expect(s.zapperPct).toBe(0);
@@ -22,11 +22,17 @@ describe('matchStore', () => {
     expect(s.fishProcessed).toBe(0);
   });
 
-  it('setStats updates score, wpm, accuracy, combo, multiplier', () => {
-    useMatchStore.getState().setStats({ score: 100, wpm: 45, accuracy: 0.9, combo: 3, multiplier: 2 });
+  it('setStats updates score, clearTimeSec, accuracy, combo, multiplier', () => {
+    useMatchStore.getState().setStats({
+      score: 100,
+      clearTimeSec: 19.4,
+      accuracy: 0.9,
+      combo: 3,
+      multiplier: 2,
+    });
     const s = useMatchStore.getState();
     expect(s.score).toBe(100);
-    expect(s.wpm).toBe(45);
+    expect(s.clearTimeSec).toBe(19.4);
     expect(s.accuracy).toBe(0.9);
     expect(s.combo).toBe(3);
     expect(s.multiplier).toBe(2);
@@ -71,7 +77,13 @@ describe('matchStore', () => {
   });
 
   it('reset() restores all fields to initial state', () => {
-    useMatchStore.getState().setStats({ score: 999, wpm: 120, accuracy: 0.5, combo: 15, multiplier: 4 });
+    useMatchStore.getState().setStats({
+      score: 999,
+      clearTimeSec: 48.2,
+      accuracy: 0.5,
+      combo: 15,
+      multiplier: 4,
+    });
     useMatchStore.getState().setZapper(100);
     useMatchStore.getState().setPaused(true);
     useMatchStore.getState().end(true);
@@ -79,7 +91,7 @@ describe('matchStore', () => {
     useMatchStore.getState().reset();
     const s = useMatchStore.getState();
     expect(s.score).toBe(0);
-    expect(s.wpm).toBe(0);
+    expect(s.clearTimeSec).toBe(0);
     expect(s.accuracy).toBe(1);
     expect(s.lives).toBe(3);
     expect(s.combo).toBe(0);

@@ -424,6 +424,13 @@ async function run() {
       await page
         .getByRole('heading', { name: /CHAMPION!/i })
         .waitFor({ state: 'visible', timeout: 15000 });
+      const championText = await page.locator('.menu').innerText();
+      assert.ok(
+        championText.includes('Boss Clear Time') &&
+          championText.includes('Boss Mastery Stars') &&
+          !/\bwpm\b/i.test(championText),
+        `Champion screen must display Boss Clear Time + Mastery Stars without WPM, got: ${championText}`,
+      );
       assert.equal(pageErrors.length, 0);
       await ctx.close();
     }

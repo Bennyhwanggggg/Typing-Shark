@@ -90,11 +90,15 @@ base = 5                   (piranha)
 
 ---
 
-## 8. WPM & Accuracy (HUD)
+## 8. Clear Time & Precision (HUD & Mastery)
 
-- **Net WPM** = `max(0, ((2 × charsCorrect − charsTyped) / 5) / minutes)`
-- **Accuracy** = `charsCorrect / max(charsTyped, 1)`
-- `minutes` is clamped to a minimum of `1/60` to avoid division by zero.
+- **Clear Time** = unpaused level elapsed time from active battle start (`startTime`, rebased on first `update()` tick per `R1`) formatted as `M:SS.d`.
+- **Precision / Accuracy** = `charsCorrect / max(charsTyped, 1)`.
+- **1–3 Star Mastery** (`client/src/catalog/starTargets.ts` & `ScoringSystem.ts`):
+  - `1★`: Always awarded upon clearing the level or Megalodon Boss.
+  - `2★`: Requires **both** `clearTimeSec <= twoStarMaxClearSec` **and** `accuracy >= 90%`.
+  - `3★`: Requires **both** `clearTimeSec <= threeStarMaxClearSec` **and** `accuracy >= 95%`.
+  - Per-level par clear times (`twoStarMaxClearSec`, `threeStarMaxClearSec`) are calibrated directly from each level's `WaveDirector` 4-beat emission rates, inter-wave / `2.0 s` Diver Descent breathers, `waitForActiveAtMost` drain gates, creature `baseSpeed` approach windows, and multi-plate armor shares so unavoidable spawn intervals never penalize the player.
 
 ---
 
@@ -127,8 +131,8 @@ base = 5                   (piranha)
 | Element | Description |
 |---|---|
 | Score | Running total |
-| WPM | Net words-per-minute |
-| Acc | Accuracy % |
+| Time | Formatted level elapsed time (`M:SS.d`) |
+| Acc | Precision / Accuracy % |
 | ❤❤❤ | Current lives as heart characters |
 | ⚡ bar | Zapper charge, 0–100 % |
 | x2 / x3 / x4 badge | Current combo multiplier (hidden at ×1) |
@@ -153,7 +157,7 @@ All sprites and FX are generated procedurally at runtime into a synchronous `204
 
 **6-Zone Underwater Backdrop (`UnderwaterBackdrop.ts`):** Depth-interpolated bathymetric gradients (`4×512` width-invariant `backdrop_gradient` texture) across Zones 1–6 (Sunlit Shallows, Coral Gardens, Kelp Forest, Twilight Drop-off, Midnight Abyss, Hadal Trench), volumetric god-rays / hydrothermal vent plumes, surface ripples & seabed caustics, parallax seamount ridges, swaying Bezier kelp & coral/basalt silhouettes, and marine snow / bioluminescent motes.
 
-**Pause:** `togglePause()` freezes `tweens`, `anims`, `time`, particle emitters, and `CreatureRig`/`UnderwaterBackdrop` phases, rebasing match/WPM clocks on resume with zero phase jump.
+**Pause:** `togglePause()` freezes `tweens`, `anims`, `time`, particle emitters, and `CreatureRig`/`UnderwaterBackdrop` phases, rebasing match/clear-time clocks on resume with zero phase jump.
 
 ---
 

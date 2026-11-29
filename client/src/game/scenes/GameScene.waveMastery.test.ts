@@ -524,7 +524,7 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     }
   });
 
-  it('computes monotonic bathymetric depth across all 6 zones (0m -> 4000m) and accurate 1–3 Star Mastery + persistence', () => {
+  it('computes monotonic bathymetric depth across all 6 zones (0m -> 4000m) and accurate Clear-Time + Precision 1–3 Star Mastery + persistence', () => {
     expect(computeLevelDepthMeters(1, 0)).toBe(0);
     expect(computeLevelDepthMeters(5, 1)).toBe(15);
     expect(computeLevelDepthMeters(10, 1)).toBe(40);
@@ -533,24 +533,24 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     expect(computeLevelDepthMeters(25, 1)).toBe(1000);
     expect(computeLevelDepthMeters(30, 1)).toBe(4000);
 
-    // 3★ Flawless (+600 accuracy + WPM bonus)
+    // 3★ Flawless (+600 accuracy + Time Bonus when <= 3★ par clear time)
     const m3 = calculateStageMastery({
       combatScore: 200,
-      wpm: 40,
+      clearTimeSec: 18.0,
       accuracy: 1.0,
       charsTyped: 20,
       livesRemaining: 3,
-      levelNumber: 1, // Zone 1, targetWpm = 15
+      levelNumber: 1, // Zone 1, 3★ par <= 23s, 2★ par <= 34s
     });
     expect(m3.stars).toBe(3);
     expect(m3.accuracyBonus).toBe(600);
-    expect(m3.wpmBonus).toBe(200); // 40 * 5 * 1
-    expect(m3.totalScore).toBe(1000);
+    expect(m3.timeBonus).toBeGreaterThanOrEqual(250);
+    expect(m3.totalScore).toBe(200 + 600 + m3.timeBonus);
 
-    // 2★ when lives lost (< 3 lives) even at >=95% accuracy (+250 precision bonus)
+    // 2★ when clear time is between 3★ and 2★ par with >=95% accuracy (+250 precision bonus)
     const m2 = calculateStageMastery({
       combatScore: 200,
-      wpm: 40,
+      clearTimeSec: 28.0,
       accuracy: 0.96,
       charsTyped: 25,
       livesRemaining: 2,
@@ -558,14 +558,15 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     });
     expect(m2.stars).toBe(2);
     expect(m2.accuracyBonus).toBe(250);
+    expect(m2.timeBonus).toBeGreaterThanOrEqual(100);
 
-    // 1★ when below 90% accuracy and below targetWpm
+    // 1★ when accuracy is below 90% even with a fast clear time (accuracy gating!)
     const m1 = calculateStageMastery({
       combatScore: 200,
-      wpm: 10,
+      clearTimeSec: 17.5,
       accuracy: 0.82,
       charsTyped: 25,
-      livesRemaining: 1,
+      livesRemaining: 3,
       levelNumber: 1,
     });
     expect(m1.stars).toBe(1);
@@ -574,18 +575,21 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     // Backward-compatible localStorage loading & upgrade-only star persistence
     localStorage.setItem(
       LEGACY_RUN_STORAGE_KEY,
-      JSON.stringify({ state: { levelStars: { '1': 2, '99': 5 }, highestUnlocked: 6 }, version: 0 }),
+      JSON.stringify({
+        state: { levelStars: { '1': 2, '99': 5 }, highestUnlocked: 6, bestWpm: 64.2 },
+        version: 0,
+      }),
     );
     const meta = loadPersistedRunMeta();
     expect(meta.levelStars).toEqual({ 1: 2 });
     expect(meta.highestUnlocked).toBe(6);
 
     useRunStore.getState().setLevelIndex(1);
-    useRunStore.getState().recordLevelWin(400, 30, 20, 20, 3);
+    useRunStore.getState().recordLevelWin(400, 18.2, 20, 20, 3);
     expect(useRunStore.getState().levelStars[1]).toBe(3);
 
     // Replaying with 1★ must NOT downgrade earned 3★, and startRun() preserves levelStars
-    useRunStore.getState().recordLevelWin(200, 10, 15, 20, 1);
+    useRunStore.getState().recordLevelWin(200, 42.0, 15, 20, 1);
     expect(useRunStore.getState().levelStars[1]).toBe(3);
     useRunStore.getState().startRun();
     expect(useRunStore.getState().levelStars[1]).toBe(3);

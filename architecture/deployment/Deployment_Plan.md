@@ -78,16 +78,16 @@ To plug in the global leaderboard in Phase 2:
      run_id TEXT PRIMARY KEY,
      player_name TEXT NOT NULL DEFAULT 'Diver',
      score INTEGER NOT NULL,
-     wpm REAL NOT NULL,
+     clear_time_sec REAL,
      accuracy REAL NOT NULL,
      max_level INTEGER NOT NULL,
      defeated_boss INTEGER NOT NULL DEFAULT 0,
      recorded_at TEXT NOT NULL
    );
    CREATE INDEX IF NOT EXISTS idx_leaderboard_score
-     ON leaderboard_runs (score DESC, defeated_boss DESC, max_level DESC, wpm DESC);
+     ON leaderboard_runs (score DESC, defeated_boss DESC, max_level DESC, accuracy DESC, clear_time_sec ASC);
    ```
-2. Expose `GET /api/leaderboard?limit=10` and `POST /api/leaderboard` on a Cloudflare Worker with strict CORS headers allowing the GitHub Pages origin (`https://<owner>.github.io`) and basic rate-limiting / payload bounds validation (`score >= 0`, `0 <= accuracy <= 1`, `1 <= max_level <= 30`, `wpm <= 300`).
+2. Expose `GET /api/leaderboard?limit=10` and `POST /api/leaderboard` on a Cloudflare Worker with strict CORS headers allowing the GitHub Pages origin (`https://<owner>.github.io`) and basic rate-limiting / payload bounds validation (`score >= 0`, `0 <= accuracy <= 1`, `1 <= max_level <= 30`, `clear_time_sec >= 0`).
 3. Use `INSERT INTO leaderboard_runs ... ON CONFLICT(run_id) DO UPDATE SET score = MAX(leaderboard_runs.score, excluded.score), ...` so progressive level wins within a single campaign run update the same row rather than creating duplicate entries.
 4. Add `CloudflareLeaderboardRepository` in `client/src/leaderboard/` (falling back to `LocalStorageLeaderboardRepository` when offline or when `VITE_LEADERBOARD_API_URL` is unset).
 

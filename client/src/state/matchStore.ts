@@ -13,7 +13,7 @@ export interface WaveTelemetryPayload {
 
 interface MatchState {
   score: number;
-  wpm: number;
+  clearTimeSec: number;
   accuracy: number;
   lives: number;
   combo: number;
@@ -37,7 +37,7 @@ interface MatchState {
   reset: () => void;
   setStats: (stats: {
     score: number;
-    wpm: number;
+    clearTimeSec: number;
     accuracy: number;
     combo: number;
     multiplier: number;
@@ -52,7 +52,7 @@ interface MatchState {
 
 const initialState = {
   score: 0,
-  wpm: 0,
+  clearTimeSec: 0,
   accuracy: 1,
   lives: 3,
   combo: 0,
@@ -75,8 +75,8 @@ const initialState = {
 export const useMatchStore = create<MatchState>((set) => ({
   ...initialState,
   reset: () => set({ ...initialState }),
-  setStats: ({ score, wpm, accuracy, combo, multiplier }) =>
-    set({ score, wpm, accuracy, combo, multiplier }),
+  setStats: ({ score, clearTimeSec, accuracy, combo, multiplier }) =>
+    set({ score, clearTimeSec, accuracy, combo, multiplier }),
   setWaveInfo: ({
     waveIndex,
     totalWaves,
