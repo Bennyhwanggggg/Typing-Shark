@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0040-creature-vertical-bounds-enforcement`](../change_log/0040-creature-vertical-bounds-enforcement/change_summary.md) — 0040 — Deterministic Creature Vertical Bounds Enforcement
 - [`0039-github-pages-automatic-cicd`](../change_log/0039-github-pages-automatic-cicd/change_summary.md) — 0039 — Automatic GitHub Actions CI & GitHub Pages CD Pipeline
 - [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
 - [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
-- [`0019-speed-and-font-polish`](../change_log/0019-speed-and-font-polish/change_summary.md) — 0019 — Difficulty tuning: slower fish, bigger word labels
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+30abf28  2026-11-29  Merge pull request #37 from Bennyhwanggggg/cursor/creature-vertical-bounds-7a85
+fba1f38  2026-11-29  fix(gameplay): enforce HUD-safe vertical playable bounds across all creatures and Boss helpers
+d5a3b5b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 1576f09  2026-11-29  Merge pull request #35 from Bennyhwanggggg/cursor/github-pages-cicd-pipeline-dd29
 99a0ec9  2026-11-29  fix(audio,e2e): eliminate Web Audio mute quantum race and unify browser launcher
 ad6b02b  2026-11-29  fix(e2e): stabilize headless WebGL Chromium flags and 2-vCPU CI concurrency
@@ -54,7 +57,4 @@ e474e77  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 d3cd4b0  2026-11-29  Merge pull request #34 from Bennyhwanggggg/cursor/wave-director-mastery-2620
 6ecc989  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 423e508  2026-11-29  Merge pull request #30 from Bennyhwanggggg/cursor/natural-diver-swim-animation-4df4
-8906b80  2026-11-29  fix(diver): connect ~1.4x scuba limbs seamlessly and animate natural 0.92Hz swimming
-0788379  2026-11-29  feat(gameplay): add 6-zone WaveDirector, zero-softlock wave-clear rule, live HUD, and 1-3 star mastery
-05674b8  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 ```
