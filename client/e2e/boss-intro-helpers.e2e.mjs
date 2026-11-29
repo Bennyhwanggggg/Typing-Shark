@@ -13,27 +13,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
 
 async function launchWebGLBrowser() {
-  const args = [
-    '--enable-unsafe-swiftshader',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-webgl',
-    '--ignore-gpu-blocklist',
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows',
-  ];
-  try {
-    return await chromium.launch({ headless: true, args });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true, args });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 async function typeWord(page, word) {

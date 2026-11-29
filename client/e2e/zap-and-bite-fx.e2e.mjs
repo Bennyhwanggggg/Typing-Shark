@@ -20,8 +20,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -30,18 +30,7 @@ const artifactOutDir = process.env.ARTIFACT_OUT_DIR
   : null;
 
 async function launchWebGLBrowser() {
-  const args = [
-    '--enable-unsafe-swiftshader',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-webgl',
-    '--ignore-gpu-blocklist',
-  ];
-  try {
-    return await chromium.launch({ headless: true, args });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true, args });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 function countCrimsonPixelsInBox(pngBuf, x0, y0, x1, y1) {

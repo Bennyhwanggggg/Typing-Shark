@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -101,16 +101,7 @@ async function run() {
   const port = typeof addr === 'object' && addr ? addr.port : 5173;
   const baseUrl = `http://localhost:${port}`;
 
-  const browser = await chromium.launch({
-    headless: true,
-    args: [
-      '--enable-unsafe-swiftshader',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-webgl',
-      '--ignore-gpu-blocklist',
-    ],
-  });
+  const browser = await launchHeadlessWebGLBrowser();
 
   try {
     const context = await browser.newContext({

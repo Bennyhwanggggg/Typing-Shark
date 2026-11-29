@@ -176,6 +176,11 @@ async function run() {
     // 3. HUD Mute focus safety: clicking Mute then pressing Space MUST NOT re-toggle Mute!
     const hudMute = page.getByTestId('hud-mute-toggle');
     await hudMute.click();
+    await page.waitForFunction(
+      () => (window.__typingSharkAudio?.getDiagnostics()?.masterGainValue ?? 1) === 0,
+      undefined,
+      { polling: 20, timeout: 2_000 },
+    );
     assert.match(await hudMute.innerText(), /Muted/);
 
     state = await readAudioDiag(page);

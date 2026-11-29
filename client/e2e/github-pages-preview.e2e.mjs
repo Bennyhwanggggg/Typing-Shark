@@ -21,8 +21,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
-import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import { launchHeadlessWebGLBrowser } from './launchBrowser.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientRoot = path.resolve(__dirname, '..');
@@ -30,21 +30,7 @@ const repoRoot = path.resolve(clientRoot, '..');
 const pagesOutDir = path.join(clientRoot, 'dist-pages-e2e');
 
 async function launchWebGLBrowser() {
-  const args = [
-    '--enable-unsafe-swiftshader',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-webgl',
-    '--ignore-gpu-blocklist',
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows',
-  ];
-  try {
-    return await chromium.launch({ headless: true, args });
-  } catch {
-    return await chromium.launch({ channel: 'chrome', headless: true, args });
-  }
+  return launchHeadlessWebGLBrowser();
 }
 
 function verifyWorkflowFiles() {

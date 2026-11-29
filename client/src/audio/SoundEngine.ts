@@ -348,6 +348,7 @@ export class SoundEngine {
 
     const now = created.currentTime;
     const effectiveMaster = this.muted ? 0 : this.masterVolume;
+    this.masterGain.gain.value = effectiveMaster;
     this.masterGain.gain.setValueAtTime(effectiveMaster, now);
     this.ambienceGate.gain.setValueAtTime(this.paused ? 0 : 1, now);
     this.sfxBus.gain.setValueAtTime(0.85, now);
@@ -405,6 +406,7 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     const target = this.muted ? 0 : this.masterVolume;
     this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.value = target;
     this.masterGain.gain.setValueAtTime(target, now);
   }
 
