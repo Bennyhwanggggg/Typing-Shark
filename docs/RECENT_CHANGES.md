@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0041-clear-time-and-precision-stars`](../change_log/0041-clear-time-and-precision-stars/change_summary.md) — 0041 — Clear-Time + Precision 1–3 Star Mastery & WPM Removal
 - [`0040-creature-vertical-bounds-enforcement`](../change_log/0040-creature-vertical-bounds-enforcement/change_summary.md) — 0040 — Deterministic Creature Vertical Bounds Enforcement
 - [`0040-clam-pearl-bonus-level`](../change_log/0040-clam-pearl-bonus-level/change_summary.md) — 0040 — Clam & Pearl Bonus Stage
 - [`0039-github-pages-automatic-cicd`](../change_log/0039-github-pages-automatic-cicd/change_summary.md) — 0039 — Automatic GitHub Actions CI & GitHub Pages CD Pipeline
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
-- [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
 
 ## Git commits (last 20)
 
@@ -37,6 +37,10 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+c81dab8  2026-11-29  Merge pull request #36 from Bennyhwanggggg/cursor/clear-time-precision-stars-d7f2
+df5eacc  2026-11-29  fix(mastery,scenes): calibrate L12-30 maxActive par times and harden battle clocks against hidden-tab jumps
+8768e87  2026-11-29  feat(mastery,ui): replace WPM with calibrated Clear-Time + Precision 1-3 Star system
+e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 5161d08  2026-11-29  Merge pull request #38 from Bennyhwanggggg/cursor/clam-pearl-bonus-level-8710
 04a8ada  2026-11-29  feat(bonus): add 30-clam & pearl bonus stage with seabed visuals, SFX, and E2E suite
 d32cb0a  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
@@ -53,8 +57,4 @@ ac97f46  2026-11-29  ci(pages): configure gated automatic CI/CD and /Typing-Shar
 e3ef3e4  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
 e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 1cf6173  2026-11-29  Merge pull request #33 from Bennyhwanggggg/cursor/boss-megalodon-intro-helpers-ef83
-6b27ea8  2026-11-29  fix(boss): align intro diver swim-in and scale check with DiverSwimRig
-3ca035f  2026-11-29  fix(test): await level tile render in Menu.test.tsx after mute button addition
-f18b684  2026-11-29  feat(boss): add colossal Megalodon intro animation and phase-based helper sea creatures
-e474e77  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 ```
