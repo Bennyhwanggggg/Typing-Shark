@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0039-github-pages-automatic-cicd`](../change_log/0039-github-pages-automatic-cicd/change_summary.md) — 0039 — Automatic GitHub Actions CI & GitHub Pages CD Pipeline
 - [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
 - [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
 - [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
 - [`0019-speed-and-font-polish`](../change_log/0019-speed-and-font-polish/change_summary.md) — 0019 — Difficulty tuning: slower fish, bigger word labels
-- [`0018-xlong-words-10-12-chars`](../change_log/0018-xlong-words-10-12-chars/change_summary.md) — 0018 — XLONG Bucket: 10–12 Character Words
 
 ## Git commits (last 20)
 
@@ -37,6 +37,12 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+1576f09  2026-11-29  Merge pull request #35 from Bennyhwanggggg/cursor/github-pages-cicd-pipeline-dd29
+99a0ec9  2026-11-29  fix(audio,e2e): eliminate Web Audio mute quantum race and unify browser launcher
+ad6b02b  2026-11-29  fix(e2e): stabilize headless WebGL Chromium flags and 2-vCPU CI concurrency
+1167415  2026-11-29  fix(ci): pin ubuntu-24.04 runner for Playwright 1.59.1 Chromium install
+ac97f46  2026-11-29  ci(pages): configure gated automatic CI/CD and /Typing-Shark/ SPA build
+863f8cf  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 86f5a48  2026-11-29  Merge pull request #32 from Bennyhwanggggg/cursor/larger-text-creature-scale-652b
 e3ef3e4  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
 e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
@@ -51,10 +57,4 @@ d3cd4b0  2026-11-29  Merge pull request #34 from Bennyhwanggggg/cursor/wave-dire
 8906b80  2026-11-29  fix(diver): connect ~1.4x scuba limbs seamlessly and animate natural 0.92Hz swimming
 0788379  2026-11-29  feat(gameplay): add 6-zone WaveDirector, zero-softlock wave-clear rule, live HUD, and 1-3 star mastery
 05674b8  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-f07b3e9  2026-11-29  Merge pull request #31 from Bennyhwanggggg/cursor/skeleton-zap-bite-fx-5214
-349d2e1  2026-11-29  feat(fx): add X-ray skeleton vibrate-shrink-vanish zap and creature bite with red diver flash
-e79c896  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-93e681d  2026-11-29  Merge pull request #29 from Bennyhwanggggg/cursor/diving-background-transition-3bdf
-a3b1946  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
 ```
