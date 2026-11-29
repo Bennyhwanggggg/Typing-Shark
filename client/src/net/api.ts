@@ -1,26 +1,45 @@
 import type { Level, LevelSummary } from '../types/dto';
+import { levelCatalog } from '../catalog';
 
-const BASE = import.meta.env.BASE_URL ?? '/';
-const OFFLINE = import.meta.env.VITE_OFFLINE_DEMO === 'true';
-// Backend origin for prod. Default '' → relative /api (dev via Vite proxy, or a
-// same-origin Vercel rewrite). Set VITE_API_BASE to the Cloud Run URL to call
-// the backend directly (CORS is enabled server-side via APP_ALLOWED_ORIGINS).
-const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+interface DevCatalogOverride {
+  summaries?: LevelSummary[];
+  levels?: Record<string, Level>;
+}
 
-export async function getLevel(id: string): Promise<Level> {
-  const url = OFFLINE ? `${BASE}demo/level-1.json` : `${API_BASE}/api/levels/${id}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch level ${id}: ${res.status}`);
+declare global {
+  interface Window {
+    /** DEV-only E2E fixture hook (compiled out of production bundles). */
+    __TYPING_SHARK_TEST_CATALOG__?: DevCatalogOverride;
   }
-  return res.json() as Promise<Level>;
+}
+
+function getDevOverride(): DevCatalogOverride | undefined {
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
+    return window.__TYPING_SHARK_TEST_CATALOG__;
+  }
+  return undefined;
+}
+
+/**
+ * Pure client-side catalog accessors preserving the async `getLevels` / `getLevel`
+ * contract with zero HTTP calls or `VITE_OFFLINE_DEMO` static JSON splits.
+ */
+export async function getLevel(id: string): Promise<Level> {
+  const override = getDevOverride()?.levels?.[id];
+  if (override) {
+    return override;
+  }
+  const level = levelCatalog.findById(id);
+  if (!level) {
+    throw new Error(`Level not found: ${id}`);
+  }
+  return level;
 }
 
 export async function getLevels(): Promise<LevelSummary[]> {
-  const url = OFFLINE ? `${BASE}demo/levels.json` : `${API_BASE}/api/levels`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch levels: ${res.status}`);
+  const override = getDevOverride()?.summaries;
+  if (override) {
+    return override;
   }
-  return res.json() as Promise<LevelSummary[]>;
+  return levelCatalog.findAllSummaries();
 }

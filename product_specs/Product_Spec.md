@@ -113,8 +113,8 @@ Recreate the beloved **Typing Shark** experience in the browser, where players t
 ## 7. Technical Requirements
 
 > **See companion docs:**
-> - [`../architecture/frontend/Frontend_Architecture.md`](../architecture/frontend/Frontend_Architecture.md) — TypeScript + React + Phaser 3 client architecture, render loop, and networking.
-> - [`../architecture/backend/Backend_Architecture.md`](../architecture/backend/Backend_Architecture.md) — Java Spring Boot backend with STOMP-over-WebSocket, virtual threads, and external broker.
+> - [`../architecture/frontend/Frontend_Architecture.md`](../architecture/frontend/Frontend_Architecture.md) — TypeScript + React + Phaser 3 static client architecture, in-memory 30-level catalog, and render loop.
+> - [`../architecture/backend/Backend_Architecture.md`](../architecture/backend/Backend_Architecture.md) — Planned Phase 2 serverless edge backend on Cloudflare Workers + D1 (global leaderboards) + Durable Objects (real-time multiplayer races).
 
 ### 7.1 Client
 - Targets PC/laptop only (minimum resolution 1280×720, recommended 1920×1080)

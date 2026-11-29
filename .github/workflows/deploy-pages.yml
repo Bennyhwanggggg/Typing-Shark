@@ -25,10 +25,10 @@ jobs:
           cache-dependency-path: client/yarn.lock
       - run: corepack enable
       - run: yarn install --frozen-lockfile
-      - name: Build for Pages (offline demo)
-        env:
-          VITE_OFFLINE_DEMO: 'true'
-        run: yarn build --base=/typing-shark-web/
+      - name: Build static 30-level SPA for GitHub Pages
+        run: yarn build
+      - name: Check bundle-size budget
+        run: node scripts/check-bundle-size.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist

@@ -14,11 +14,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/multi-word-prefix.e2e.mjs",
+    "test:e2e": "node e2e/multi-word-prefix.e2e.mjs && node e2e/static-catalog.e2e.mjs",
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
-    "@stomp/stompjs": "^7.0.0",
     "phaser": "^3.85.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

@@ -5,8 +5,11 @@ beforeEach(() => {
   useRunStore.getState().startRun();
 });
 
-describe('runStore — startRun', () => {
-  it('resets all fields to initial values', () => {
+describe('runStore — startRun & runId', () => {
+  it('resets all fields to initial values and mints a fresh runId', () => {
+    const initialRunId = useRunStore.getState().runId;
+    expect(initialRunId.length).toBeGreaterThan(0);
+
     // Dirty the store first.
     useRunStore.getState().recordLevelWin(500, 80, 200, 220);
     useRunStore.getState().setLevelIndex(5);
@@ -14,7 +17,9 @@ describe('runStore — startRun', () => {
     useRunStore.getState().startRun();
     const s = useRunStore.getState();
 
+    expect(s.runId).not.toBe(initialRunId);
     expect(s.score).toBe(0);
+    expect(s.levelBestScores).toEqual({});
     expect(s.levelIndex).toBe(1);
     expect(s.highestUnlocked).toBe(1);
     expect(s.bestWpm).toBe(0);
@@ -23,13 +28,30 @@ describe('runStore — startRun', () => {
   });
 });
 
-describe('runStore — recordLevelWin', () => {
-  it('increments score by earned amount', () => {
+describe('runStore — recordLevelWin & replay inflation guard', () => {
+  it('increments score across distinct levels', () => {
+    useRunStore.getState().setLevelIndex(1);
     useRunStore.getState().recordLevelWin(300, 60, 100, 110);
     expect(useRunStore.getState().score).toBe(300);
 
+    useRunStore.getState().setLevelIndex(2);
     useRunStore.getState().recordLevelWin(200, 55, 80, 90);
     expect(useRunStore.getState().score).toBe(500);
+  });
+
+  it('prevents replay score farming on an already-cleared level while banking delta improvements', () => {
+    const store = useRunStore.getState();
+    store.setLevelIndex(1);
+    store.recordLevelWin(300, 60, 100, 110);
+    expect(useRunStore.getState().score).toBe(300);
+
+    // Replaying Level 1 with a lower or equal score does not inflate run score
+    useRunStore.getState().recordLevelWin(250, 58, 95, 105);
+    expect(useRunStore.getState().score).toBe(300);
+
+    // Replaying Level 1 with a higher score adds only the +75 improvement delta
+    useRunStore.getState().recordLevelWin(375, 70, 120, 125);
+    expect(useRunStore.getState().score).toBe(375);
   });
 
   it('bumps highestUnlocked to levelIndex + 1', () => {

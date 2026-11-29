@@ -13,4 +13,4 @@
 # never be committed — their high-level history lives in change_log/ instead).
 fl_*/
 
-# Per-project ignores live in client/.gitignore and server/.gitignore
+# Project-specific ignores live in client/.gitignore

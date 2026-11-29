@@ -22,10 +22,10 @@ re-derive.
 assert success — demonstrate it. See [`AGENT_LOOP.md`](AGENT_LOOP.md).
 
 ## 4. Respect the layering
-Follow the dependency direction in [`ARCHITECTURE_RULES.md`](ARCHITECTURE_RULES.md).
-Frontend logic must not leak into the React↔Phaser bridge the wrong way; the
-backend keeps entity → repository → service → controller direction. No circular
-deps. Keep the STOMP/DTO contracts in sync across stacks.
+Follow the dependency direction in [`ARCHITECTURE_RULES.md`](ARCHITECTURE_RULES.md):
+`types/` → `catalog/` & `leaderboard/` → `net/` → `state/` → `ui/` / `game/`.
+Frontend logic must not leak across the React↔Phaser bridge except via
+`eventBus` and Zustand stores. No circular deps.
 
 ## 5. Smallest coherent change
 Prefer one focused, atomic change per session over a sprawling refactor. It
@@ -38,10 +38,10 @@ the event bus, the shared DTO types) over hand-rolled variants. Match the style,
 naming, and test conventions of the surrounding code.
 
 ## 7. Keep contracts and generated files honest
-- Never hand-edit generated files (`docs/RECENT_CHANGES.md`, generated API
-  clients). Edit the generator or the source, then regenerate.
-- Keep backend `@MessageMapping` / REST shapes and the frontend `types/dto.ts`
-  + STOMP subscriptions in sync.
+- Never hand-edit generated files (`docs/RECENT_CHANGES.md`). Edit the generator
+  (`scripts/recent-changes.sh`) or the source, then regenerate.
+- Keep `client/src/types/dto.ts` and `client/src/leaderboard/types.ts` clean so
+  future Cloudflare Workers + D1 / Durable Objects adapters remain drop-in.
 
 ## 8. Record what you did
 Every non-trivial change gets a `change_log/NNNN-kebab-title/change_summary.md`
