@@ -129,8 +129,8 @@ export interface SpeciesAtlasSpec {
 export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
   {
     key: 'reef_shark',
-    w: 92,
-    h: 38,
+    w: 136,
+    h: 54,
     kind: 'shark',
     dorsalColor: '#4f6d7a',
     flankColor: '#7b99a6',
@@ -139,14 +139,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#111920',
     eyeColor: '#0c141d',
     blackTips: true,
-    swimAmp: 8.6,
+    swimAmp: 12.6,
     swimWaves: 0.92,
     surgeAmp: 0.14,
   },
   {
     key: SPRITE_KEYS.greatWhite,
-    w: 96,
-    h: 40,
+    w: 144,
+    h: 60,
     kind: 'shark',
     dorsalColor: '#3f5868',
     flankColor: '#678394',
@@ -155,14 +155,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#dce7ee',
     eyeColor: '#090d12',
     serratedTeeth: true,
-    swimAmp: 9.0,
+    swimAmp: 13.4,
     swimWaves: 0.9,
     surgeAmp: 0.15,
   },
   {
     key: 'great_white',
-    w: 112,
-    h: 46,
+    w: 170,
+    h: 70,
     kind: 'shark',
     dorsalColor: '#3b5363',
     flankColor: '#637f91',
@@ -171,14 +171,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#dce7ee',
     eyeColor: '#090d12',
     serratedTeeth: true,
-    swimAmp: 10.2,
+    swimAmp: 15.2,
     swimWaves: 0.9,
     surgeAmp: 0.15,
   },
   {
     key: SPRITE_KEYS.tiger,
-    w: 96,
-    h: 40,
+    w: 144,
+    h: 60,
     kind: 'shark',
     dorsalColor: '#5b492c',
     flankColor: '#8d744a',
@@ -187,14 +187,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#2b200f',
     eyeColor: '#120e08',
     stripes: true,
-    swimAmp: 9.0,
+    swimAmp: 13.4,
     swimWaves: 0.9,
     surgeAmp: 0.14,
   },
   {
     key: 'tiger_shark',
-    w: 122,
-    h: 50,
+    w: 186,
+    h: 76,
     kind: 'shark',
     dorsalColor: '#564326',
     flankColor: '#8b7146',
@@ -204,14 +204,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     eyeColor: '#120e08',
     stripes: true,
     serratedTeeth: true,
-    swimAmp: 10.8,
+    swimAmp: 16.0,
     swimWaves: 0.9,
     surgeAmp: 0.14,
   },
   {
     key: SPRITE_KEYS.hammerhead,
-    w: 96,
-    h: 40,
+    w: 144,
+    h: 60,
     kind: 'hammerhead',
     dorsalColor: '#4b5f70',
     flankColor: '#73899b',
@@ -219,14 +219,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     finColor: '#3f5161',
     accentColor: '#c9d7e2',
     eyeColor: '#0b1117',
-    swimAmp: 9.2,
+    swimAmp: 13.8,
     swimWaves: 0.94,
     surgeAmp: 0.14,
   },
   {
     key: 'hammerhead',
-    w: 106,
-    h: 44,
+    w: 162,
+    h: 68,
     kind: 'hammerhead',
     dorsalColor: '#465b6c',
     flankColor: '#6f879a',
@@ -234,14 +234,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     finColor: '#3a4c5c',
     accentColor: '#c9d7e2',
     eyeColor: '#0b1117',
-    swimAmp: 9.8,
+    swimAmp: 14.6,
     swimWaves: 0.94,
     surgeAmp: 0.14,
   },
   {
     key: SPRITE_KEYS.mako,
-    w: 96,
-    h: 36,
+    w: 144,
+    h: 54,
     kind: 'shark',
     dorsalColor: '#16538e',
     flankColor: '#3988cc',
@@ -250,14 +250,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#8ad4ff',
     eyeColor: '#07111c',
     serratedTeeth: true,
-    swimAmp: 8.4,
+    swimAmp: 12.6,
     swimWaves: 0.98,
     surgeAmp: 0.16,
   },
   {
     key: 'barracuda',
-    w: 114,
-    h: 28,
+    w: 170,
+    h: 42,
     kind: 'barracuda',
     dorsalColor: '#2b4d66',
     flankColor: '#7aa2bd',
@@ -266,14 +266,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#1d3549',
     eyeColor: '#eab308',
     serratedTeeth: true,
-    swimAmp: 7.4,
+    swimAmp: 11.0,
     swimWaves: 1.05,
     surgeAmp: 0.16,
   },
   {
     key: SPRITE_KEYS.swordfish,
-    w: 104,
-    h: 34,
+    w: 156,
+    h: 52,
     kind: 'swordfish',
     dorsalColor: '#254866',
     flankColor: '#5c89ab',
@@ -281,14 +281,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     finColor: '#1d3952',
     accentColor: '#d7e6f0',
     eyeColor: '#0b1826',
-    swimAmp: 7.8,
+    swimAmp: 11.6,
     swimWaves: 0.96,
     surgeAmp: 0.15,
   },
   {
     key: SPRITE_KEYS.eel,
-    w: 96,
-    h: 40,
+    w: 144,
+    h: 60,
     kind: 'eel',
     dorsalColor: '#2d5c28',
     flankColor: '#5c9644',
@@ -298,14 +298,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     eyeColor: '#facc15',
     spots: true,
     serratedTeeth: true,
-    swimAmp: 12.8,
+    swimAmp: 18.4,
     swimWaves: 1.65,
     surgeAmp: 0.1,
   },
   {
     key: SPRITE_KEYS.piranha,
-    w: 34,
-    h: 22,
+    w: 52,
+    h: 32,
     kind: 'piranha',
     dorsalColor: '#3d4a35',
     flankColor: '#8b4c32',
@@ -314,42 +314,42 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#fbbf24',
     eyeColor: '#fde047',
     serratedTeeth: true,
-    swimAmp: 4.4,
+    swimAmp: 6.6,
     swimWaves: 1.0,
     surgeAmp: 0.14,
   },
   {
     key: SPRITE_KEYS.jellyfish,
-    w: 42,
-    h: 44,
+    w: 64,
+    h: 68,
     kind: 'jellyfish',
     dorsalColor: '#a855f7',
     flankColor: '#d8b4fe',
     ventralColor: '#67e8f9',
     finColor: '#c084fc',
     accentColor: '#e0f2fe',
-    swimAmp: 7.6,
+    swimAmp: 11.4,
     swimWaves: 1.35,
     surgeAmp: 0.18,
   },
   {
     key: 'electric_jellyfish',
-    w: 44,
-    h: 50,
+    w: 66,
+    h: 78,
     kind: 'jellyfish',
     dorsalColor: '#7c3aed',
     flankColor: '#38bdf8',
     ventralColor: '#a5f3fc',
     finColor: '#67e8f9',
     accentColor: '#f0fdfa',
-    swimAmp: 8.2,
+    swimAmp: 12.4,
     swimWaves: 1.4,
     surgeAmp: 0.2,
   },
   {
     key: SPRITE_KEYS.octopus,
-    w: 48,
-    h: 40,
+    w: 72,
+    h: 60,
     kind: 'octopus',
     dorsalColor: '#b93822',
     flankColor: '#ea633c',
@@ -357,14 +357,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     finColor: '#992b18',
     accentColor: '#fed7aa',
     eyeColor: '#fef08a',
-    swimAmp: 8.0,
+    swimAmp: 12.0,
     swimWaves: 1.45,
     surgeAmp: 0.15,
   },
   {
     key: SPRITE_KEYS.pufferfish,
-    w: 44,
-    h: 40,
+    w: 66,
+    h: 60,
     kind: 'pufferfish',
     dorsalColor: '#b7791f',
     flankColor: '#f6bd4b',
@@ -372,14 +372,14 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     finColor: '#d99b26',
     accentColor: '#78490a',
     eyeColor: '#0f172a',
-    swimAmp: 5.2,
+    swimAmp: 7.8,
     swimWaves: 0.9,
     surgeAmp: 0.1,
   },
   {
     key: 'anglerfish',
-    w: 94,
-    h: 54,
+    w: 144,
+    h: 82,
     kind: 'anglerfish',
     dorsalColor: '#1e1035',
     flankColor: '#3b1f5e',
@@ -388,7 +388,7 @@ export const ATLAS_SPECIES_SPECS: readonly SpeciesAtlasSpec[] = [
     accentColor: '#7ef9ff',
     eyeColor: '#a5f3fc',
     serratedTeeth: true,
-    swimAmp: 7.4,
+    swimAmp: 11.2,
     swimWaves: 0.88,
     surgeAmp: 0.1,
   },
@@ -667,12 +667,12 @@ function drawCatchlightEye(
  */
 function drawPelagicSharkBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec): void {
   const { w, h } = spec;
-  const cy = h * 0.52;
+  const cy = h * 0.5;
   const isBoss = spec.kind === 'boss';
   const isHammer = spec.kind === 'hammerhead';
-  const noseX = isHammer ? w * 0.08 : w * 0.03;
+  const noseX = isHammer ? w * 0.08 : w * 0.035;
   const peduncleX = w * 0.79;
-  const bodyH = h * (isBoss ? 0.34 : 0.31);
+  const bodyH = h * (isBoss ? 0.3 : 0.28);
 
   // 1. Caudal fin (swept crescent lunate/heterocercal tail at right)
   ctx.save();
@@ -680,36 +680,36 @@ function drawPelagicSharkBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasS
   ctx.globalAlpha = 0.94;
   ctx.beginPath();
   ctx.moveTo(peduncleX - 2, cy - bodyH * 0.24);
-  ctx.bezierCurveTo(w * 0.86, cy - h * 0.28, w * 0.94, cy - h * 0.45, w * 0.985, cy - h * 0.44);
-  ctx.bezierCurveTo(w * 0.93, cy - h * 0.20, w * 0.89, cy - h * 0.05, w * 0.87, cy + h * 0.02);
-  ctx.bezierCurveTo(w * 0.90, cy + h * 0.14, w * 0.94, cy + h * 0.30, w * 0.96, cy + h * 0.36);
-  ctx.bezierCurveTo(w * 0.88, cy + h * 0.31, w * 0.83, cy + h * 0.16, peduncleX - 2, cy + bodyH * 0.24);
+  ctx.bezierCurveTo(w * 0.86, cy - h * 0.26, w * 0.93, cy - h * 0.42, w * 0.975, cy - h * 0.41);
+  ctx.bezierCurveTo(w * 0.925, cy - h * 0.19, w * 0.89, cy - h * 0.05, w * 0.87, cy + h * 0.02);
+  ctx.bezierCurveTo(w * 0.9, cy + h * 0.14, w * 0.935, cy + h * 0.29, w * 0.955, cy + h * 0.35);
+  ctx.bezierCurveTo(w * 0.88, cy + h * 0.3, w * 0.83, cy + h * 0.16, peduncleX - 2, cy + bodyH * 0.24);
   ctx.closePath();
   ctx.fill();
-  drawFinRays(ctx, peduncleX, cy - bodyH * 0.2, w * 0.97, cy - h * 0.41, peduncleX, cy + bodyH * 0.2, 5);
+  drawFinRays(ctx, peduncleX, cy - bodyH * 0.2, w * 0.96, cy - h * 0.39, peduncleX, cy + bodyH * 0.2, 5);
   if (spec.blackTips) {
     ctx.fillStyle = spec.accentColor ?? '#0b1016';
     ctx.beginPath();
-    ctx.arc(w * 0.965, cy - h * 0.41, h * 0.07, 0, Math.PI * 2);
+    ctx.arc(w * 0.952, cy - h * 0.38, h * 0.06, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // 2. Primary falcate dorsal fin + second pelvic/adipose fin
+  // 2. Primary falcate dorsal fin + second pelvic/adipose fin (strictly inside [2.4, h - 2.4])
   const dStart = w * 0.35;
   const dEnd = w * 0.53;
   const dTipX = w * 0.48;
-  const dTipY = cy - bodyH - h * (isHammer ? 0.24 : 0.20);
+  const dTipY = Math.max(2.4, cy - bodyH - h * (isHammer ? 0.18 : 0.16));
   ctx.save();
   ctx.fillStyle = spec.finColor;
   ctx.globalAlpha = 0.95;
   ctx.beginPath();
   ctx.moveTo(dStart, cy - bodyH * 0.86);
-  ctx.bezierCurveTo(w * 0.39, cy - bodyH - h * 0.15, w * 0.44, dTipY, dTipX, dTipY);
-  ctx.bezierCurveTo(w * 0.47, cy - bodyH - h * 0.08, w * 0.49, cy - bodyH * 0.88, dEnd, cy - bodyH * 0.72);
+  ctx.bezierCurveTo(w * 0.39, Math.max(3.2, cy - bodyH - h * 0.12), w * 0.44, dTipY, dTipX, dTipY);
+  ctx.bezierCurveTo(w * 0.47, Math.max(3.6, cy - bodyH - h * 0.07), w * 0.49, cy - bodyH * 0.88, dEnd, cy - bodyH * 0.72);
   ctx.closePath();
   ctx.fill();
-  drawFinRays(ctx, dStart + 2, cy - bodyH * 0.84, dTipX, dTipY + 1, dEnd - 2, cy - bodyH * 0.74, 4);
+  drawFinRays(ctx, dStart + 2, cy - bodyH * 0.84, dTipX, dTipY + 1.2, dEnd - 2, cy - bodyH * 0.74, 4);
 
   if (spec.blackTips) {
     ctx.fillStyle = '#ffffff';
@@ -803,10 +803,10 @@ function drawPelagicSharkBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasS
   ctx.stroke();
   ctx.restore();
 
-  // 4. Swept pectoral fin (translucent membrane + rays, strictly bounded inside [0, h - 1.5])
-  const pecCtrl1Y = Math.min(cy + bodyH + h * 0.12, h - 3.5);
-  const pecCtrl2Y = Math.min(cy + bodyH + h * 0.17, h - 1.2);
-  const pecTipY = Math.min(cy + bodyH + h * 0.14, h - 1.6);
+  // 4. Swept pectoral fin (translucent membrane + rays, strictly bounded inside [2.4, h - 2.6])
+  const pecCtrl1Y = Math.min(cy + bodyH + h * 0.11, h - 4.2);
+  const pecCtrl2Y = Math.min(cy + bodyH + h * 0.15, h - 2.6);
+  const pecTipY = Math.min(cy + bodyH + h * 0.13, h - 3.0);
   ctx.save();
   ctx.fillStyle = spec.finColor;
   ctx.globalAlpha = 0.9;
@@ -1274,26 +1274,26 @@ function drawPufferfishBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpe
 
 function drawAnglerfishBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec): void {
   const { w, h } = spec;
-  const cy = h * 0.58;
+  const cy = h * 0.56;
 
   // Ragged translucent abyssal caudal & dorsal fin rays
   ctx.fillStyle = spec.finColor;
   ctx.beginPath();
   ctx.moveTo(w * 0.76, cy - 6);
-  ctx.lineTo(w * 0.97, cy - 14);
+  ctx.lineTo(w * 0.965, cy - 14);
   ctx.lineTo(w * 0.92, cy);
-  ctx.lineTo(w * 0.97, cy + 13);
+  ctx.lineTo(w * 0.965, cy + 13);
   ctx.lineTo(w * 0.76, cy + 6);
   ctx.closePath();
   ctx.fill();
-  drawFinRays(ctx, w * 0.77, cy - 5, w * 0.96, cy - 12, w * 0.77, cy + 5, 5, 'rgba(126,249,255,0.35)');
+  drawFinRays(ctx, w * 0.77, cy - 5, w * 0.955, cy - 12, w * 0.77, cy + 5, 5, 'rgba(126,249,255,0.35)');
 
   // Globular abyssal body
   ctx.beginPath();
-  ctx.moveTo(w * 0.14, cy - h * 0.18);
-  ctx.bezierCurveTo(w * 0.28, cy - h * 0.42, w * 0.62, cy - h * 0.36, w * 0.80, cy - 5);
-  ctx.lineTo(w * 0.80, cy + 5);
-  ctx.bezierCurveTo(w * 0.62, cy + h * 0.36, w * 0.22, cy + h * 0.40, w * 0.10, cy + h * 0.14);
+  ctx.moveTo(w * 0.15, cy - h * 0.18);
+  ctx.bezierCurveTo(w * 0.29, cy - h * 0.4, w * 0.62, cy - h * 0.35, w * 0.8, cy - 5);
+  ctx.lineTo(w * 0.8, cy + 5);
+  ctx.bezierCurveTo(w * 0.62, cy + h * 0.35, w * 0.23, cy + h * 0.38, w * 0.12, cy + h * 0.14);
   ctx.closePath();
   ctx.fillStyle = makeBodyGradient(ctx, h, spec);
   ctx.fill();
@@ -1301,43 +1301,44 @@ function drawAnglerfishBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpe
   // Cavernous upturned jaw with needle fangs
   ctx.fillStyle = '#090414';
   ctx.beginPath();
-  ctx.moveTo(w * 0.12, cy - h * 0.08);
-  ctx.quadraticCurveTo(w * 0.24, cy + h * 0.06, w * 0.34, cy + h * 0.04);
-  ctx.quadraticCurveTo(w * 0.22, cy + h * 0.22, w * 0.10, cy + h * 0.12);
+  ctx.moveTo(w * 0.135, cy - h * 0.08);
+  ctx.quadraticCurveTo(w * 0.25, cy + h * 0.06, w * 0.35, cy + h * 0.04);
+  ctx.quadraticCurveTo(w * 0.23, cy + h * 0.21, w * 0.12, cy + h * 0.12);
   ctx.closePath();
   ctx.fill();
 
   ctx.strokeStyle = 'rgba(224, 242, 254, 0.92)';
   ctx.lineWidth = 1.15;
   for (let t = 0; t < 6; t++) {
-    const tx = w * (0.12 + t * 0.032);
+    const tx = w * (0.14 + t * 0.032);
     ctx.beginPath();
     ctx.moveTo(tx, cy + h * 0.12 - t * 0.4);
     ctx.lineTo(tx + 1, cy - h * 0.02);
     ctx.stroke();
   }
 
-  // Arched illicium stalk + glowing bioluminescent esca lantern lure ahead of snout
-  const lureX = w * 0.075;
-  const lureY = h * 0.22;
+  // Arched illicium stalk + glowing bioluminescent esca lantern lure strictly inside [2, w - 2] x [2, h - 2]
+  const lureHaloR = Math.min(13.5, Math.max(9.5, h * 0.165));
+  const lureX = Math.max(lureHaloR + 2.5, w * 0.12);
+  const lureY = Math.max(lureHaloR + 2.5, h * 0.23);
   ctx.strokeStyle = '#67e8f9';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(w * 0.34, cy - h * 0.28);
-  ctx.bezierCurveTo(w * 0.24, h * 0.04, w * 0.11, h * 0.06, lureX, lureY);
+  ctx.moveTo(w * 0.35, cy - h * 0.27);
+  ctx.bezierCurveTo(w * 0.26, Math.max(3.5, h * 0.06), lureX + 4, Math.max(4, h * 0.08), lureX, lureY);
   ctx.stroke();
 
-  const lureHalo = ctx.createRadialGradient(lureX, lureY, 1, lureX, lureY, 10);
+  const lureHalo = ctx.createRadialGradient(lureX, lureY, 1, lureX, lureY, lureHaloR);
   lureHalo.addColorStop(0, '#ffffff');
   lureHalo.addColorStop(0.35, '#7ef9ff');
   lureHalo.addColorStop(0.7, 'rgba(74, 222, 128, 0.45)');
   lureHalo.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = lureHalo;
   ctx.beginPath();
-  ctx.arc(lureX, lureY, 10, 0, Math.PI * 2);
+  ctx.arc(lureX, lureY, lureHaloR, 0, Math.PI * 2);
   ctx.fill();
 
-  drawCatchlightEye(ctx, w * 0.25, cy - h * 0.14, 2.5, '#082f49', spec.accentColor);
+  drawCatchlightEye(ctx, w * 0.26, cy - h * 0.14, Math.max(2.5, h * 0.045), '#082f49', spec.accentColor);
 }
 
 function drawDiverTorsoOnly(ctx: CanvasRenderingContext2D): void {
@@ -1850,7 +1851,7 @@ function drawSpeciesBody(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec):
  */
 function drawSpeciesXray(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec): void {
   const { w, h } = spec;
-  const cy = h * 0.52;
+  const cy = h * 0.5;
 
   // 1. Electric cyan outer shock aura matching silhouette proportions
   ctx.save();
@@ -1860,7 +1861,8 @@ function drawSpeciesXray(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec):
   auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0.45)');
   ctx.fillStyle = auraGrad;
   ctx.strokeStyle = '#a5f3fc';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
 
   if (spec.kind === 'jellyfish' || spec.kind === 'octopus') {
     ctx.beginPath();
@@ -1874,7 +1876,7 @@ function drawSpeciesXray(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec):
       const ty = cy + (i - 2) * (h * 0.13);
       ctx.beginPath();
       ctx.moveTo(w * 0.28, ty);
-      ctx.bezierCurveTo(w * 0.52, ty - 3, w * 0.74, ty + 3, w * 0.95, ty);
+      ctx.bezierCurveTo(w * 0.52, ty - 3, w * 0.74, ty + 3, w * 0.94, ty);
       ctx.stroke();
     }
     ctx.beginPath();
@@ -1884,15 +1886,15 @@ function drawSpeciesXray(ctx: CanvasRenderingContext2D, spec: SpeciesAtlasSpec):
     return;
   }
 
-  // Fish/shark/diver translucent shock envelope
+  // Fish/shark/diver translucent shock envelope (strictly inside [2, w - 2] x [2, h - 2])
   ctx.beginPath();
-  ctx.moveTo(w * 0.04, cy);
-  ctx.bezierCurveTo(w * 0.16, cy - h * 0.38, w * 0.54, cy - h * 0.38, w * 0.84, cy - h * 0.09);
-  ctx.lineTo(w * 0.97, cy - h * 0.38);
-  ctx.lineTo(w * 0.90, cy);
-  ctx.lineTo(w * 0.97, cy + h * 0.36);
-  ctx.lineTo(w * 0.84, cy + h * 0.09);
-  ctx.bezierCurveTo(w * 0.54, cy + h * 0.38, w * 0.16, cy + h * 0.38, w * 0.04, cy);
+  ctx.moveTo(Math.max(2.2, w * 0.05), cy);
+  ctx.bezierCurveTo(w * 0.16, cy - h * 0.35, w * 0.54, cy - h * 0.35, w * 0.83, cy - h * 0.09);
+  ctx.lineTo(Math.min(w - 2.4, w * 0.94), cy - h * 0.34);
+  ctx.lineTo(w * 0.88, cy);
+  ctx.lineTo(Math.min(w - 2.4, w * 0.94), cy + h * 0.34);
+  ctx.lineTo(w * 0.83, cy + h * 0.09);
+  ctx.bezierCurveTo(w * 0.54, cy + h * 0.35, w * 0.16, cy + h * 0.35, Math.max(2.2, w * 0.05), cy);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();

@@ -26,11 +26,14 @@ import {
   computeAnglerCloakState,
   computeBarracudaSpeed,
   computeJellyfishPulse,
+  computeRightPillMarginPx,
   computeTigerEnrageMultiplier,
   type CreatureArchetypeKey,
 } from './archetypes';
 import {
   CreatureRig,
+  WORD_PILL_DEFAULT_FONT_PX,
+  WORD_PILL_FIN_CLEARANCE_PX,
   WordPill,
   computeSwimOmega,
   type WordPillRole,
@@ -38,9 +41,8 @@ import {
 import { emitAtlasSparks, emitRisingBubbles } from '../rendering/CombatFx';
 import { ATLAS_DPR, CREATURES_ATLAS_KEY } from '../rendering/AtlasBuilder';
 
-const DEFAULT_SPAWN_X = 842;
+const DEFAULT_SPAWN_X = 868;
 const DEFAULT_DIVER_X = 80;
-const RIGHT_PILL_MARGIN_PX = 48;
 
 export interface CreateCreatureOptions {
   readonly id: number;
@@ -115,10 +117,9 @@ export function createCreatureEntity(
           : 3.8,
   });
 
-  const pillOffset =
-    -Math.round(rig.logicalHeight / 2) - (opts.archetype === 'piranha' ? 15 : 19);
+  const pillOffset = -Math.round(rig.logicalHeight / 2) - WORD_PILL_FIN_CLEARANCE_PX;
   const pill = new WordPill(scene, queue[0], {
-    fontSizePx: opts.archetype === 'piranha' ? 18 : 19,
+    fontSizePx: WORD_PILL_DEFAULT_FONT_PX,
     yOffset: pillOffset,
     armorTotal: queue.length,
   });
@@ -136,14 +137,14 @@ export function createCreatureEntity(
       typeof scene.add?.image === 'function'
     ) {
       const star = scene.add.image(lureBaseX, lureBaseY, CREATURES_ATLAS_KEY, 'spark_star');
-      star.setScale?.((1 / ATLAS_DPR) * 1.45);
+      star.setScale?.((1 / ATLAS_DPR) * 1.9);
       star.setTint?.(0x9eff6b);
       if (Phaser.BlendModes?.ADD !== undefined) {
         star.setBlendMode?.(Phaser.BlendModes.ADD);
       }
       lureHalo = star;
     } else if (typeof scene.add?.circle === 'function') {
-      const halo = scene.add.circle(lureBaseX, lureBaseY, 11, 0x7ef9ff, 0.55);
+      const halo = scene.add.circle(lureBaseX, lureBaseY, 15, 0x7ef9ff, 0.55);
       if (Phaser.BlendModes?.ADD !== undefined) {
         halo.setBlendMode?.(Phaser.BlendModes.ADD);
       }
@@ -151,8 +152,8 @@ export function createCreatureEntity(
     }
 
     if (typeof scene.add?.circle === 'function') {
-      const core = scene.add.circle(lureBaseX, lureBaseY, 4.2, 0xd9f99d, 0.96);
-      core.setStrokeStyle?.(1.5, 0x7ef9ff, 0.95);
+      const core = scene.add.circle(lureBaseX, lureBaseY, 5.5, 0xd9f99d, 0.96);
+      core.setStrokeStyle?.(1.8, 0x7ef9ff, 0.95);
       if (Phaser.BlendModes?.ADD !== undefined) {
         core.setBlendMode?.(Phaser.BlendModes.ADD);
       }
@@ -252,9 +253,9 @@ export function createCreatureEntity(
           prevX,
           def.plateKnockbackPx,
           viewportW,
-          RIGHT_PILL_MARGIN_PX,
+          pill.getPillWidth(),
         );
-        const appliedPx = clampedX - prevX;
+        const appliedPx = Math.max(0, clampedX - prevX);
         container.x = clampedX;
         enemy.x = clampedX;
 
@@ -373,21 +374,25 @@ export function createCreatureEntity(
       const { dx, dy } = rig.tick(dtSec, effectiveSpeed, verticalVel);
 
       if (dx > 0) {
-        const maxRightX = Math.max(prevX, viewportW - RIGHT_PILL_MARGIN_PX);
+        const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
+        const maxRightX = Math.max(prevX, viewportW - rightMargin);
         container.x = Math.min(prevX + dx, maxRightX);
       } else {
         container.x = prevX + dx;
       }
 
+      const topClampY = Math.max(158, Math.round(rig.logicalHeight / 2) + 92);
+      const bottomClampY = Math.max(topClampY + 40, viewportH - 76);
+
       if (def.laneWeave) {
         const weavePhase = phaseSeed + Math.PI * 2 * def.laneWeave.hz * elapsedSec;
         const rawWeaveY = spawnAnchorY + def.laneWeave.ampPx * Math.sin(weavePhase);
-        container.y = Math.max(58, Math.min(viewportH - 58, rawWeaveY));
+        container.y = Math.max(topClampY, Math.min(bottomClampY, rawWeaveY));
       } else if (def.pulseDrift) {
         // Unclamped upward drift so Electric Jellyfish can exit cleanly past y < -40
         container.y += dy;
       } else {
-        container.y = Math.max(56, Math.min(viewportH - 56, container.y + dy));
+        container.y = Math.max(topClampY, Math.min(bottomClampY, container.y + dy));
       }
 
       enemy.x = container.x;

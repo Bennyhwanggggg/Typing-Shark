@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
 - [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
 - [`0036-boss-megalodon-intro-and-helpers`](../change_log/0036-boss-megalodon-intro-and-helpers/change_summary.md) — 0034 — Colossal Megalodon Boss Intro Animation & Helper Sea Creatures
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
 - [`0019-speed-and-font-polish`](../change_log/0019-speed-and-font-polish/change_summary.md) — 0019 — Difficulty tuning: slower fish, bigger word labels
 - [`0018-xlong-words-10-12-chars`](../change_log/0018-xlong-words-10-12-chars/change_summary.md) — 0018 — XLONG Bucket: 10–12 Character Words
-- [`0017-strict-unique-and-longer-words`](../change_log/0017-strict-unique-and-longer-words/change_summary.md) — 0017 — Strict cross-level uniqueness + longer-word variety
 
 ## Git commits (last 20)
 
@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+2745877  2026-11-29  feat(ui,creatures): enlarge word pills, HUD typography, and sea creature scale
+e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 1cf6173  2026-11-29  Merge pull request #33 from Bennyhwanggggg/cursor/boss-megalodon-intro-helpers-ef83
 6b27ea8  2026-11-29  fix(boss): align intro diver swim-in and scale check with DiverSwimRig
 3ca035f  2026-11-29  fix(test): await level tile render in Menu.test.tsx after mute button addition
@@ -55,6 +57,4 @@ e79c896  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 a3b1946  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 2113efc  2026-11-29  Merge pull request #27 from Bennyhwanggggg/cursor/level-progression-speed-curve-ce27
 b4f6682  2026-11-29  feat(ocean): add active diving background, per-level darkening, DiveTransition, and boss seabed
-dff2c53  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-f9b5d26  2026-11-29  Merge pull request #28 from Bennyhwanggggg/cursor/underwater-audio-boss-music-a340
 ```

@@ -89,8 +89,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 1,
     unlockZone: 1,
     scoringType: 'shark',
-    width: 90,
-    height: 36,
+    width: 136,
+    height: 54,
     baseSpeedMultiplier: 1.0,
     plateCount: 1,
     plateBuckets: [['short', 'medium', 'long', 'xlong']],
@@ -102,7 +102,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 1.85,
     swimWaves: 0.85,
-    swimAmpPx: 5.5,
+    swimAmpPx: 8.2,
     surgeAmplitude: 0.1,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -118,8 +118,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 2,
     unlockZone: 1,
     scoringType: 'piranha',
-    width: 34,
-    height: 20,
+    width: 52,
+    height: 32,
     baseSpeedMultiplier: 1.45,
     plateCount: 1,
     plateBuckets: [[]],
@@ -131,7 +131,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 3.8,
     swimWaves: 1.1,
-    swimAmpPx: 3.2,
+    swimAmpPx: 4.8,
     surgeAmplitude: 0.06,
     schoolSizeRange: [3, 5],
     schoolClearBonusPts: 25,
@@ -147,8 +147,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 4,
     unlockZone: 1,
     scoringType: 'shark',
-    width: 42,
-    height: 50,
+    width: 66,
+    height: 78,
     baseSpeedMultiplier: 0.88,
     plateCount: 1,
     plateBuckets: [['short', 'medium', 'long', 'xlong']],
@@ -160,7 +160,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 1.15,
     swimWaves: 0.65,
-    swimAmpPx: 4.2,
+    swimAmpPx: 6.4,
     surgeAmplitude: 0,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -185,8 +185,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 6,
     unlockZone: 2,
     scoringType: 'shark',
-    width: 114,
-    height: 28,
+    width: 170,
+    height: 42,
     baseSpeedMultiplier: 1.1,
     plateCount: 1,
     plateBuckets: [['medium', 'short', 'long', 'xlong']],
@@ -198,7 +198,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 2.6,
     swimWaves: 0.95,
-    swimAmpPx: 4.5,
+    swimAmpPx: 6.8,
     surgeAmplitude: 0.08,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -218,8 +218,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 8,
     unlockZone: 2,
     scoringType: 'shark',
-    width: 112,
-    height: 46,
+    width: 170,
+    height: 70,
     baseSpeedMultiplier: 1.05,
     plateCount: 1,
     plateBuckets: [['long', 'xlong', 'medium', 'short']],
@@ -231,7 +231,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 1.55,
     swimWaves: 0.8,
-    swimAmpPx: 6.8,
+    swimAmpPx: 10.2,
     surgeAmplitude: 0.15,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -247,8 +247,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 11,
     unlockZone: 3,
     scoringType: 'shark',
-    width: 106,
-    height: 44,
+    width: 162,
+    height: 68,
     baseSpeedMultiplier: 0.9,
     plateCount: 2,
     plateBuckets: [
@@ -263,7 +263,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 1.65,
     swimWaves: 0.9,
-    swimAmpPx: 6.2,
+    swimAmpPx: 9.4,
     surgeAmplitude: 0.1,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -282,8 +282,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 16,
     unlockZone: 4,
     scoringType: 'shark',
-    width: 122,
-    height: 50,
+    width: 186,
+    height: 76,
     baseSpeedMultiplier: 0.78,
     plateCount: 3,
     plateBuckets: [
@@ -299,7 +299,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0.08,
     swimHz: 1.35,
     swimWaves: 0.78,
-    swimAmpPx: 7.2,
+    swimAmpPx: 10.8,
     surgeAmplitude: 0.11,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -315,8 +315,8 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     unlockLevel: 21,
     unlockZone: 5,
     scoringType: 'shark',
-    width: 94,
-    height: 54,
+    width: 144,
+    height: 82,
     baseSpeedMultiplier: 0.72,
     plateCount: 1,
     plateBuckets: [['xlong', 'long', 'medium', 'short']],
@@ -328,7 +328,7 @@ export const CREATURE_ARCHETYPES: Readonly<Record<CreatureArchetypeKey, Creature
     enrageSpeedBoostPerPlate: 0,
     swimHz: 1.25,
     swimWaves: 0.72,
-    swimAmpPx: 4.8,
+    swimAmpPx: 7.2,
     surgeAmplitude: 0.07,
     schoolSizeRange: null,
     schoolClearBonusPts: 0,
@@ -394,19 +394,33 @@ export function formatArmorPips(plateCount: number, plateIndex: number): string 
     .join(' ');
 }
 
+export const MIN_RIGHT_PILL_MARGIN_PX = 76;
+
+/**
+ * Computes the dynamic right-edge viewport safety margin so even wide 21px
+ * multi-word `WordPill`s (`pillHalfWidth + 16`) never clip past `viewportW`.
+ */
+export function computeRightPillMarginPx(pillWidthPx = 0): number {
+  const pillHalfWidth = Math.ceil(Math.max(0, pillWidthPx) / 2);
+  return Math.max(MIN_RIGHT_PILL_MARGIN_PX, pillHalfWidth + 16);
+}
+
 /**
  * Clamp single-impulse plate-break knockback so a multi-word creature's newly
- * revealed WordPill never gets pushed off the right edge of the viewport.
+ * revealed WordPill never gets pushed or left clipped past the right edge of the viewport
+ * (`<= safeWidth - Math.max(76, pillHalfWidth + 16)`), even when a short Plate 1 ('reef')
+ * breaks near the right edge (`viewportW - 80..50`) and reveals a wide XLONG Plate 2.
  */
 export function clampPlateKnockbackX(
   prevX: number,
   knockbackPx: number,
   viewportW: number,
-  rightMarginPx = 48,
+  pillWidthPx = 0,
 ): number {
-  const safeWidth = Math.max(200, viewportW);
-  const maxRightX = Math.max(prevX, safeWidth - rightMarginPx);
-  return Math.min(prevX + Math.max(0, knockbackPx), maxRightX);
+  const safeWidth = Math.max(240, viewportW);
+  const rightMarginPx = computeRightPillMarginPx(pillWidthPx);
+  const clampCeiling = safeWidth - rightMarginPx;
+  return Math.min(prevX + Math.max(0, knockbackPx), clampCeiling);
 }
 
 /**

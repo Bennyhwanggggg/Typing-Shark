@@ -60,9 +60,9 @@ function setSceneParticlesPaused(scene: Phaser.Scene, paused: boolean): void {
 }
 
 /**
- * Selects a de-conflicted spawn lane Y across the 7 soft horizontal lanes,
- * maximizing clearance from active enemies near the right spawn margin
- * (`x > viewportW - 260`).
+ * Selects a de-conflicted spawn lane Y across the 6 soft horizontal lanes
+ * (`[96, viewportH - 96]`), enforcing `>= 84 px` clearance from active enemies
+ * near the right spawn margin (`x > viewportW - 320`).
  */
 export function pickDeconflictedSpawnY(
   viewportH: number,
@@ -73,7 +73,7 @@ export function pickDeconflictedSpawnY(
   const occupants = existingEnemies.map((e) => ({
     x: e.x,
     y: e.visual.y,
-    halfHeight: ((e.rig?.logicalHeight ?? 42) / 2) + 14,
+    halfHeight: ((e.rig?.logicalHeight ?? 62) / 2) + 22,
   }));
   return pickSpawnY(viewportW, viewportH, occupants, rng).y;
 }
@@ -627,26 +627,34 @@ export class GameScene extends Phaser.Scene {
     this.lastBannerText = label;
     if (typeof this.add?.text !== 'function') return;
     const w = this.scale?.width || 800;
-    const clampedX = Math.max(120, Math.min(w - 120, Math.round(x)));
-    const clampedY = Math.max(48, Math.round(y));
+    const clampedX = Math.max(150, Math.min(w - 150, Math.round(x)));
+    const clampedY = Math.max(72, Math.round(y));
 
     const banner = this.add.text(clampedX, clampedY, label, {
-      fontSize: '16px',
+      fontSize: '24px',
       fontFamily:
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
       fontStyle: 'bold',
       color: '#FFD166',
-      stroke: '#081c30',
-      strokeThickness: 4,
+      stroke: '#04101f',
+      strokeThickness: 5,
+      shadow: {
+        offsetX: 0,
+        offsetY: 2,
+        color: 'rgba(0, 0, 0, 0.85)',
+        blur: 4,
+        stroke: true,
+        fill: true,
+      },
     });
     banner.setOrigin?.(0.5, 0.5);
     banner.setDepth?.(60);
 
     this.tweens?.add?.({
       targets: banner,
-      y: clampedY - 34,
+      y: clampedY - 40,
       alpha: 0,
-      duration: 900,
+      duration: 1050,
       ease: 'Cubic.easeOut',
       onComplete: () => banner.destroy?.(),
     });
@@ -657,16 +665,24 @@ export class GameScene extends Phaser.Scene {
     if (typeof this.add?.text !== 'function') return;
     const w = this.scale?.width || 800;
     const centerX = Math.round(w / 2);
-    const startY = 78;
+    const startY = 82;
 
     const banner = this.add.text(centerX, startY, label, {
-      fontSize: '15px',
+      fontSize: '22px',
       fontFamily:
         '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
       fontStyle: 'bold',
       color: '#7EF9FF',
       stroke: '#041428',
-      strokeThickness: 4,
+      strokeThickness: 5,
+      shadow: {
+        offsetX: 0,
+        offsetY: 2,
+        color: 'rgba(0, 0, 0, 0.85)',
+        blur: 4,
+        stroke: true,
+        fill: true,
+      },
     });
     banner.setOrigin?.(0.5, 0.5);
     banner.setDepth?.(55);
@@ -791,7 +807,7 @@ export class GameScene extends Phaser.Scene {
   private spawnBatch(requests: readonly SpawnRequest[]): void {
     const w = this.scale?.width || 800;
     const h = this.scale?.height || FALLBACK_HEIGHT;
-    const baseSpawnX = w + 42;
+    const baseSpawnX = w + 68;
 
     // Partition coordinated piranha schools from standalone spawns
     const schoolGroups = new Map<number, SpawnRequest[]>();
@@ -845,7 +861,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale?.width || 800;
     const h = this.scale?.height || FALLBACK_HEIGHT;
     const y = pickDeconflictedSpawnY(h, w, this.enemies);
-    const spawnX = w + 42;
+    const spawnX = w + 68;
     const baseLevelSpeed = this.computeBaseRampSpeed();
 
     const enemy = createCreatureEntity(this, {

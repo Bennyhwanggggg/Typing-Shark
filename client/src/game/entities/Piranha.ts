@@ -7,6 +7,8 @@ import type { Enemy } from './Enemy';
 import { SPRITE_KEYS } from '../sprites/svg';
 import {
   CreatureRig,
+  WORD_PILL_DEFAULT_FONT_PX,
+  WORD_PILL_FIN_CLEARANCE_PX,
   WordPill,
   computeSwimOmega,
   type WordPillRole,
@@ -32,9 +34,9 @@ export function createPiranha(
     maxSwimHz: 5.0,
   });
 
-  const pillOffset = -Math.round(rig.logicalHeight / 2) - 15;
+  const pillOffset = -Math.round(rig.logicalHeight / 2) - WORD_PILL_FIN_CLEARANCE_PX;
   const pill = new WordPill(scene, letter, {
-    fontSizePx: 18,
+    fontSizePx: WORD_PILL_DEFAULT_FONT_PX,
     yOffset: pillOffset,
   });
 
