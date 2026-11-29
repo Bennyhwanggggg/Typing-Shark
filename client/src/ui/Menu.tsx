@@ -5,6 +5,7 @@ import { leaderboardService, type LeaderboardEntry } from '../leaderboard';
 import { FALLBACK_LEVEL } from '../game/levels';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
+import { ZONE_PROFILES, getZoneProfileForLevel } from '../catalog/waveScripts';
 
 interface MenuProps {
   onPlay: (level: Level) => void;
@@ -18,6 +19,15 @@ const DIFFICULTY_COLORS: Record<string, string> = {
   hard: '#f44336',
 };
 
+const ZONE_ACCENT_COLORS: Record<number, string> = {
+  1: '#22d3ee',
+  2: '#38bdf8',
+  3: '#34d399',
+  4: '#818cf8',
+  5: '#c084fc',
+  6: '#fb923c',
+};
+
 // Generate a minimal fallback level summary list (levels 1–30) for error cases
 function buildFallbackSummaries(): LevelSummary[] {
   return Array.from({ length: 30 }, (_, i) => {
@@ -28,7 +38,7 @@ function buildFallbackSummaries(): LevelSummary[] {
       id: `level-${n}`,
       name: `Level ${n}`,
       difficulty,
-      fishQuota: n <= 10 ? 10 + (n - 1) * 2 : n <= 20 ? 20 + (n - 11) * 2 : 32 + (n - 21) * 2,
+      fishQuota: n <= 10 ? 5 + (n - 1) * 2 : n <= 20 ? 29 + (n - 11) * 2 : 53 + (n - 21) * 2,
     };
   });
 }
@@ -45,12 +55,20 @@ function formatRunDate(isoDate: string): string {
   });
 }
 
+function parseSummaryLevelNumber(id: string, fallbackIndex: number): number {
+  const m = /(\d+)/.exec(id);
+  if (!m) return fallbackIndex + 1;
+  const n = Number.parseInt(m[1], 10);
+  return Number.isFinite(n) && n >= 1 ? n : fallbackIndex + 1;
+}
+
 export function Menu({ onPlay, onBoss }: MenuProps) {
   const [summaries, setSummaries] = useState<LevelSummary[]>([]);
   const [topRuns, setTopRuns] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   const highestUnlocked = useRunStore((s) => s.highestUnlocked);
+  const levelStars = useRunStore((s) => s.levelStars) ?? {};
   const startRun = useRunStore((s) => s.startRun);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const muted = useAudioStore((s) => s.muted);
@@ -83,9 +101,12 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
     };
   }, []);
 
-  const handleTileClick = async (summary: LevelSummary, locked: boolean) => {
+  const handleTileClick = async (
+    summary: LevelSummary,
+    levelNum: number,
+    locked: boolean,
+  ) => {
     if (locked) return;
-    const levelNum = parseInt(summary.id.replace('level-', ''), 10);
     setLevelIndex(levelNum);
     let level: Level;
     try {
@@ -100,11 +121,33 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
     startRun();
   };
 
-  return (
-    <div className="menu" style={{ padding: '1.5rem 1rem' }}>
-      <h1>🦈 Typing Shark Web</h1>
+  // Group summaries cleanly across the 6 Depth Zones while preserving exact 1..30 button order
+  const zoneBuckets = ZONE_PROFILES.map((zone) => {
+    const items = summaries
+      .map((summary, idx) => ({
+        summary,
+        levelNum: parseSummaryLevelNumber(summary.id, idx),
+      }))
+      .filter(({ levelNum }) => getZoneProfileForLevel(levelNum).zoneNumber === zone.zoneNumber);
+    return { zone, items };
+  }).filter((g) => g.items.length > 0);
 
-      <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginBottom: '0.75rem' }}>
+  const totalEarnedStars = Object.values(levelStars).reduce<number>((a, b) => a + b, 0);
+
+  return (
+    <div className="menu" style={{ padding: '1rem 1rem 1.5rem', gap: '0.65rem' }}>
+      <h1 style={{ margin: '0 0 0.1rem 0' }}>🦈 Typing Shark Web</h1>
+
+      <div
+        style={{
+          display: 'flex',
+          gap: '0.75rem',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+          marginBottom: '0.25rem',
+        }}
+      >
         <button onClick={handleNewRun} style={{ background: '#1a7acc', fontWeight: 'bold' }}>
           New Run
         </button>
@@ -123,6 +166,20 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
         >
           {muted ? '🔇 Muted' : '🔊 Sound On'}
         </button>
+        <span
+          data-testid="menu-total-stars"
+          style={{
+            fontSize: '0.82rem',
+            padding: '0.35rem 0.7rem',
+            borderRadius: '6px',
+            background: 'rgba(12, 36, 72, 0.8)',
+            border: '1px solid rgba(255, 209, 102, 0.35)',
+            color: '#ffd166',
+            fontWeight: 600,
+          }}
+        >
+          ★ {totalEarnedStars} / 90 Campaign Stars
+        </span>
         {import.meta.env.DEV && onBoss && (
           <button onClick={onBoss} style={{ background: '#a02020' }} title="DEV only">
             ⚡ Boss (dev)
@@ -135,61 +192,143 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
       ) : (
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
+            display: 'flex',
+            flexDirection: 'column',
             gap: '0.5rem',
-            maxWidth: '600px',
+            maxWidth: '680px',
             width: '100%',
             margin: '0 auto',
           }}
         >
-          {summaries.map((s) => {
-            const levelNum = parseInt(s.id.replace('level-', ''), 10);
-            const locked = levelNum > highestUnlocked;
+          {zoneBuckets.map(({ zone, items }) => {
+            const accent = ZONE_ACCENT_COLORS[zone.zoneNumber] ?? '#38bdf8';
+            const zoneStars = items.reduce(
+              (sum, { levelNum }) => sum + (levelStars[levelNum] ?? 0),
+              0,
+            );
+            const maxZoneStars = items.length * 3;
+            const [minDepth, maxDepth] = zone.depthRangeMeters;
+
             return (
-              <button
-                key={s.id}
-                onClick={() => handleTileClick(s, locked)}
-                disabled={locked}
-                aria-disabled={locked}
-                title={locked ? `Locked — complete Level ${levelNum - 1} first` : s.name}
+              <section
+                key={zone.zoneNumber}
+                data-testid={`zone-section-${zone.zoneNumber}`}
+                aria-label={`Zone ${zone.zoneNumber}: ${zone.zoneName}`}
                 style={{
-                  padding: '0.5rem 0.25rem',
-                  opacity: locked ? 0.4 : 1,
-                  cursor: locked ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  minWidth: 0,
+                  padding: '0.45rem 0.65rem 0.55rem',
+                  borderRadius: '8px',
+                  background: 'rgba(8, 26, 52, 0.72)',
+                  border: `1px solid ${accent}44`,
                 }}
               >
-                <span style={{ fontSize: '1.2rem', fontWeight: 'bold' }}>{levelNum}</span>
-                <span
+                <div
                   style={{
-                    fontSize: '0.6rem',
-                    opacity: 0.8,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    maxWidth: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '0.35rem',
+                    fontSize: '0.76rem',
                   }}
                 >
-                  {s.name}
-                </span>
-                <span
+                  <span style={{ fontWeight: 700, color: accent }}>
+                    Zone {zone.zoneNumber} · {zone.zoneName}
+                    {zone.zoneNumber === 6 ? ' (Megalodon Lair)' : ''}
+                  </span>
+                  <span style={{ display: 'flex', gap: '0.6rem', opacity: 0.88 }}>
+                    <span style={{ color: '#93c5fd' }}>
+                      {minDepth}–{maxDepth} m
+                    </span>
+                    <span style={{ color: '#ffd166', fontWeight: 600 }}>
+                      ★ {zoneStars}/{maxZoneStars}
+                    </span>
+                  </span>
+                </div>
+
+                <div
                   style={{
-                    fontSize: '0.55rem',
-                    padding: '1px 4px',
-                    borderRadius: '4px',
-                    background: DIFFICULTY_COLORS[s.difficulty] ?? '#888',
-                    color: '#fff',
-                    textTransform: 'capitalize',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(5, 1fr)',
+                    gap: '0.4rem',
                   }}
                 >
-                  {locked ? '🔒' : s.difficulty}
-                </span>
-              </button>
+                  {items.map(({ summary: s, levelNum }) => {
+                    const locked = levelNum > highestUnlocked;
+                    const earnedStars = levelStars[levelNum] ?? 0;
+                    const starText =
+                      earnedStars > 0
+                        ? '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars)
+                        : locked
+                          ? ''
+                          : '☆☆☆';
+
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => handleTileClick(s, levelNum, locked)}
+                        disabled={locked}
+                        aria-disabled={locked}
+                        title={
+                          locked
+                            ? `Locked — complete Level ${levelNum - 1} first`
+                            : s.name
+                        }
+                        style={{
+                          padding: '0.38rem 0.25rem',
+                          opacity: locked ? 0.42 : 1,
+                          cursor: locked ? 'not-allowed' : 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '0.16rem',
+                          minWidth: 0,
+                        }}
+                      >
+                        <span style={{ fontSize: '1.05rem', fontWeight: 'bold' }}>
+                          {levelNum}
+                          {levelNum === 30 ? ' 👑' : ''}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.58rem',
+                            opacity: 0.82,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            maxWidth: '100%',
+                          }}
+                        >
+                          {s.name}
+                        </span>
+                        {starText && (
+                          <span
+                            data-testid={`level-stars-${levelNum}`}
+                            style={{
+                              fontSize: '0.68rem',
+                              letterSpacing: '0.06em',
+                              color: earnedStars > 0 ? '#ffd166' : 'rgba(226, 232, 240, 0.45)',
+                              lineHeight: 1,
+                            }}
+                          >
+                            {starText}
+                          </span>
+                        )}
+                        <span
+                          style={{
+                            fontSize: '0.52rem',
+                            padding: '1px 4px',
+                            borderRadius: '4px',
+                            background: DIFFICULTY_COLORS[s.difficulty] ?? '#888',
+                            color: '#fff',
+                            textTransform: 'capitalize',
+                          }}
+                        >
+                          {locked ? '🔒' : s.difficulty}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>
@@ -198,10 +337,10 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
       <section
         aria-label="Local High-Score Leaderboard"
         style={{
-          maxWidth: '600px',
+          maxWidth: '680px',
           width: '100%',
-          margin: '0.5rem auto 0',
-          padding: '0.75rem 1rem',
+          margin: '0.35rem auto 0',
+          padding: '0.65rem 1rem',
           borderRadius: '8px',
           background: 'rgba(12, 36, 72, 0.72)',
           border: '1px solid rgba(58, 122, 255, 0.35)',
@@ -209,8 +348,8 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
       >
         <h2
           style={{
-            fontSize: '0.95rem',
-            margin: '0 0 0.5rem 0',
+            fontSize: '0.92rem',
+            margin: '0 0 0.4rem 0',
             color: '#8ad4ff',
             textAlign: 'center',
             letterSpacing: '0.03em',
@@ -273,7 +412,7 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
         )}
       </section>
 
-      <p style={{ fontSize: '0.8rem', opacity: 0.5, marginTop: '0.75rem' }}>
+      <p style={{ fontSize: '0.78rem', opacity: 0.5, marginTop: '0.35rem', marginBottom: 0 }}>
         © 2025 Typing Shark Web Edition
       </p>
     </div>

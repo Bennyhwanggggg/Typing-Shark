@@ -1,11 +1,20 @@
 import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
-import type { Level } from '../types/dto';
+import type { Level, StageMasteryBreakdown } from '../types/dto';
 import { BootScene } from './scenes/BootScene';
 import { PreloadScene } from './scenes/PreloadScene';
 import { GameScene } from './scenes/GameScene';
 import { eventBus } from './eventBus';
 import { useMatchStore } from '../state/matchStore';
+
+export interface MatchEndPayload {
+  won: boolean;
+  score: number;
+  wpm: number;
+  accuracy: number;
+  livesRemaining?: number;
+  mastery?: StageMasteryBreakdown;
+}
 
 interface PhaserGameProps {
   level: Level;
@@ -13,7 +22,7 @@ interface PhaserGameProps {
   matchKey?: number;
   /** True only when `appState === 'playing'`; pauses GameScene and suppresses stray events under overlays. */
   active?: boolean;
-  onEnd: (result: { won: boolean; score: number; wpm: number; accuracy: number }) => void;
+  onEnd: (result: MatchEndPayload) => void;
 }
 
 export function PhaserGame({
@@ -35,6 +44,7 @@ export function PhaserGame({
   onEndRef.current = onEnd;
 
   const setStats = useMatchStore((s) => s.setStats);
+  const setWaveInfo = useMatchStore((s) => s.setWaveInfo);
   const setLives = useMatchStore((s) => s.setLives);
   const setZapper = useMatchStore((s) => s.setZapper);
   const setPaused = useMatchStore((s) => s.setPaused);
@@ -86,6 +96,20 @@ export function PhaserGame({
       setStats(payload);
     };
 
+    const onWaveChanged = (payload: {
+      waveIndex: number;
+      totalWaves: number;
+      waveLabel: string;
+      depthMeters: number;
+      zoneName: string;
+      threatsCleared: number;
+      totalThreats: number;
+      descending: boolean;
+    }) => {
+      if (!activeRef.current) return;
+      setWaveInfo(payload);
+    };
+
     const onLivesChanged = (payload: { lives: number }) => {
       if (!activeRef.current) return;
       setLives(payload.lives);
@@ -101,13 +125,14 @@ export function PhaserGame({
       setPaused(payload.paused);
     };
 
-    const onEnded = (payload: { won: boolean; score: number; wpm: number; accuracy: number }) => {
+    const onEnded = (payload: MatchEndPayload) => {
       if (!activeRef.current) return;
       end(payload.won);
       onEndRef.current(payload);
     };
 
     eventBus.on('match:scoreChanged', onScoreChanged);
+    eventBus.on('match:waveChanged', onWaveChanged);
     eventBus.on('match:livesChanged', onLivesChanged);
     eventBus.on('match:zapperChanged', onZapperChanged);
     eventBus.on('match:paused', onPaused);
@@ -115,6 +140,7 @@ export function PhaserGame({
 
     return () => {
       eventBus.off('match:scoreChanged', onScoreChanged);
+      eventBus.off('match:waveChanged', onWaveChanged);
       eventBus.off('match:livesChanged', onLivesChanged);
       eventBus.off('match:zapperChanged', onZapperChanged);
       eventBus.off('match:paused', onPaused);

@@ -27,8 +27,19 @@ export interface WaveBeat {
   quota: number;
   spawnRateMultiplier: number;
   breatherAfterMs: number;
+  /**
+   * When set (e.g. `1` on Wave 3 Swarm Burst), waits until active threats drop
+   * `<= waitForActiveAtMost` (with a safety anti-stall timeout) before starting
+   * the `2.0s` Diver Descent breather into Wave 4.
+   */
+  waitForActiveAtMost?: number | null;
+  /** True when the post-wave breather triggers a visual Diver Descent boost. */
+  isDiverDescentAfter?: boolean;
   allowedCreatures: readonly CreatureArchetypeKey[];
   variantWeights: VariantWeights;
+  archetypeWeights?: Partial<Record<CreatureArchetypeKey, number>>;
+  /** Signature threats queued into this beat (e.g. L4+ Jellyfish battery, Z3+ apex). */
+  guaranteedArchetypes?: readonly CreatureArchetypeKey[];
 }
 
 export interface WaveScript {
@@ -44,7 +55,7 @@ export const ZONE_PROFILES: readonly ZoneProfile[] = Object.freeze([
     zoneNumber: 1,
     zoneName: 'Surface Shallows',
     depthRangeMeters: Object.freeze([0, 15] as const),
-    targetWpmRange: Object.freeze([15, 25] as const),
+    targetWpmRange: Object.freeze([12, 24] as const),
     unlockedCreatures: Object.freeze([
       'reef_shark',
       'piranha',
@@ -140,8 +151,8 @@ const WAVE_TEMPLATES: ReadonlyArray<{
   rateMul: number;
   breatherMs: number;
 }> = [
-  { kind: 'warmup', label: 'Warm-Up Cruise', rateMul: 0.85, breatherMs: 1600 },
-  { kind: 'specialty', label: 'Specialty Mix', rateMul: 1.00, breatherMs: 1800 },
+  { kind: 'warmup', label: 'Warm-Up Cruise', rateMul: 0.80, breatherMs: 700 },
+  { kind: 'specialty', label: 'Specialty Mix', rateMul: 1.00, breatherMs: 800 },
   { kind: 'swarm', label: 'Swarm Surge', rateMul: 1.15, breatherMs: 2000 },
   { kind: 'climax', label: 'Depth Climax', rateMul: 1.25, breatherMs: 0 },
 ];
@@ -150,6 +161,37 @@ export function getZoneProfileForLevel(levelNumber: number): ZoneProfile {
   const clamped = Math.min(30, Math.max(1, Math.floor(levelNumber)));
   const zoneIdx = Math.floor((clamped - 1) / 5);
   return ZONE_PROFILES[zoneIdx];
+}
+
+/**
+ * Computes live bathymetric depth in meters for `levelNumber` (`1..30`) and
+ * intra-level progress `progress01` (`0..1`), spanning continuously across
+ * each zone's `depthRangeMeters` (`0 m` at Level 1 start -> `4000 m` at Level 30 clear).
+ */
+export function computeLevelDepthMeters(
+  levelNumber: number,
+  progress01 = 0,
+): number {
+  const clampedLv = Math.min(30, Math.max(1, Math.floor(levelNumber)));
+  const clampedProg = Math.max(0, Math.min(1, progress01));
+  const zone = getZoneProfileForLevel(clampedLv);
+  const [minD, maxD] = zone.depthRangeMeters;
+  const subIdx = (clampedLv - 1) % 5; // 0..4 within zone
+  const spanPerLevel = (maxD - minD) / 5;
+  const startDepth = minD + subIdx * spanPerLevel;
+  return Math.round(startDepth + clampedProg * spanPerLevel);
+}
+
+/**
+ * Returns the designed Target WPM for `levelNumber` (`1..30`) interpolated
+ * across its Depth Zone's `targetWpmRange` (used for 2★ and 3★ mastery ratings).
+ */
+export function getTargetWpmForLevel(levelNumber: number): number {
+  const clampedLv = Math.min(30, Math.max(1, Math.floor(levelNumber)));
+  const zone = getZoneProfileForLevel(clampedLv);
+  const [minWpm, maxWpm] = zone.targetWpmRange;
+  const subFrac = ((clampedLv - 1) % 5) / 4; // 0, 0.25, 0.5, 0.75, 1.0
+  return Math.round(minWpm + subFrac * (maxWpm - minWpm));
 }
 
 export function getAllowedCreaturesForLevel(
@@ -161,7 +203,7 @@ export function getAllowedCreaturesForLevel(
   if (levelNumber <= 7) {
     return ['reef_shark', 'piranha', 'electric_jellyfish', 'barracuda'];
   }
-  if (levelNumber <= 9) {
+  if (levelNumber <= 10) {
     return [
       'reef_shark',
       'piranha',
@@ -296,7 +338,7 @@ function shapeBeatWeights(
 
   if (kind === 'warmup') {
     return normalizeWeights({
-      blueShark: base.blueShark * 1.35 + 0.05,
+      blueShark: base.blueShark * 1.4,
       greenShark: base.greenShark * 1.1,
       orangeShark: base.orangeShark * 0.65,
       jelly: base.jelly * 0.5,
@@ -309,18 +351,18 @@ function shapeBeatWeights(
       blueShark: base.blueShark * 0.9,
       greenShark: base.greenShark * 1.2,
       orangeShark: base.orangeShark * 1.0,
-      jelly: base.jelly * 1.5,
+      jelly: base.jelly * 1.6,
       piranha: base.piranha * 0.8,
     });
   }
 
   if (kind === 'swarm') {
     return normalizeWeights({
-      blueShark: base.blueShark * 0.9,
-      greenShark: base.greenShark * 0.9,
+      blueShark: base.blueShark * 0.85,
+      greenShark: base.greenShark * 1.1,
       orangeShark: base.orangeShark * 0.75,
       jelly: base.jelly * 0.6,
-      piranha: base.piranha > 0 ? Math.max(base.piranha * 2.0, 0.25) : 0,
+      piranha: base.piranha * 2.2,
     });
   }
 
@@ -328,10 +370,130 @@ function shapeBeatWeights(
   return normalizeWeights({
     blueShark: base.blueShark * 0.6,
     greenShark: base.greenShark * 1.0,
-    orangeShark: base.orangeShark * 1.45 + (levelNumber >= 6 ? 0.08 : 0),
+    orangeShark: base.orangeShark * 1.55,
     jelly: base.jelly * 1.1,
     piranha: base.piranha * 0.75,
   });
+}
+
+function buildBeatArchetypeWeights(
+  allowed: readonly CreatureArchetypeKey[],
+  vw: VariantWeights,
+  kind: WaveBeatKind,
+): Partial<Record<CreatureArchetypeKey, number>> {
+  const map: Partial<Record<CreatureArchetypeKey, number>> = {};
+  for (const key of allowed) {
+    switch (key) {
+      case 'reef_shark':
+        map.reef_shark = kind === 'warmup' ? vw.blueShark * 1.45 : vw.blueShark;
+        break;
+      case 'piranha':
+        map.piranha =
+          kind === 'swarm'
+            ? vw.piranha * 2.4
+            : kind === 'warmup'
+              ? vw.piranha * 0.4
+              : vw.piranha * 0.85;
+        break;
+      case 'electric_jellyfish':
+        map.electric_jellyfish =
+          kind === 'specialty' ? vw.jelly * 1.85 : vw.jelly * 0.85;
+        break;
+      case 'barracuda':
+        map.barracuda =
+          kind === 'swarm' || kind === 'specialty'
+            ? vw.greenShark * 1.1
+            : vw.greenShark * 0.65;
+        break;
+      case 'great_white':
+        map.great_white =
+          kind === 'warmup' || kind === 'climax'
+            ? vw.orangeShark * 0.85 + vw.greenShark * 0.25
+            : vw.orangeShark * 0.55 + vw.greenShark * 0.2;
+        break;
+      case 'hammerhead':
+        map.hammerhead =
+          kind === 'specialty' || kind === 'climax'
+            ? vw.greenShark * 0.65 + vw.orangeShark * 0.45
+            : vw.greenShark * 0.35 + vw.orangeShark * 0.2;
+        break;
+      case 'tiger_shark':
+        map.tiger_shark =
+          kind === 'climax' ? vw.orangeShark * 1.1 : vw.orangeShark * 0.45;
+        break;
+      case 'anglerfish':
+        map.anglerfish =
+          kind === 'climax' || kind === 'specialty'
+            ? vw.orangeShark * 0.65 + vw.jelly * 0.65
+            : vw.orangeShark * 0.3 + vw.jelly * 0.3;
+        break;
+    }
+  }
+  return map;
+}
+
+function buildGuaranteedArchetypes(
+  kind: WaveBeatKind,
+  quota: number,
+  levelNumber: number,
+  allowed: readonly CreatureArchetypeKey[],
+  vw: VariantWeights,
+): CreatureArchetypeKey[] {
+  if (levelNumber <= 1 || quota <= 0) return [];
+  const has = (k: CreatureArchetypeKey) => allowed.includes(k);
+
+  if (
+    kind === 'specialty' &&
+    levelNumber >= 4 &&
+    vw.jelly > 0 &&
+    has('electric_jellyfish')
+  ) {
+    return ['electric_jellyfish'];
+  }
+
+  if (kind === 'swarm' && levelNumber >= 2) {
+    if (
+      levelNumber >= 6 &&
+      levelNumber % 2 === 0 &&
+      vw.greenShark > 0 &&
+      has('barracuda') &&
+      quota >= 2
+    ) {
+      return ['barracuda', 'barracuda'];
+    }
+    if (vw.piranha > 0 && has('piranha')) {
+      return ['piranha'];
+    }
+  }
+
+  if (kind === 'climax') {
+    const climaxAnchors: CreatureArchetypeKey[] = [];
+    if (
+      levelNumber >= 21 &&
+      vw.orangeShark > 0 &&
+      has('tiger_shark') &&
+      has('anglerfish')
+    ) {
+      climaxAnchors.push('tiger_shark');
+      if (quota >= 2) climaxAnchors.push('anglerfish');
+    } else if (levelNumber >= 16 && vw.orangeShark > 0 && has('tiger_shark')) {
+      climaxAnchors.push('tiger_shark');
+    } else if (
+      levelNumber >= 11 &&
+      (vw.greenShark > 0 || vw.orangeShark > 0) &&
+      has('hammerhead')
+    ) {
+      climaxAnchors.push('hammerhead');
+      if (levelNumber === 15 && quota >= 2) climaxAnchors.push('hammerhead');
+    } else if (levelNumber >= 8 && vw.orangeShark > 0 && has('great_white')) {
+      climaxAnchors.push('great_white');
+    } else if (levelNumber >= 6 && vw.greenShark > 0 && has('barracuda')) {
+      climaxAnchors.push('barracuda');
+    }
+    return climaxAnchors.slice(0, quota);
+  }
+
+  return [];
 }
 
 /**
@@ -356,15 +518,42 @@ export function buildWaveScript(
   const waves: WaveBeat[] = quotas.map((quota, idx) => {
     const tpl = WAVE_TEMPLATES[Math.min(idx, WAVE_TEMPLATES.length - 1)];
     const isLast = idx === quotas.length - 1;
+    const isSwarmToClimax = tpl.kind === 'swarm' && !isLast;
     const rateMul =
       levelNumber === 1
-        ? [0.92, 1.0, 1.06, 1.14][idx] ?? tpl.rateMul
+        ? [0.92, 1.0, 1.06, 1.25][idx] ?? tpl.rateMul
         : tpl.rateMul;
     const breatherAfterMs = isLast
       ? 0
-      : levelNumber <= 3
-        ? Math.round(tpl.breatherMs * 0.75)
-        : tpl.breatherMs;
+      : isSwarmToClimax
+        ? 2000
+        : levelNumber <= 3
+          ? Math.round(tpl.breatherMs * 0.75)
+          : tpl.breatherMs;
+
+    const beatVariantWeights = shapeBeatWeights(baseWeights, tpl.kind, levelNumber);
+    const beatArchetypeWeights = buildBeatArchetypeWeights(
+      allowed,
+      beatVariantWeights,
+      tpl.kind,
+    );
+    const guaranteed = buildGuaranteedArchetypes(
+      tpl.kind,
+      quota,
+      levelNumber,
+      allowed,
+      beatVariantWeights,
+    );
+
+    const waitForActiveAtMost = isLast
+      ? null
+      : isSwarmToClimax
+        ? quota === 1
+          ? 0
+          : 1
+        : quota === 1
+          ? 0
+          : null;
 
     return Object.freeze({
       waveIndex: idx + 1,
@@ -373,10 +562,12 @@ export function buildWaveScript(
       quota,
       spawnRateMultiplier: rateMul,
       breatherAfterMs,
+      waitForActiveAtMost,
+      isDiverDescentAfter: isSwarmToClimax,
       allowedCreatures: Object.freeze([...allowed]),
-      variantWeights: Object.freeze(
-        shapeBeatWeights(baseWeights, tpl.kind, levelNumber),
-      ),
+      variantWeights: Object.freeze(beatVariantWeights),
+      archetypeWeights: Object.freeze(beatArchetypeWeights),
+      guaranteedArchetypes: Object.freeze(guaranteed),
     });
   });
 

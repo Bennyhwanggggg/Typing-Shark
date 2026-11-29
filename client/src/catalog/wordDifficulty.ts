@@ -287,3 +287,20 @@ export function meanWordComplexity(words: readonly string[]): number {
   for (const w of words) sum += scoreWordComplexity(w);
   return sum / words.length;
 }
+
+/**
+ * Ratio in `[0, 1]` of adjacent character pairs typed by alternating left/right
+ * hands on a standard QWERTY layout. Used to prioritize smooth high-cadence
+ * words (`>= 0.65`) for fast Barracuda Stealth Ambush sprints.
+ */
+export function handAlternationRatio(rawWord: string): number {
+  const word = rawWord.toLowerCase();
+  if (word.length <= 1) return 0;
+  let transitions = 0;
+  for (let i = 0; i < word.length - 1; i++) {
+    if (LEFT_HAND_KEYS.has(word[i]) !== LEFT_HAND_KEYS.has(word[i + 1])) {
+      transitions++;
+    }
+  }
+  return transitions / (word.length - 1);
+}

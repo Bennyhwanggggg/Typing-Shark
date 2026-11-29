@@ -1,3 +1,5 @@
+import type { StageMasteryBreakdown } from '../types/dto';
+
 export type AudioSfxName =
   | 'key_match'
   | 'key_miss'
@@ -35,10 +37,27 @@ export type GameEvents = {
     combo: number;
     multiplier: number;
   };
+  'match:waveChanged': {
+    waveIndex: number;
+    totalWaves: number;
+    waveLabel: string;
+    depthMeters: number;
+    zoneName: string;
+    threatsCleared: number;
+    totalThreats: number;
+    descending: boolean;
+  };
   'match:livesChanged': { lives: number };
   'match:zapperChanged': { chargePct: number };
   'match:paused': { paused: boolean };
-  'match:ended': { won: boolean; score: number; wpm: number; accuracy: number };
+  'match:ended': {
+    won: boolean;
+    score: number;
+    wpm: number;
+    accuracy: number;
+    livesRemaining?: number;
+    mastery?: StageMasteryBreakdown;
+  };
   /** Boss encounter: current boss health as a 0–100 percentage. */
   'boss:hpChanged': { hpPct: number };
   /** Decoupled procedural Web Audio SFX trigger from Phaser scenes or UI transitions. */

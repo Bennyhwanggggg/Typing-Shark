@@ -5,7 +5,7 @@ import { HUD } from './HUD';
 import { AUDIO_STORAGE_KEY, DEFAULT_MASTER_VOLUME, useAudioStore } from '../state/audioStore';
 import { useMatchStore } from '../state/matchStore';
 
-describe('<HUD /> sound toggle & focus safety', () => {
+describe('<HUD /> sound toggle, focus safety & live wave/depth/cleared telemetry', () => {
   beforeEach(() => {
     window.localStorage.removeItem(AUDIO_STORAGE_KEY);
     useAudioStore.setState({ muted: false, masterVolume: DEFAULT_MASTER_VOLUME });
@@ -39,5 +39,24 @@ describe('<HUD /> sound toggle & focus safety', () => {
     fireEvent.keyDown(window, { key: ' ', code: 'Space' });
     expect(useAudioStore.getState().muted).toBe(true);
     expect(muteBtn).toHaveTextContent('🔇 Muted');
+  });
+
+  it('subscribes directly to matchStore for Wave X/4, Depth (m), Cleared/Total, and Diver Descent indicator', () => {
+    useMatchStore.getState().setWaveInfo({
+      waveIndex: 3,
+      totalWaves: 4,
+      waveLabel: 'Diver Descent',
+      depthMeters: 64,
+      zoneName: 'Kelp Forest',
+      threatsCleared: 18,
+      totalThreats: 31,
+      descending: true,
+    });
+
+    render(<HUD onQuit={vi.fn()} />);
+
+    expect(screen.getByTestId('hud-wave')).toHaveTextContent('Wave 3/4 ⏬');
+    expect(screen.getByTestId('hud-depth')).toHaveTextContent('Depth: 64m');
+    expect(screen.getByTestId('hud-cleared')).toHaveTextContent('Cleared: 18/31');
   });
 });

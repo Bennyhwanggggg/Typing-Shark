@@ -15,6 +15,17 @@ export interface VariantWeights {
   piranha: number;
 }
 
+export interface StageMasteryBreakdown {
+  combatScore: number;
+  accuracyBonus: number;
+  accuracyTier: 'flawless' | 'precision' | 'none';
+  wpmBonus: number;
+  totalScore: number;
+  stars: 1 | 2 | 3;
+  targetWpm: number;
+  livesRemaining: number;
+}
+
 export interface Level {
   id: string;
   name: string;

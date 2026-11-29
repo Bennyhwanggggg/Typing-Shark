@@ -16,6 +16,12 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
   const combo = useMatchStore((s) => s.combo);
   const multiplier = useMatchStore((s) => s.multiplier);
   const zapperPct = useMatchStore((s) => s.zapperPct);
+  const waveIndex = useMatchStore((s) => s.waveIndex);
+  const totalWaves = useMatchStore((s) => s.totalWaves);
+  const depthMeters = useMatchStore((s) => s.depthMeters);
+  const threatsCleared = useMatchStore((s) => s.threatsCleared);
+  const totalThreats = useMatchStore((s) => s.totalThreats);
+  const descending = useMatchStore((s) => s.descending);
   const resetMatch = useMatchStore((s) => s.reset);
 
   const runScore = useRunStore((s) => s.score);
@@ -30,13 +36,29 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
 
   const hearts = '❤'.repeat(Math.max(0, lives));
   const runTotal = runScore + score;
+  const effectiveTotal = totalThreats > 0 ? totalThreats : fishQuota;
+  const effectiveCleared = totalThreats > 0 ? threatsCleared : fishProcessed;
 
   return (
     <div className="hud">
       <span>Run Score: {runTotal}</span>
       <span>Level: {levelIndex}/30</span>
-      {fishQuota > 0 && (
-        <span>🐟 {fishProcessed}/{fishQuota}</span>
+      {effectiveTotal > 0 && (
+        <>
+          <span
+            data-testid="hud-wave"
+            style={{ color: descending ? '#7ef9ff' : '#a5f3fc', fontWeight: 600 }}
+          >
+            Wave {waveIndex}/{totalWaves}
+            {descending ? ' ⏬' : ''}
+          </span>
+          <span data-testid="hud-depth" style={{ color: '#93c5fd' }}>
+            Depth: {depthMeters}m
+          </span>
+          <span data-testid="hud-cleared" style={{ color: '#fde68a', fontWeight: 600 }}>
+            Cleared: {effectiveCleared}/{effectiveTotal}
+          </span>
+        </>
       )}
       <span>WPM: {wpm.toFixed(1)}</span>
       <span>Acc: {(accuracy * 100).toFixed(1)}%</span>
@@ -47,9 +69,15 @@ export function HUD({ onQuit, fishProcessed = 0, fishQuota = 0 }: HUDProps) {
         ⚡
         <span
           className="hud-zapper-bar"
-          style={{ width: `${zapperPct}px`, display: 'inline-block', height: '8px',
+          style={{
+            width: `${zapperPct}px`,
+            display: 'inline-block',
+            height: '8px',
             background: zapperPct >= 100 ? '#ffe060' : '#4090e0',
-            verticalAlign: 'middle', borderRadius: '4px', marginLeft: '4px' }}
+            verticalAlign: 'middle',
+            borderRadius: '4px',
+            marginLeft: '4px',
+          }}
         />
         <span style={{ marginLeft: '4px' }}>{Math.round(zapperPct)}%</span>
       </span>

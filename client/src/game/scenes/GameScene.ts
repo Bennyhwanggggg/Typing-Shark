@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import type { Level } from '../../types/dto';
 import { eventBus } from '../eventBus';
 import { SpawnSystem } from '../systems/SpawnSystem';
-import type { SpawnRequest } from '../systems/SpawnSystem';
+import type { SpawnRequest, WaveDirectorStatus } from '../systems/SpawnSystem';
 import { TypingSystem } from '../systems/TypingSystem';
-import { ScoringSystem } from '../systems/ScoringSystem';
+import { ScoringSystem, calculateStageMastery } from '../systems/ScoringSystem';
 import { ZapperSystem } from '../systems/ZapperSystem';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
@@ -33,6 +33,11 @@ import {
 import { createCreatureEntity } from '../creatures/CreatureEntity';
 import { buildPiranhaSchoolSlots, pickSpawnY } from '../creatures/lanePicker';
 import { PiranhaSchoolTracker } from '../creatures/schoolTracker';
+import {
+  buildWaveScript,
+  computeLevelDepthMeters,
+  type WaveScript,
+} from '../../catalog/waveScripts';
 
 const DIVER_X = 80;
 const FALLBACK_HEIGHT = 600;
@@ -75,6 +80,8 @@ export function pickDeconflictedSpawnY(
 
 export class GameScene extends Phaser.Scene {
   private level!: Level;
+  private levelNumber = 1;
+  private waveScript!: WaveScript;
   private enemies: Enemy[] = [];
 
   private spawnSystem!: SpawnSystem;
@@ -86,6 +93,9 @@ export class GameScene extends Phaser.Scene {
   );
 
   private lives = 3;
+  private threatsCleared = 0;
+  private lastAnnouncedWave = 0;
+  private wasInDiverDescent = false;
   private paused = false;
   private pausedAt = -1;
   private gameEnded = false;
@@ -93,6 +103,7 @@ export class GameScene extends Phaser.Scene {
   private lastScoreEmit = 0;
   private nextEnemyId = 1;
   private lastBannerText = '';
+  private lastWaveBannerText = '';
   // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
 
@@ -107,9 +118,13 @@ export class GameScene extends Phaser.Scene {
     // R2 defensive guard: if Phaser auto-started us without data, do nothing.
     if (!data?.level) return;
     this.level = data.level;
+    this.levelNumber = parseLevelNumber(this.level.id);
     clearCombatFx(this);
     this.enemies = [];
     this.lives = 3;
+    this.threatsCleared = 0;
+    this.lastAnnouncedWave = 0;
+    this.wasInDiverDescent = false;
     this.paused = false;
     this.pausedAt = -1;
     this.gameEnded = false;
@@ -117,6 +132,7 @@ export class GameScene extends Phaser.Scene {
     this.lastScoreEmit = 0;
     this.nextEnemyId = 1;
     this.lastBannerText = '';
+    this.lastWaveBannerText = '';
     this.schoolTracker.reset();
 
     useMatchStore.getState().setFishProcessed(0);
@@ -124,15 +140,15 @@ export class GameScene extends Phaser.Scene {
     const wbl =
       this.level.wordsByLength ??
       (() => {
-        const short = this.level.words.filter((w) => w.length <= 4);
-        const medium = this.level.words.filter((w) => w.length >= 5 && w.length <= 6);
-        const long = this.level.words.filter((w) => w.length >= 7 && w.length <= 9);
-        const xlong = this.level.words.filter((w) => w.length >= 10);
-        const fallback = this.level.words.length > 0 ? this.level.words : ['fish'];
+        const words = this.level.words.length > 0 ? this.level.words : ['fish'];
+        const short = words.filter((w) => w.length <= 4);
+        const medium = words.filter((w) => w.length >= 5 && w.length <= 6);
+        const long = words.filter((w) => w.length >= 7 && w.length <= 9);
+        const xlong = words.filter((w) => w.length >= 10);
         return {
-          short: short.length > 0 ? short : fallback,
-          medium: medium.length > 0 ? medium : fallback,
-          long: long.length > 0 ? long : fallback,
+          short,
+          medium,
+          long,
           xlong: xlong.length > 0 ? xlong : undefined,
         };
       })();
@@ -145,16 +161,20 @@ export class GameScene extends Phaser.Scene {
       piranha: 0.1,
     };
 
+    const quota = Math.max(1, Math.round(this.level.fishQuota ?? 15));
+    this.waveScript = buildWaveScript(this.levelNumber, quota, vw);
+
     this.spawnSystem = new SpawnSystem({
       wordsByLength: wbl,
       variantWeights: vw,
       baseSpawnRate: this.level.spawnRate,
-      fishQuota: this.level.fishQuota ?? 15,
+      fishQuota: quota,
       maxActive: this.level.maxActive ?? 6,
-      levelNumber: parseLevelNumber(this.level.id),
+      levelNumber: this.levelNumber,
       archetypeWeights: this.level.archetypeWeights as
         | Partial<Record<CreatureArchetypeKey, number>>
         | undefined,
+      waveBeats: this.waveScript.waves,
     });
     this.typingSystem = new TypingSystem();
     this.scoringSystem = new ScoringSystem();
@@ -174,6 +194,9 @@ export class GameScene extends Phaser.Scene {
     if (this.time) this.time.paused = false;
     this.spawnSystem.reset();
     this.schoolTracker.reset();
+    this.threatsCleared = 0;
+    this.lastAnnouncedWave = 1;
+    this.wasInDiverDescent = false;
 
     // ── Vibrant 6-Zone Underwater Compositor ───────────────────────────────
     this.backdrop = new UnderwaterBackdrop(this, { levelId: this.level?.id });
@@ -203,8 +226,16 @@ export class GameScene extends Phaser.Scene {
       this.backdrop = undefined;
     });
 
+    const firstWave = this.waveScript?.waves[0];
+    if (firstWave) {
+      this.spawnWaveBanner(
+        `WAVE 1/${this.waveScript.waves.length} — ${firstWave.label.toUpperCase()}`,
+      );
+    }
+
     eventBus.emit('match:livesChanged', { lives: this.lives });
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
+    this.emitWaveTelemetry();
     this.emitScore();
   }
 
@@ -224,11 +255,20 @@ export class GameScene extends Phaser.Scene {
     const dtSec = clampDeltaSec(delta);
     const clampedDeltaMs = dtSec * 1000;
 
+    // Do not penalize player WPM during empty-ocean wave/Diver-Descent breathers
+    // when zero targets are on screen to type.
+    if (this.enemies.length === 0 && this.scoringSystem.charsTyped > 0) {
+      this.scoringSystem.startTime = Math.min(
+        now,
+        this.scoringSystem.startTime + clampedDeltaMs,
+      );
+    }
+
     this.backdrop?.tick(dtSec);
     this.diver?.tick(dtSec);
     stepCombatFx(this, dtSec);
 
-    // ── 1. Spawn (including ALL remaining queued armor plates in activeWords) ─
+    // ── 1. WaveDirector Spawn (including ALL remaining queued armor plates) ─
     const activeWords = this.enemies.flatMap((e) =>
       typeof e.remainingWords === 'function' ? e.remainingWords() : [e.word],
     );
@@ -241,7 +281,10 @@ export class GameScene extends Phaser.Scene {
       this.spawnBatch(requests);
     }
 
+    this.syncWaveTransitions();
+
     // ── 2. Advance CreatureRig spine waves, special mechanics & collisions ──
+    let removedAnyThisFrame = false;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       if (typeof enemy.tick === 'function') {
@@ -251,16 +294,19 @@ export class GameScene extends Phaser.Scene {
         enemy.x = enemy.visual.x;
       }
 
-      // Electric Jellyfish non-lethal top-edge exit (y < -40): zero life/combo penalty
+      // Path 3: Electric Jellyfish non-lethal top-edge exit (y < -40)
       if (enemy.exitedTopNonLethally?.()) {
         const removedId = enemy.id;
         this.enemies.splice(i, 1);
         enemy.destroy();
+        this.threatsCleared++;
+        removedAnyThisFrame = true;
         this.typingSystem.onEnemyRemoved(removedId, this.enemies);
         this.syncHighlights();
         continue;
       }
 
+      // Path 4: Diver collision (x <= DIVER_X + 30)
       if (enemy.visual.x <= DIVER_X + 30) {
         const removedId = enemy.id;
         this.schoolTracker.onMemberReachedDiver(enemy.schoolId);
@@ -270,6 +316,8 @@ export class GameScene extends Phaser.Scene {
         // never targets a creature mid-bite, then play 310 ms chomp lunge +
         // 2-pulse 0xff4444 diver flash + 'diver_wounded' cue + +90 px mercy wave.
         this.enemies.splice(i, 1);
+        this.threatsCleared++;
+        removedAnyThisFrame = true;
         this.typingSystem.onEnemyRemoved(removedId, this.enemies);
         this.syncHighlights();
 
@@ -287,20 +335,19 @@ export class GameScene extends Phaser.Scene {
         this.lives--;
         eventBus.emit('match:livesChanged', { lives: this.lives });
         if (this.lives <= 0) {
+          this.emitWaveTelemetry();
           this.endMatch(false);
           return;
         }
       }
     }
 
-    // ── 3. Win condition (quota FIRST, then timer) ──────────────────────────
-    const fishProcessed = useMatchStore.getState().fishProcessed;
-    if (fishProcessed >= (this.level.fishQuota ?? 15)) {
-      this.endMatch(true);
-      return;
+    if (requests.length > 0 || removedAnyThisFrame) {
+      this.emitWaveTelemetry();
     }
-    if (now - this.startTime >= this.level.durationSeconds * 1000) {
-      this.endMatch(true);
+
+    // ── 3. Zero-AFK Wave-Clear Win Rule ─────────────────────────────────────
+    if (this.checkWaveClearWin()) {
       return;
     }
 
@@ -309,6 +356,75 @@ export class GameScene extends Phaser.Scene {
       this.emitScore();
       this.lastScoreEmit = now;
     }
+  }
+
+  private checkWaveClearWin(): boolean {
+    if (
+      this.startTime !== -1 &&
+      this.spawnSystem.isWaveScriptComplete() &&
+      this.enemies.length === 0 &&
+      this.lives > 0
+    ) {
+      this.emitWaveTelemetry();
+      this.endMatch(true);
+      return true;
+    }
+    return false;
+  }
+
+  private syncWaveTransitions(): void {
+    const status = this.spawnSystem.getWaveStatus();
+
+    if (status.inDiverDescent && !this.wasInDiverDescent) {
+      this.wasInDiverDescent = true;
+      this.backdrop?.triggerDiverDescent(
+        Math.max(0.5, status.breatherRemainingMs / 1000),
+      );
+      eventBus.emit('audio:sfx', { sfx: 'wave_descent' });
+      this.spawnWaveBanner('⏬ DIVER DESCENT — DEPTH INCREASING');
+      this.emitWaveTelemetry();
+      return;
+    }
+
+    if (!status.inDiverDescent && this.wasInDiverDescent) {
+      this.wasInDiverDescent = false;
+    }
+
+    if (
+      !status.inBreather &&
+      !status.isComplete &&
+      status.waveIndex > this.lastAnnouncedWave
+    ) {
+      this.lastAnnouncedWave = status.waveIndex;
+      this.spawnWaveBanner(
+        `WAVE ${status.waveIndex}/${status.totalWaves} — ${status.waveLabel.toUpperCase()}`,
+      );
+      this.emitWaveTelemetry();
+    }
+  }
+
+  private emitWaveTelemetry(): void {
+    if (!this.spawnSystem || !this.waveScript) return;
+    const status = this.spawnSystem.getWaveStatus();
+    const totalThreats = Math.max(
+      status.expectedTotalEntities,
+      this.threatsCleared + this.enemies.length,
+    );
+    const progress01 =
+      totalThreats > 0 ? Math.min(1, this.threatsCleared / totalThreats) : 0;
+    const depthMeters = computeLevelDepthMeters(this.levelNumber, progress01);
+    const payload = {
+      waveIndex: status.waveIndex,
+      totalWaves: status.totalWaves,
+      waveLabel: status.waveLabel,
+      depthMeters,
+      zoneName: this.waveScript.zoneName,
+      threatsCleared: this.threatsCleared,
+      totalThreats,
+      descending: status.inDiverDescent || Boolean(this.backdrop?.isDescending()),
+    };
+    useMatchStore.getState().setWaveInfo(payload);
+    eventBus.emit('match:waveChanged', payload);
   }
 
   private onKey = (event: KeyboardEvent): void => {
@@ -346,6 +462,14 @@ export class GameScene extends Phaser.Scene {
 
   private handleLetter(letter: string): void {
     const result = this.typingSystem.pressLetter(letter, this.enemies);
+
+    if (
+      result.kind !== 'noop' &&
+      this.scoringSystem.charsTyped === 0 &&
+      this.startTime >= 0
+    ) {
+      this.scoringSystem.startTime = this.time.now;
+    }
 
     switch (result.kind) {
       case 'match': {
@@ -395,6 +519,7 @@ export class GameScene extends Phaser.Scene {
               );
               drawJaggedLightning(this, bolt, 150);
             } else {
+              // Path 1: Typed final-plate kill
               this.scoringSystem.onZap(
                 completedWord,
                 enemy.type,
@@ -454,6 +579,7 @@ export class GameScene extends Phaser.Scene {
         eventBus.emit('match:zapperChanged', {
           chargePct: this.zapperSystem.chargePct(),
         });
+        this.emitWaveTelemetry();
         this.emitScore();
         break;
       }
@@ -526,6 +652,35 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private spawnWaveBanner(label: string): void {
+    this.lastWaveBannerText = label;
+    if (typeof this.add?.text !== 'function') return;
+    const w = this.scale?.width || 800;
+    const centerX = Math.round(w / 2);
+    const startY = 78;
+
+    const banner = this.add.text(centerX, startY, label, {
+      fontSize: '15px',
+      fontFamily:
+        '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+      fontStyle: 'bold',
+      color: '#7EF9FF',
+      stroke: '#041428',
+      strokeThickness: 4,
+    });
+    banner.setOrigin?.(0.5, 0.5);
+    banner.setDepth?.(55);
+
+    this.tweens?.add?.({
+      targets: banner,
+      y: startY - 14,
+      alpha: 0,
+      duration: 1650,
+      ease: 'Sine.easeIn',
+      onComplete: () => banner.destroy?.(),
+    });
+  }
+
   private fireHarpoonAtEnemy(target: Enemy): void {
     this.diver?.rig.triggerSpearRecoil();
     const tip = this.diver?.rig.getSpearTip() ?? {
@@ -546,6 +701,7 @@ export class GameScene extends Phaser.Scene {
     };
     playZapperDischarge(this, packOrigin, []);
 
+    // Path 2: Shark Zapper batch kill — splices every enemy & increments threatsCleared
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       const killX = enemy.x;
@@ -572,6 +728,7 @@ export class GameScene extends Phaser.Scene {
 
     this.zapperSystem.discharge();
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
+    this.emitWaveTelemetry();
     this.emitScore();
   }
 
@@ -748,6 +905,19 @@ export class GameScene extends Phaser.Scene {
     return this.lastBannerText;
   }
 
+  /** @testOnly — exposes most recent wave / Diver Descent banner text. */
+  public getLastWaveBannerForTest(): string {
+    return this.lastWaveBannerText;
+  }
+
+  /** @testOnly — exposes live WaveDirector status & threatsCleared for tests. */
+  public getWaveStatusForTest(): WaveDirectorStatus & { threatsCleared: number } {
+    return {
+      ...this.spawnSystem.getWaveStatus(),
+      threatsCleared: this.threatsCleared,
+    };
+  }
+
   /** @testOnly — exposes active frame-stepped zap/bite/vignette FX counts. */
   public getActiveCombatFxCountsForTest(): ReturnType<typeof getActiveCombatFxCounts> {
     return getActiveCombatFxCounts(this);
@@ -756,6 +926,7 @@ export class GameScene extends Phaser.Scene {
   private zapEnemyAt(index: number): void {
     const enemy = this.enemies[index];
     this.enemies.splice(index, 1);
+    this.threatsCleared++;
     this.typingSystem.onEnemyRemoved(enemy.id, this.enemies);
     const packOrigin = this.diver?.rig.getPackOrigin() ?? {
       x: DIVER_X - 4,
@@ -805,11 +976,32 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown', this.onKey, this);
 
     const snap = this.scoringSystem.snapshot(this.time.now);
+    if (won) {
+      const mastery = calculateStageMastery({
+        combatScore: snap.score,
+        wpm: snap.wpm,
+        accuracy: snap.accuracy,
+        charsTyped: this.scoringSystem.charsTyped,
+        livesRemaining: this.lives,
+        levelNumber: this.levelNumber,
+      });
+      eventBus.emit('match:ended', {
+        won: true,
+        score: mastery.totalScore,
+        wpm: snap.wpm,
+        accuracy: snap.accuracy,
+        livesRemaining: this.lives,
+        mastery,
+      });
+      return;
+    }
+
     eventBus.emit('match:ended', {
-      won,
+      won: false,
       score: snap.score,
       wpm: snap.wpm,
       accuracy: snap.accuracy,
+      livesRemaining: this.lives,
     });
   }
 }
