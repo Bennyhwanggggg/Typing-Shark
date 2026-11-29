@@ -192,8 +192,8 @@ async function run() {
     assert.equal(atlasDiag.rendererType, 2, 'Chromium E2E must initialize WebGL renderer');
     assert.equal(atlasDiag.hasAtlas, true, 'creatures_atlas must be registered');
     assert.equal(atlasDiag.hasBackdropGrad, true, 'backdrop_gradient must be registered');
-    assert.equal(atlasDiag.atlasWidth, 2048);
-    assert.equal(atlasDiag.atlasHeight, 2048);
+    assert.equal(atlasDiag.atlasWidth, 4096);
+    assert.equal(atlasDiag.atlasHeight, 4096);
     assert.ok(atlasDiag.frameCount >= 35, `Expected >=35 atlas frames, got ${atlasDiag.frameCount}`);
     assert.ok(atlasDiag.enemyModes.length >= 2, 'Expected spawned enemies on canvas');
 

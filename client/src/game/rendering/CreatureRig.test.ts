@@ -9,12 +9,17 @@ vi.mock('phaser', () => ({
 }));
 
 const {
+  ANIM_FRAME_COUNT,
   CreatureRig,
   WordPill,
   ROPE_SLICE_COUNT,
   clampDeltaSec,
+  computeMedusaBellScale,
   computeSpinePointY,
   computeSurgeDisplacement,
+  computeSwimFrameIndex,
+  getLocomotionProfile,
+  resolveLocomotionMode,
 } = await import('./CreatureRig');
 const { CREATURES_ATLAS_KEY } = await import('./AtlasBuilder');
 
@@ -234,7 +239,131 @@ describe('CreatureRig — Spine Wave Biomechanics, Clamping & Fallback', () => {
     expect(createdRopes[0].uvCalls).toBeGreaterThanOrEqual(1);
 
     rig.setXrayMode(false);
-    expect(createdRopes[0].frame).toBe('shark_great_white_body');
+    expect(createdRopes[0].frame).toMatch(/^shark_great_white_body_[0-5]$/);
+    expect(rig.getBodyHalfHeight()).toBe(rig.logicalHeight / 2);
+  });
+
+  it('cycles all 6 swim frames (_body_0..5) smoothly and calls updateUVs + setDirty on every frame switch', () => {
+    const { scene, createdRopes } = makeFakeScene(2);
+    const rig = new CreatureRig(scene, {
+      id: 1,
+      speciesKey: 'great_white',
+      speed: 95,
+    });
+
+    const seenFrames = new Set<string>([createdRopes[0].frame]);
+    let switchCount = 0;
+    let lastFrame = createdRopes[0].frame;
+
+    for (let step = 0; step < 60; step++) {
+      const uvBefore = createdRopes[0].uvCalls;
+      const dirtyBefore = createdRopes[0].dirtyCalls;
+      rig.tick(0.02, 95);
+      const curFrame = createdRopes[0].frame;
+      seenFrames.add(curFrame);
+      if (curFrame !== lastFrame) {
+        switchCount++;
+        expect(createdRopes[0].uvCalls).toBeGreaterThan(uvBefore);
+        expect(createdRopes[0].dirtyCalls).toBeGreaterThan(dirtyBefore);
+        lastFrame = curFrame;
+      }
+    }
+
+    expect(seenFrames.size).toBe(ANIM_FRAME_COUNT);
+    for (let f = 0; f < ANIM_FRAME_COUNT; f++) {
+      expect(seenFrames.has(`great_white_body_${f}`)).toBe(true);
+    }
+    expect(switchCount).toBeGreaterThanOrEqual(ANIM_FRAME_COUNT);
+  });
+
+  it('eliminates cetacean vertical torso humping across sharks, barracuda, piranha, boss & anglerfish', () => {
+    const { scene } = makeFakeScene(2);
+    expect(resolveLocomotionMode('great_white')).toBe('thunniform');
+    expect(resolveLocomotionMode('hammerhead')).toBe('thunniform');
+    expect(resolveLocomotionMode('boss_shark')).toBe('thunniform');
+    expect(resolveLocomotionMode('reef_shark')).toBe('carangiform');
+    expect(resolveLocomotionMode('tiger_shark')).toBe('carangiform');
+    expect(resolveLocomotionMode('barracuda')).toBe('barracuda_dart');
+    expect(resolveLocomotionMode('piranha')).toBe('piranha_flutter');
+    expect(resolveLocomotionMode('electric_jellyfish')).toBe('medusa_jet');
+    expect(resolveLocomotionMode('anglerfish')).toBe('lophiiform_hover');
+    expect(resolveLocomotionMode('moray_eel')).toBe('anguilliform');
+    expect(resolveLocomotionMode('pufferfish')).toBe('ostraciiform');
+
+    for (const speciesKey of [
+      'great_white',
+      'hammerhead',
+      'boss_shark',
+      'reef_shark',
+      'tiger_shark',
+      'barracuda',
+      'piranha',
+      'anglerfish',
+    ]) {
+      const rig = new CreatureRig(scene, { id: 2, speciesKey, speed: 90 });
+      let maxAnteriorDy = 0;
+      let maxTailDy = 0;
+      let minPeduncleDx = 0;
+
+      for (let step = 0; step < 36; step++) {
+        rig.tick(0.02, 90);
+        const slices = rig.getLogicalSliceOffsets();
+        // Anterior half (u <= 0.47, slices 0..7) must NEVER hump vertically like a dolphin!
+        for (let i = 0; i <= 7; i++) {
+          maxAnteriorDy = Math.max(maxAnteriorDy, Math.abs(slices[i].dy));
+        }
+        maxTailDy = Math.max(maxTailDy, Math.abs(slices[ROPE_SLICE_COUNT - 1].dy));
+        minPeduncleDx = Math.min(minPeduncleDx, slices[ROPE_SLICE_COUNT - 1].dx);
+      }
+
+      expect(
+        maxAnteriorDy,
+        `Species '${speciesKey}' exhibited cetacean anterior vertical humping (${maxAnteriorDy}px)`,
+      ).toBe(0);
+      expect(maxTailDy).toBeLessThanOrEqual(1.5);
+      expect(minPeduncleDx).toBeLessThan(0); // Lateral caudal foreshortening active
+    }
+  });
+
+  it('applies asymmetric medusa systole/diastole timing, radial bell squash/stretch, and tentacle-only drag wave', () => {
+    const profile = getLocomotionProfile('electric_jellyfish');
+    expect(profile.mode).toBe('medusa_jet');
+
+    // Systole spans first 38% (frames 0, 1, 2); diastole spans remaining 62% (frames 3, 4, 5)
+    expect(computeSwimFrameIndex(0.05 * Math.PI * 2, 'medusa_jet')).toBe(0);
+    expect(computeSwimFrameIndex(0.20 * Math.PI * 2, 'medusa_jet')).toBe(1);
+    expect(computeSwimFrameIndex(0.32 * Math.PI * 2, 'medusa_jet')).toBe(2);
+    expect(computeSwimFrameIndex(0.45 * Math.PI * 2, 'medusa_jet')).toBe(3);
+    expect(computeSwimFrameIndex(0.70 * Math.PI * 2, 'medusa_jet')).toBe(4);
+    expect(computeSwimFrameIndex(0.92 * Math.PI * 2, 'medusa_jet')).toBe(5);
+
+    // Peak systole (p ~ 0.19): prolate dome elongation (scaleX > 1, scaleY < 1)
+    const systole = computeMedusaBellScale(0.19 * Math.PI * 2, profile);
+    expect(systole.scaleXMult).toBeGreaterThan(1.05);
+    expect(systole.scaleYMult).toBeLessThan(0.94);
+
+    // Peak diastole (p ~ 0.69): wide umbrella flare (scaleY > 1, scaleX < 1)
+    const diastole = computeMedusaBellScale(0.69 * Math.PI * 2, profile);
+    expect(diastole.scaleYMult).toBeGreaterThan(1.05);
+    expect(diastole.scaleXMult).toBeLessThan(0.96);
+
+    const { scene } = makeFakeScene(2);
+    const jellyRig = new CreatureRig(scene, { id: 5, speciesKey: 'electric_jellyfish', speed: 70 });
+    jellyRig.tick(0.03, 70);
+    const slices = jellyRig.getLogicalSpineDisplacements();
+    // Bell slices (u <= 0.40, indices 0..6) stay unbent while trailing tentacles (index 15) wave
+    for (let i = 0; i <= 6; i++) {
+      expect(slices[i]).toBe(0);
+    }
+    let maxTentacleDy = 0;
+    for (let step = 0; step < 24; step++) {
+      jellyRig.tick(0.025, 70);
+      maxTentacleDy = Math.max(
+        maxTentacleDy,
+        Math.abs(jellyRig.getLogicalSpineDisplacements()[ROPE_SLICE_COUNT - 1]),
+      );
+    }
+    expect(maxTentacleDy).toBeGreaterThan(1.8);
   });
 
   it('falls back cleanly to Phaser.GameObjects.Image when renderer.type === Phaser.CANVAS', () => {

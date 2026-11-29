@@ -29,6 +29,7 @@ const SUITES = [
   'e2e/visual-scale-legibility.e2e.mjs',
   'e2e/creature-vertical-bounds.e2e.mjs',
   'e2e/clam-bonus-level.e2e.mjs',
+  'e2e/species-swim-locomotion.e2e.mjs',
 ];
 
 const cpuCount = os.availableParallelism?.() ?? os.cpus().length;

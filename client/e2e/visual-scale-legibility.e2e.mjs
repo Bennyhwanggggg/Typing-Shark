@@ -241,8 +241,8 @@ async function run() {
       };
     });
 
-    assert.equal(atlasMetrics.atlasW, 2048);
-    assert.equal(atlasMetrics.atlasH, 2048);
+    assert.equal(atlasMetrics.atlasW, 4096);
+    assert.equal(atlasMetrics.atlasH, 4096);
     assert.deepEqual(atlasMetrics.reefBody, { w: 272, h: 108 }); // 136x54 @ 2x DPR
     assert.deepEqual(atlasMetrics.piranhaBody, { w: 104, h: 64 }); // 52x32 @ 2x DPR
     assert.deepEqual(atlasMetrics.jellyBody, { w: 132, h: 156 }); // 66x78 @ 2x DPR
