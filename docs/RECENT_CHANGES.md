@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
 - [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
 - [`0035-skeleton-zap-and-bite-wounded-fx`](../change_log/0035-skeleton-zap-and-bite-wounded-fx/change_summary.md) — 0035 — X-Ray Skeleton Vibrate-Shrink-Vanish Zap Death & Creature Bite + Wounded Diver FX
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0018-xlong-words-10-12-chars`](../change_log/0018-xlong-words-10-12-chars/change_summary.md) — 0018 — XLONG Bucket: 10–12 Character Words
 - [`0017-strict-unique-and-longer-words`](../change_log/0017-strict-unique-and-longer-words/change_summary.md) — 0017 — Strict cross-level uniqueness + longer-word variety
 - [`0016-fix-invisible-creatures`](../change_log/0016-fix-invisible-creatures/change_summary.md) — 0016 — Fix invisible sea creatures (variant→sprite-key bug)
-- [`0015-levels-v2-backend-word-catalog`](../change_log/0015-levels-v2-backend-word-catalog/change_summary.md) — 0015 — Levels v2: backend word catalog & 30-level generation
 
 ## Git commits (last 20)
 
@@ -37,8 +37,11 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+d3cd4b0  2026-11-29  Merge pull request #34 from Bennyhwanggggg/cursor/wave-director-mastery-2620
+6ecc989  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 423e508  2026-11-29  Merge pull request #30 from Bennyhwanggggg/cursor/natural-diver-swim-animation-4df4
 8906b80  2026-11-29  fix(diver): connect ~1.4x scuba limbs seamlessly and animate natural 0.92Hz swimming
+0788379  2026-11-29  feat(gameplay): add 6-zone WaveDirector, zero-softlock wave-clear rule, live HUD, and 1-3 star mastery
 05674b8  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 f07b3e9  2026-11-29  Merge pull request #31 from Bennyhwanggggg/cursor/skeleton-zap-bite-fx-5214
 349d2e1  2026-11-29  feat(fx): add X-ray skeleton vibrate-shrink-vanish zap and creature bite with red diver flash
@@ -54,7 +57,4 @@ ae0c2d3  2026-11-29  feat(catalog): rebalance 30-level quotas, progressive word 
 a4cb986  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 d1315ab  2026-11-29  Merge pull request #26 from Bennyhwanggggg/cursor/sea-creature-variety-0bb7
 fba0279  2026-11-29  feat(creatures): add 8 depth-zone sea creature archetypes and behaviors
-5963f68  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-4fcda54  2026-11-29  Merge pull request #25 from Bennyhwanggggg/cursor/animation-engine-underwater-backdrop-e957
-086a6b3  2026-11-29  feat(rendering): add 2x HiDPI atlas, 60-120fps Rope spine rig, combat FX, and 6-zone ocean backdrop
 ```
