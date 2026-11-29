@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
 - [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0010-fix-replay-instant-win`](../change_log/0010-fix-replay-instant-win/change_summary.md) — 0010 — Fix replay insta-win bug
 - [`0009-sprite-flip-and-word-list-expansion`](../change_log/0009-sprite-flip-and-word-list-expansion/change_summary.md) — 0009 — Sprite flip & word-list expansion
 - [`0008-fullscreen-canvas`](../change_log/0008-fullscreen-canvas/change_summary.md) — 0008 — Fullscreen game canvas
-- [`0007-stronger-swim-animation`](../change_log/0007-stronger-swim-animation/change_summary.md) — 0007 — Stronger swim animation
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+8faa23f  2026-11-29  Merge pull request #19 from Bennyhwanggggg/cursor/multi-word-prefix-matching-706c
+8419e60  2026-11-29  feat(gameplay): implement multi-word prefix matching across active targets
+5c08e13  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
 2fe6f41  2026-07-18  Merge deploy-ready config for Vercel + Cloud Run
 ec46224  2026-07-18  Make repo deploy-ready for Vercel + Cloud Run (config only)
 b7c4d7b  2026-07-18  chore(docs): regenerate recent-changes digest [skip ci]
@@ -54,7 +57,4 @@ d68547f  2026-07-16  chore(docs): regenerate recent-changes digest [skip ci]
 9b69353  2026-07-17  setup dev server
 a248cc7  2026-07-17  Game polish: sprite/word variety, fluid FX, smoother curve, final boss
 510e51e  2026-07-16  Add agent harness (context, guidelines, verify, recent-changes automation)
-903838d  2026-05-11  levle and masterworld
-202496d  2026-05-10  add level management
-41fad5d  2026-05-10  introduce levels
 ```
