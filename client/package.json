@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node e2e/multi-word-prefix.e2e.mjs && node e2e/static-catalog.e2e.mjs && node e2e/animation-backdrop.e2e.mjs && node e2e/sea-creatures.e2e.mjs && node e2e/audio-system.e2e.mjs && node e2e/diving-progression.e2e.mjs && node e2e/zap-and-bite-fx.e2e.mjs",
+    "test:e2e": "node e2e/multi-word-prefix.e2e.mjs && node e2e/static-catalog.e2e.mjs && node e2e/animation-backdrop.e2e.mjs && node e2e/sea-creatures.e2e.mjs && node e2e/audio-system.e2e.mjs && node e2e/diving-progression.e2e.mjs && node e2e/zap-and-bite-fx.e2e.mjs && node e2e/diver-swim.e2e.mjs",
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {

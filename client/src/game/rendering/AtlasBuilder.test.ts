@@ -4,11 +4,13 @@ import {
   ATLAS_SIZE,
   ATLAS_SPECIES_SPECS,
   CREATURES_ATLAS_KEY,
+  DIVER_JOINT_SPEC,
   DIVER_PART_FRAMES,
   SHARED_FX_FRAMES,
   bodyFrameKey,
   buildAtlasLayout,
   ensureCreatureAtlas,
+  getSpeciesAtlasSpec,
   paintAtlas,
   xrayFrameKey,
 } from './AtlasBuilder';
@@ -58,6 +60,7 @@ function createRecordingCanvasContext() {
       calls.arcs++;
     }),
     ellipse: vi.fn(),
+    rect: vi.fn(),
     roundRect: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
@@ -202,5 +205,29 @@ describe('AtlasBuilder — HiDPI 2x Creature & FX Atlas', () => {
     // Second call uses warm texture cache
     ensureCreatureAtlas(fakeScene);
     expect(addCanvas).toHaveBeenCalledTimes(1);
+  });
+
+  it('scales diver ~1.4x larger and defines concentric ball-and-socket joint radii with zero gap', () => {
+    const diverSpec = getSpeciesAtlasSpec(SPRITE_KEYS.diver);
+    expect(diverSpec.w).toBeGreaterThanOrEqual(120);
+    expect(diverSpec.h).toBeGreaterThanOrEqual(58);
+
+    expect(DIVER_PART_FRAMES).toEqual(
+      expect.arrayContaining([
+        'diver_torso',
+        'diver_leg_back',
+        'diver_leg_front',
+        'diver_fin_back',
+        'diver_fin',
+        'diver_speargun',
+      ]),
+    );
+
+    expect(DIVER_JOINT_SPEC.torso.hipSocketRadius).toBeGreaterThanOrEqual(
+      DIVER_JOINT_SPEC.leg.hipBallRadius,
+    );
+    expect(DIVER_JOINT_SPEC.leg.ankleBallRadius).toBeGreaterThanOrEqual(
+      DIVER_JOINT_SPEC.fin.ankleCuffRadius,
+    );
   });
 });
