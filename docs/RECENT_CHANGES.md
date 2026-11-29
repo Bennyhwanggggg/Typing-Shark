@@ -11,6 +11,7 @@ One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
 - [`0040-creature-vertical-bounds-enforcement`](../change_log/0040-creature-vertical-bounds-enforcement/change_summary.md) — 0040 — Deterministic Creature Vertical Bounds Enforcement
+- [`0040-clam-pearl-bonus-level`](../change_log/0040-clam-pearl-bonus-level/change_summary.md) — 0040 — Clam & Pearl Bonus Stage
 - [`0039-github-pages-automatic-cicd`](../change_log/0039-github-pages-automatic-cicd/change_summary.md) — 0039 — Automatic GitHub Actions CI & GitHub Pages CD Pipeline
 - [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 - [`0022-browser-test-and-word-quality-fix`](../change_log/0022-browser-test-and-word-quality-fix/change_summary.md) — 0022 — Browser test walkthrough + word-quality fix + launch config
 - [`0021-game-polish-variety-boss`](../change_log/0021-game-polish-variety-boss/change_summary.md) — 0021 — Game polish: variety, fluid FX, smoother curve, final boss
-- [`0020-agent-harness-setup`](../change_log/0020-agent-harness-setup/change_summary.md) — 0020 — Agent harness setup
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+5161d08  2026-11-29  Merge pull request #38 from Bennyhwanggggg/cursor/clam-pearl-bonus-level-8710
+04a8ada  2026-11-29  feat(bonus): add 30-clam & pearl bonus stage with seabed visuals, SFX, and E2E suite
+d32cb0a  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 30abf28  2026-11-29  Merge pull request #37 from Bennyhwanggggg/cursor/creature-vertical-bounds-7a85
 fba1f38  2026-11-29  fix(gameplay): enforce HUD-safe vertical playable bounds across all creatures and Boss helpers
 d5a3b5b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
@@ -54,7 +57,4 @@ e9db93f  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 3ca035f  2026-11-29  fix(test): await level tile render in Menu.test.tsx after mute button addition
 f18b684  2026-11-29  feat(boss): add colossal Megalodon intro animation and phase-based helper sea creatures
 e474e77  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-d3cd4b0  2026-11-29  Merge pull request #34 from Bennyhwanggggg/cursor/wave-director-mastery-2620
-6ecc989  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-423e508  2026-11-29  Merge pull request #30 from Bennyhwanggggg/cursor/natural-diver-swim-animation-4df4
 ```
