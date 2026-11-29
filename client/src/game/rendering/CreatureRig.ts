@@ -1,0 +1,661 @@
+/**
+ * CreatureRig — continuous 60–120+ FPS spine-mesh swimmer + zero-jitter WordPill.
+ *
+ * - In WebGL (`renderer.type === Phaser.WEBGL`), renders each creature as a
+ *   16-slice horizontal `Phaser.GameObjects.Rope` (`u = 0` head at left,
+ *   `u = 1` tail at right) deformed every tick by a biomechanically accurate
+ *   head-to-tail travelling wave `sin(swimPhase - 2 * Math.PI * waves * u)`.
+ * - In `Phaser.CANVAS` or headless `jsdom` unit tests, falls back seamlessly to
+ *   `Phaser.GameObjects.Image` with identical phase, surge, knockback, and
+ *   X-ray frame-swap semantics.
+ * - Buoyancy bob and pitch apply strictly to `rig.view` — NEVER to the outer
+ *   entity container or `WordPill` — eliminating opposing-tween text shimmer.
+ * - `WordPill` anchors characters from a fixed left origin computed once per
+ *   word so glyphs never shift horizontally by 1–2 px as letters are typed.
+ */
+import Phaser from 'phaser';
+import {
+  ATLAS_DPR,
+  CREATURES_ATLAS_KEY,
+  bodyFrameKey,
+  getAtlasLayout,
+  getSpeciesAtlasSpec,
+  xrayFrameKey,
+} from './AtlasBuilder';
+
+export const ROPE_SLICE_COUNT = 16;
+export const MAX_DELTA_MS = 50;
+
+const TAU = Math.PI * 2;
+const GOLDEN_ANGLE = 2.399963229728653;
+
+export type WordPillRole = 'idle' | 'candidate' | 'primary' | 'typo-flash';
+
+export interface SpineWaveParams {
+  swimAmp: number;
+  swimWaves: number;
+  recoilAmp?: number;
+  turnCurvature?: number;
+}
+
+/**
+ * Hard-caps frame delta at 50 ms (20 fps floor) and floors negative values at 0
+ * so tab switches, GC pauses, or hitching frames never teleport creatures.
+ */
+export function clampDeltaSec(rawDeltaMs: number): number {
+  if (!Number.isFinite(rawDeltaMs)) return 0;
+  return Math.min(Math.max(rawDeltaMs, 0), MAX_DELTA_MS) / 1000;
+}
+
+/**
+ * Maps current horizontal swim speed (px/s) smoothly to angular tail-beat
+ * frequency `omega = 2 * pi * hz` (`1.4 Hz` slow cruise -> `4.2 Hz` sprint).
+ */
+export function computeSwimOmega(
+  speedPxPerSec: number,
+  minHz = 1.4,
+  maxHz = 4.2,
+): number {
+  const clamped = Math.max(0, speedPxPerSec);
+  const t = Math.min(1, clamped / 155);
+  const hz = minHz + (maxHz - minHz) * Math.pow(t, 0.88);
+  return TAU * hz;
+}
+
+/**
+ * Evaluates lateral spine displacement (in logical 1x CSS pixels) at normalized
+ * nose-to-tail coordinate `u` in `[0, 1]` (`u = 0` head, `u = 1` tail tip).
+ *
+ * Because the phase argument is `swimPhase - 2 * pi * waves * u`, increasing
+ * `swimPhase` advances constant-phase crests toward larger `u` (`du/dt > 0`),
+ * propagating body waves strictly from head to tail.
+ */
+export function computeSpinePointY(
+  u: number,
+  swimPhase: number,
+  params: SpineWaveParams,
+): number {
+  const clampedU = Math.max(0, Math.min(1, u));
+  const envelope = 0.05 + 0.95 * Math.pow(clampedU, 1.65);
+  const travelling =
+    params.swimAmp * envelope * Math.sin(swimPhase - TAU * params.swimWaves * clampedU);
+  const recoil = (params.recoilAmp ?? 0) * Math.sin(Math.PI * clampedU);
+  const turn = (params.turnCurvature ?? 0) * clampedU * clampedU;
+  return travelling + recoil + turn;
+}
+
+/**
+ * Computes horizontal world displacement (`dx`) coupled to the `2 * swimPhase`
+ * hydrodynamic tail-beat harmonic (two forward surges per full left+right tail
+ * cycle, exact zero-mean modulation) plus exponentially decaying knockback.
+ */
+export function computeSurgeDisplacement(
+  speedPxPerSec: number,
+  dtSec: number,
+  swimPhase: number,
+  surgeAmp: number,
+  knockbackVel: number,
+): { dx: number; nextKnockbackVel: number } {
+  if (dtSec <= 0) {
+    return { dx: 0, nextKnockbackVel: knockbackVel };
+  }
+  const surgeFactor = 1 + surgeAmp * Math.cos(2 * swimPhase - 0.6);
+  const dx = -speedPxPerSec * dtSec * surgeFactor + knockbackVel * dtSec;
+  const nextKnockbackVel = knockbackVel * Math.exp(-10 * dtSec);
+  return {
+    dx,
+    nextKnockbackVel: Math.abs(nextKnockbackVel) < 0.05 ? 0 : nextKnockbackVel,
+  };
+}
+
+export function canUseWebGLRope(scene: Phaser.Scene): boolean {
+  const webglConst = typeof Phaser.WEBGL === 'number' ? Phaser.WEBGL : 2;
+  const rendererType = scene.game?.renderer?.type;
+  return (
+    rendererType === webglConst &&
+    typeof scene.add?.rope === 'function' &&
+    Boolean(scene.textures?.exists?.(CREATURES_ATLAS_KEY))
+  );
+}
+
+// ── Stationary Fixed-Left-Anchor WordPill ────────────────────────────────────
+
+export interface WordPillOptions {
+  fontSizePx?: number;
+  yOffset: number;
+  armorTotal?: number;
+}
+
+const ROLE_STYLE: Record<
+  WordPillRole,
+  { prefixColor: string; remainColor: string; borderColor: number; borderWidth: number; bgColor: number; bgAlpha: number }
+> = {
+  idle: {
+    prefixColor: '#5FFBF1',
+    remainColor: '#F8FAFC',
+    borderColor: 0x334155,
+    borderWidth: 1,
+    bgColor: 0x0a1626,
+    bgAlpha: 0.8,
+  },
+  candidate: {
+    prefixColor: '#FFD166',
+    remainColor: '#E2E8F0',
+    borderColor: 0xf4a261,
+    borderWidth: 1.5,
+    bgColor: 0x132033,
+    bgAlpha: 0.86,
+  },
+  primary: {
+    prefixColor: '#5FFBF1',
+    remainColor: '#FFFFFF',
+    borderColor: 0x38bdf8,
+    borderWidth: 2,
+    bgColor: 0x081c30,
+    bgAlpha: 0.9,
+  },
+  'typo-flash': {
+    prefixColor: '#FF6B6B',
+    remainColor: '#FFFFFF',
+    borderColor: 0xef4444,
+    borderWidth: 2,
+    bgColor: 0x2b0b12,
+    bgAlpha: 0.92,
+  },
+};
+
+export class WordPill {
+  readonly container: Phaser.GameObjects.Container;
+  readonly bg: Phaser.GameObjects.Rectangle;
+  readonly typedText: Phaser.GameObjects.Text;
+  readonly remainText: Phaser.GameObjects.Text;
+
+  private readonly scene: Phaser.Scene;
+  private readonly fontSizePx: number;
+  private readonly pillHeight: number;
+  private word = '';
+  private typedLength = 0;
+  private role: WordPillRole = 'idle';
+  private fixedLeftX = 0;
+  private charAdvance = 11;
+  private pillWidth = 32;
+  private typoResetTimer = 0;
+  private popScale = 1;
+  private pipObjects: Phaser.GameObjects.Arc[] = [];
+
+  constructor(scene: Phaser.Scene, initialWord: string, opts: WordPillOptions) {
+    this.scene = scene;
+    this.fontSizePx = opts.fontSizePx ?? 19;
+    this.pillHeight = Math.round(this.fontSizePx + 6);
+
+    const fontSpec = {
+      fontSize: `${this.fontSizePx}px`,
+      fontFamily:
+        '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+      fontStyle: 'bold',
+    } as const;
+
+    this.bg = scene.add.rectangle(0, 0, 40, this.pillHeight, 0x0a1626, 0.8);
+    this.bg.setStrokeStyle?.(1, 0x334155);
+
+    this.typedText = scene.add
+      .text(0, 0, '', { ...fontSpec, color: '#5FFBF1' })
+      .setOrigin(0, 0.5);
+    this.remainText = scene.add
+      .text(0, 0, initialWord, { ...fontSpec, color: '#F8FAFC' })
+      .setOrigin(0, 0.5);
+
+    const integerY = Math.round(opts.yOffset);
+    this.container = scene.add.container(0, integerY, [
+      this.bg,
+      this.typedText,
+      this.remainText,
+    ]);
+
+    this.setWord(initialWord);
+    if (opts.armorTotal && opts.armorTotal > 1) {
+      this.setArmorPips(opts.armorTotal, 0);
+    }
+  }
+
+  /**
+   * Measures the full word ONCE and locks `fixedLeftX`, `charAdvance`, and
+   * `pillWidth` so individual characters never shift horizontally mid-word.
+   */
+  setWord(nextWord: string): void {
+    this.word = nextWord;
+    this.typedLength = 0;
+    this.role = 'idle';
+
+    this.typedText.setText('');
+    this.remainText.setText(nextWord);
+
+    const fallbackAdvance = Math.round(this.fontSizePx * 0.6 * 100) / 100;
+    const measuredW =
+      typeof this.remainText.width === 'number' && this.remainText.width > 0
+        ? this.remainText.width
+        : nextWord.length * fallbackAdvance;
+
+    this.charAdvance =
+      nextWord.length > 0 ? measuredW / nextWord.length : fallbackAdvance;
+    this.fixedLeftX = -Math.round(measuredW / 2);
+    this.pillWidth = Math.max(Math.ceil(measuredW) + 18, 26);
+
+    this.bg.setSize?.(this.pillWidth, this.pillHeight);
+    this.applyLayout();
+    this.applyRoleStyle('idle');
+  }
+
+  getFixedLeftX(): number {
+    return this.fixedLeftX;
+  }
+
+  getPillWidth(): number {
+    return this.pillWidth;
+  }
+
+  getRole(): WordPillRole {
+    return this.role;
+  }
+
+  setProgress(typedLength: number, role: WordPillRole = 'primary'): void {
+    const clamped = Math.max(0, Math.min(this.word.length, typedLength));
+    const effectiveRole: WordPillRole = clamped === 0 ? 'idle' : role;
+    const becamePrimary = effectiveRole === 'primary' && this.role !== 'primary';
+
+    this.typedLength = clamped;
+    this.role = effectiveRole;
+    this.typoResetTimer = 0;
+    this.container.x = 0;
+
+    if (becamePrimary) {
+      this.popScale = 1.05;
+      this.container.setScale?.(this.popScale);
+    }
+
+    this.applyLayout();
+    this.applyRoleStyle(effectiveRole);
+  }
+
+  clearHighlight(): void {
+    this.setProgress(0, 'idle');
+  }
+
+  flashTypo(durationSec = 0.12): void {
+    this.typoResetTimer = durationSec;
+    this.applyRoleStyle('typo-flash');
+  }
+
+  setArmorPips(total: number, broken: number): void {
+    for (const p of this.pipObjects) p.destroy();
+    this.pipObjects = [];
+    if (total <= 1 || typeof this.scene.add?.circle !== 'function') return;
+
+    const spacing = 8;
+    const startX = -((total - 1) * spacing) / 2;
+    const pipY = -Math.round(this.pillHeight / 2) - 6;
+
+    for (let i = 0; i < total; i++) {
+      const filled = i >= broken;
+      const pip = this.scene.add.circle(
+        startX + i * spacing,
+        pipY,
+        2.6,
+        filled ? 0x38bdf8 : 0x1e293b,
+        filled ? 0.95 : 0.65,
+      );
+      pip.setStrokeStyle?.(1, filled ? 0xe0f2fe : 0x475569, 0.9);
+      this.container.add?.(pip);
+      this.pipObjects.push(pip);
+    }
+  }
+
+  tick(dtSec: number): void {
+    if (dtSec <= 0) return;
+
+    if (this.popScale > 1.001) {
+      this.popScale = 1 + (this.popScale - 1) * Math.exp(-16 * dtSec);
+      if (this.popScale < 1.002) this.popScale = 1;
+      this.container.setScale?.(this.popScale);
+    }
+
+    if (this.typoResetTimer > 0) {
+      this.typoResetTimer = Math.max(0, this.typoResetTimer - dtSec);
+      if (this.typoResetTimer > 0) {
+        this.container.x = Math.round(Math.sin(this.typoResetTimer * 95) * 3);
+      } else {
+        this.container.x = 0;
+        this.applyRoleStyle(this.typedLength > 0 ? this.role : 'idle');
+      }
+    }
+  }
+
+  private applyLayout(): void {
+    const prefix = this.word.slice(0, this.typedLength);
+    const remain = this.word.slice(this.typedLength);
+
+    this.typedText.setText(prefix);
+    this.typedText.setVisible?.(prefix.length > 0);
+    this.remainText.setText(remain);
+    this.remainText.setVisible?.(remain.length > 0);
+
+    this.typedText.setX(this.fixedLeftX);
+    this.remainText.setX(
+      Math.round((this.fixedLeftX + this.typedLength * this.charAdvance) * 100) / 100,
+    );
+  }
+
+  private applyRoleStyle(role: WordPillRole): void {
+    const style = ROLE_STYLE[role];
+    this.typedText.setColor?.(style.prefixColor);
+    this.remainText.setColor?.(style.remainColor);
+    this.bg.setFillStyle?.(style.bgColor, style.bgAlpha);
+    this.bg.setStrokeStyle?.(style.borderWidth, style.borderColor);
+  }
+
+  destroy(): void {
+    for (const p of this.pipObjects) p.destroy();
+    this.pipObjects = [];
+    this.container.destroy?.(true);
+  }
+}
+
+// ── Continuous Spine-Mesh CreatureRig ────────────────────────────────────────
+
+export interface CreatureRigConfig {
+  id: number;
+  speciesKey: string;
+  speed: number;
+  bobAmp?: number;
+  bobHz?: number;
+  minSwimHz?: number;
+  maxSwimHz?: number;
+  flipX?: boolean;
+}
+
+export class CreatureRig {
+  readonly mode: 'rope' | 'image';
+  readonly speciesKey: string;
+  readonly view: Phaser.GameObjects.Rope | Phaser.GameObjects.Image;
+  readonly logicalWidth: number;
+  readonly logicalHeight: number;
+  readonly sliceCount = ROPE_SLICE_COUNT;
+
+  private readonly points: Phaser.Types.Math.Vector2Like[] = [];
+  private readonly swimAmp: number;
+  private readonly swimWaves: number;
+  private readonly surgeAmp: number;
+  private readonly bobAmp: number;
+  private readonly bobOmega: number;
+  private readonly minSwimHz: number;
+  private readonly maxSwimHz: number;
+
+  private swimPhase: number;
+  private bobPhase: number;
+  private recoilAmp = 0;
+  private turnCurvature = 0;
+  private knockbackVel = 0;
+  private flashTimer = 0;
+  private xrayActive = false;
+  private chompTimer = 0;
+  private frozen = false;
+
+  constructor(scene: Phaser.Scene, cfg: CreatureRigConfig) {
+    this.speciesKey = cfg.speciesKey;
+    const spec = getSpeciesAtlasSpec(cfg.speciesKey);
+    const layout = getAtlasLayout();
+    const bodyName = bodyFrameKey(spec.key);
+    const rect = layout.byName[bodyName];
+
+    this.logicalWidth = spec.w;
+    this.logicalHeight = spec.h;
+    this.swimAmp = spec.swimAmp;
+    this.swimWaves = spec.swimWaves;
+    this.surgeAmp = spec.surgeAmp;
+    this.bobAmp = cfg.bobAmp ?? (spec.kind === 'piranha' ? 2.4 : 3.6);
+    this.bobOmega = TAU * (cfg.bobHz ?? 0.62);
+    this.minSwimHz = cfg.minSwimHz ?? (spec.kind === 'piranha' ? 2.4 : 1.4);
+    this.maxSwimHz = cfg.maxSwimHz ?? (spec.kind === 'piranha' ? 4.8 : 4.2);
+
+    const seed = Math.abs(cfg.id);
+    this.swimPhase = (seed * GOLDEN_ANGLE) % TAU;
+    this.bobPhase = (seed * 1.13) % TAU;
+
+    const frameW = rect ? rect.w : spec.w * ATLAS_DPR;
+    const halfFrameW = frameW / 2;
+    for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
+      const u = i / (ROPE_SLICE_COUNT - 1);
+      this.points.push({
+        x: -halfFrameW + u * frameW,
+        y: 0,
+      });
+    }
+
+    if (canUseWebGLRope(scene)) {
+      this.mode = 'rope';
+      const rope = scene.add.rope(
+        0,
+        0,
+        CREATURES_ATLAS_KEY,
+        bodyName,
+        this.points,
+        true,
+      );
+      rope.setScale(1 / ATLAS_DPR);
+      if (cfg.flipX) rope.setFlipX(true);
+      this.view = rope;
+      this.deformRopePoints();
+    } else {
+      this.mode = 'image';
+      const textureKey = scene.textures?.exists?.(CREATURES_ATLAS_KEY)
+        ? CREATURES_ATLAS_KEY
+        : spec.key;
+      const frameArg = textureKey === CREATURES_ATLAS_KEY ? bodyName : undefined;
+      const img = scene.add.image(0, 0, textureKey, frameArg);
+      if (textureKey === CREATURES_ATLAS_KEY) {
+        img.setScale?.(1 / ATLAS_DPR);
+      }
+      if (cfg.flipX) img.setFlipX?.(true);
+      this.view = img;
+    }
+  }
+
+  getSwimPhase(): number {
+    return this.swimPhase;
+  }
+
+  getBobPhase(): number {
+    return this.bobPhase;
+  }
+
+  getKnockbackVelocity(): number {
+    return this.knockbackVel;
+  }
+
+  isXrayMode(): boolean {
+    return this.xrayActive;
+  }
+
+  /**
+   * Returns a defensive snapshot of logical 1x spine Y displacements across
+   * all 16 slices (`u = 0..1`) for deterministic physics/wave tests.
+   */
+  getLogicalSpineDisplacements(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
+      const u = i / (ROPE_SLICE_COUNT - 1);
+      out.push(
+        computeSpinePointY(u, this.swimPhase, {
+          swimAmp: this.swimAmp,
+          swimWaves: this.swimWaves,
+          recoilAmp: this.recoilAmp,
+          turnCurvature: this.turnCurvature,
+        }),
+      );
+    }
+    return out;
+  }
+
+  /**
+   * Advances spine articulation, buoyancy bob, flash decay, and phase-locked
+   * `2 * swimPhase` horizontal surge using already-clamped `dtSec`.
+   * Returns `{ dx, dy }` in world space (`dx` moves the creature horizontally).
+   */
+  tick(rawOrClampedDtSec: number, currentSpeedPxPerSec: number, verticalVelPxPerSec = 0): { dx: number; dy: number } {
+    if (this.frozen || rawOrClampedDtSec <= 0) {
+      return { dx: 0, dy: 0 };
+    }
+    const dtSec = Math.min(Math.max(rawOrClampedDtSec, 0), MAX_DELTA_MS / 1000);
+
+    const omega = computeSwimOmega(currentSpeedPxPerSec, this.minSwimHz, this.maxSwimHz);
+    this.swimPhase = (this.swimPhase + omega * dtSec) % (TAU * 64);
+    this.bobPhase = (this.bobPhase + this.bobOmega * dtSec) % (TAU * 64);
+
+    if (Math.abs(this.recoilAmp) > 0.01) {
+      this.recoilAmp *= Math.exp(-14 * dtSec);
+    } else {
+      this.recoilAmp = 0;
+    }
+
+    if (Math.abs(this.turnCurvature) > 0.01) {
+      this.turnCurvature *= Math.exp(-6 * dtSec);
+    } else {
+      this.turnCurvature = 0;
+    }
+
+    const { dx, nextKnockbackVel } = computeSurgeDisplacement(
+      currentSpeedPxPerSec,
+      dtSec,
+      this.swimPhase,
+      this.surgeAmp,
+      this.knockbackVel,
+    );
+    this.knockbackVel = nextKnockbackVel;
+    const dy = verticalVelPxPerSec * dtSec;
+
+    // Buoyancy bob & gentle hydrodynamic pitch apply ONLY to `this.view`!
+    const yBob = this.bobAmp * Math.sin(this.bobPhase);
+    const bobDy = this.bobAmp * this.bobOmega * Math.cos(this.bobPhase) * dtSec;
+    const totalDy = dy + bobDy;
+    const forwardDx = Math.max(0.5, Math.abs(dx));
+    const pitch = Math.atan2(totalDy, forwardDx) * 0.35;
+
+    this.view.y = yBob;
+
+    if (this.chompTimer > 0) {
+      this.chompTimer = Math.max(0, this.chompTimer - dtSec);
+      const lunge = Math.sin((this.chompTimer / 0.16) * Math.PI);
+      const baseScale = 1 / ATLAS_DPR;
+      this.view.setScale?.(baseScale * (1 + 0.18 * lunge), baseScale * (1 + 0.14 * lunge));
+    }
+
+    if (this.flashTimer > 0) {
+      this.flashTimer = Math.max(0, this.flashTimer - dtSec);
+      if (this.flashTimer <= 0 && !this.xrayActive) {
+        this.clearFlashTint();
+      }
+    }
+
+    if (this.mode === 'rope') {
+      this.deformRopePoints();
+      this.view.rotation = pitch;
+    } else {
+      // Canvas / headless fallback: subtle body pitch + micro-squeeze
+      const img = this.view as Phaser.GameObjects.Image;
+      img.rotation = pitch + Math.sin(this.swimPhase) * 0.045;
+    }
+
+    return { dx, dy };
+  }
+
+  applyHarpoonMicroRecoil(impulsePxPerSec = 22, spineFlexPx = 2.8): void {
+    this.knockbackVel = Math.min(220, this.knockbackVel + impulsePxPerSec);
+    this.recoilAmp = (Math.sin(this.swimPhase) >= 0 ? 1 : -1) * spineFlexPx;
+    this.triggerHitFlash(0.065);
+  }
+
+  applyArmorBreakKnockback(impulsePxPerSec = 160): void {
+    this.knockbackVel = Math.min(320, this.knockbackVel + impulsePxPerSec);
+    this.recoilAmp = 5.5;
+    this.triggerHitFlash(0.11);
+  }
+
+  applyMercyBoost(impulsePxPerSec = 85): void {
+    this.knockbackVel = Math.min(280, this.knockbackVel + impulsePxPerSec);
+    this.turnCurvature = 4.2;
+  }
+
+  playChompLunge(): void {
+    this.chompTimer = 0.16;
+  }
+
+  triggerHitFlash(durationSec = 0.065): void {
+    this.flashTimer = durationSec;
+    if (this.mode === 'rope') {
+      const rope = this.view as Phaser.GameObjects.Rope;
+      rope.setTintFill?.(true);
+      rope.setColors?.(0xdff9ff);
+    } else {
+      const img = this.view as Phaser.GameObjects.Image;
+      img.setTintFill?.(0xdff9ff);
+    }
+  }
+
+  setXrayMode(enabled: boolean): void {
+    this.xrayActive = enabled;
+    const spec = getSpeciesAtlasSpec(this.speciesKey);
+    const frameName = enabled ? xrayFrameKey(spec.key) : bodyFrameKey(spec.key);
+
+    if (this.mode === 'rope') {
+      const rope = this.view as Phaser.GameObjects.Rope;
+      rope.setTintFill?.(false);
+      rope.setColors?.(0xffffff);
+      rope.setFrame?.(frameName);
+      // Rope only refreshes UVs automatically during anim frame steps; force
+      // UV + vertex dirty update immediately on manual frame swap.
+      (rope as unknown as { updateUVs?: () => void }).updateUVs?.();
+      rope.setDirty?.();
+    } else {
+      const img = this.view as Phaser.GameObjects.Image;
+      img.clearTint?.();
+      if (img.texture?.key === CREATURES_ATLAS_KEY || !img.texture) {
+        img.setFrame?.(frameName);
+      }
+    }
+  }
+
+  stopMotion(): void {
+    this.frozen = true;
+  }
+
+  private clearFlashTint(): void {
+    if (this.mode === 'rope') {
+      const rope = this.view as Phaser.GameObjects.Rope;
+      rope.setTintFill?.(false);
+      rope.setColors?.(0xffffff);
+    } else {
+      const img = this.view as Phaser.GameObjects.Image;
+      img.clearTint?.();
+    }
+  }
+
+  private deformRopePoints(): void {
+    const rope = this.view as Phaser.GameObjects.Rope;
+    for (let i = 0; i < ROPE_SLICE_COUNT; i++) {
+      const u = i / (ROPE_SLICE_COUNT - 1);
+      const logicalY = computeSpinePointY(u, this.swimPhase, {
+        swimAmp: this.swimAmp,
+        swimWaves: this.swimWaves,
+        recoilAmp: this.recoilAmp,
+        turnCurvature: this.turnCurvature,
+      });
+      this.points[i].y = logicalY * ATLAS_DPR;
+    }
+    rope.setDirty?.();
+  }
+
+  destroy(): void {
+    this.frozen = true;
+    this.view.destroy?.();
+  }
+}

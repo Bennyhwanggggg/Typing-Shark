@@ -13,13 +13,80 @@ import type { DiverEntity } from '../entities/Diver';
 import type { Enemy } from '../entities/Enemy';
 import { playZapDeath } from '../entities/zapFx';
 import { resolveEnemyVisual } from '../sprites/variants';
-import { BUBBLE_KEY } from '../sprites/textures';
 import { useMatchStore } from '../../state/matchStore';
+import { ensureCreatureAtlas } from '../rendering/AtlasBuilder';
+import { clampDeltaSec } from '../rendering/CreatureRig';
+import {
+  fireHarpoonPulse,
+  playDiverChompAndMercyWave,
+  playZapperDischarge,
+} from '../rendering/CombatFx';
+import { UnderwaterBackdrop } from '../rendering/UnderwaterBackdrop';
 
 const DIVER_X = 80;
-// Fallback if scale isn't ready yet; runtime queries scene.scale.height.
 const FALLBACK_HEIGHT = 600;
-const SCORE_EMIT_INTERVAL = 100; // ms — throttle to ≤10 Hz
+const SCORE_EMIT_INTERVAL = 100; // ms — throttle to <=10 Hz
+
+function setSceneParticlesPaused(scene: Phaser.Scene, paused: boolean): void {
+  const children = scene.children?.list;
+  if (!Array.isArray(children)) return;
+  for (const child of children) {
+    const maybeEmitter = child as unknown as {
+      type?: string;
+      pause?: () => void;
+      resume?: () => void;
+    };
+    if (maybeEmitter.type === 'ParticleEmitter') {
+      if (paused) maybeEmitter.pause?.();
+      else maybeEmitter.resume?.();
+    }
+  }
+}
+
+/**
+ * Selects a spawn lane Y in `[68, viewportH - 68]` maximizing vertical
+ * clearance from active enemies near the right margin so sprites and word
+ * pills never spawn stacked on top of each other.
+ */
+export function pickDeconflictedSpawnY(
+  viewportH: number,
+  viewportW: number,
+  existingEnemies: readonly { x: number; visual: { y: number } }[],
+  rng: () => number = Math.random,
+): number {
+  const minY = 68;
+  const maxY = Math.max(minY + 40, viewportH - 68);
+  const laneCount = 7;
+  const recentNearSpawn = existingEnemies.filter((e) => e.x > viewportW - 260);
+
+  if (recentNearSpawn.length === 0) {
+    return Math.round(minY + rng() * (maxY - minY));
+  }
+
+  let bestLaneY = Math.round((minY + maxY) / 2);
+  let bestClearance = -1;
+  const startOffset = Math.floor(rng() * laneCount);
+
+  for (let k = 0; k < laneCount; k++) {
+    const idx = (startOffset + k) % laneCount;
+    const baseLaneY = minY + ((idx + 0.5) / laneCount) * (maxY - minY);
+    const jitter = (rng() * 2 - 1) * 10;
+    const candidateY = Math.max(minY, Math.min(maxY, Math.round(baseLaneY + jitter)));
+
+    let minDist = Infinity;
+    for (const other of recentNearSpawn) {
+      const d = Math.abs(other.visual.y - candidateY);
+      if (d < minDist) minDist = d;
+    }
+
+    if (minDist > bestClearance) {
+      bestClearance = minDist;
+      bestLaneY = candidateY;
+    }
+  }
+
+  return bestLaneY;
+}
 
 export class GameScene extends Phaser.Scene {
   private level!: Level;
@@ -32,176 +99,169 @@ export class GameScene extends Phaser.Scene {
 
   private lives = 3;
   private paused = false;
+  private pausedAt = -1;
   private gameEnded = false;
   private startTime = 0;
   private lastScoreEmit = 0;
   private nextEnemyId = 1;
+  // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
 
-  // Phaser objects
   private diver?: DiverEntity;
+  private backdrop?: UnderwaterBackdrop;
 
   constructor() {
     super({ key: 'GameScene' });
   }
 
   init(data?: { level?: Level }): void {
-    // Defensive guard: if Phaser auto-started us without data, do nothing.
-    // The real start happens via BootScene → PreloadScene → GameScene chain.
+    // R2 defensive guard: if Phaser auto-started us without data, do nothing.
     if (!data?.level) return;
     this.level = data.level;
     this.enemies = [];
     this.lives = 3;
     this.paused = false;
+    this.pausedAt = -1;
     this.gameEnded = false;
     this.startTime = 0;
     this.lastScoreEmit = 0;
     this.nextEnemyId = 1;
 
-    // Reset fishProcessed in matchStore for the new level.
     useMatchStore.getState().setFishProcessed(0);
 
-    // Build wordsByLength — use the bucketed field if present, otherwise
-    // partition the legacy flat words array by word length as a fallback.
-    const wbl = this.level.wordsByLength ?? (() => {
-      const short = this.level.words.filter((w) => w.length <= 4);
-      const medium = this.level.words.filter((w) => w.length >= 5 && w.length <= 6);
-      const long = this.level.words.filter((w) => w.length >= 7 && w.length <= 9);
-      const xlong = this.level.words.filter((w) => w.length >= 10);
-      // Ensure every bucket has at least one word to avoid empty-pool edge cases.
-      const fallback = this.level.words.length > 0 ? this.level.words : ['fish'];
-      return {
-        short: short.length > 0 ? short : fallback,
-        medium: medium.length > 0 ? medium : fallback,
-        long: long.length > 0 ? long : fallback,
-        xlong: xlong.length > 0 ? xlong : undefined,
-      };
-    })();
+    const wbl =
+      this.level.wordsByLength ??
+      (() => {
+        const short = this.level.words.filter((w) => w.length <= 4);
+        const medium = this.level.words.filter((w) => w.length >= 5 && w.length <= 6);
+        const long = this.level.words.filter((w) => w.length >= 7 && w.length <= 9);
+        const xlong = this.level.words.filter((w) => w.length >= 10);
+        const fallback = this.level.words.length > 0 ? this.level.words : ['fish'];
+        return {
+          short: short.length > 0 ? short : fallback,
+          medium: medium.length > 0 ? medium : fallback,
+          long: long.length > 0 ? long : fallback,
+          xlong: xlong.length > 0 ? xlong : undefined,
+        };
+      })();
 
     const vw = this.level.variantWeights ?? {
-      blueShark: 0.35, orangeShark: 0.25, greenShark: 0.15, jelly: 0.15, piranha: 0.10,
+      blueShark: 0.35,
+      orangeShark: 0.25,
+      greenShark: 0.15,
+      jelly: 0.15,
+      piranha: 0.1,
     };
 
-    this.spawnSystem = new SpawnSystem(
-      {
-        wordsByLength: wbl,
-        variantWeights: vw,
-        baseSpawnRate: this.level.spawnRate,
-        fishQuota: this.level.fishQuota ?? 15,
-        maxActive: this.level.maxActive ?? 6,
-      },
-    );
+    this.spawnSystem = new SpawnSystem({
+      wordsByLength: wbl,
+      variantWeights: vw,
+      baseSpawnRate: this.level.spawnRate,
+      fishQuota: this.level.fishQuota ?? 15,
+      maxActive: this.level.maxActive ?? 6,
+    });
     this.typingSystem = new TypingSystem();
     this.scoringSystem = new ScoringSystem();
     this.zapperSystem = new ZapperSystem();
   }
 
   create(): void {
-    // ── DEV smoke hook ──────────────────────────────────────────────────────
-    // Playwright smoke reads window.__phaserGame.textures.list to verify keys.
     if (import.meta.env.DEV) {
       (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = this.game;
     }
 
-    // BUG FIX (change 0010): defer capturing startTime until the first update()
-    // tick. At create()-time, this.time.now returns 0 — the scene clock hasn't
-    // ticked yet — so reading it here makes startTime always 0. That works for
-    // game 1, but on a replay the *Phaser engine* clock has already advanced
-    // past durationSeconds (e.g. 60s+), and the very first update() tick
-    // computes (now - 0) >= 60000 → instant "You Win".
-    //
-    // Sentinel value -1 means "not started yet"; first update() captures the
-    // real time and re-bases the scoring system, then the rest of update()
-    // proceeds normally.
+    ensureCreatureAtlas(this);
+
+    // R1: never capture this.time.now in create(); rebase on first update() tick.
     this.startTime = -1;
+    this.pausedAt = -1;
+    if (this.time) this.time.paused = false;
     this.spawnSystem.reset();
 
-    // ── Background ─────────────────────────────────────────────────────────
-    // Anchor a full-viewport background that re-sizes with the scene.
-    const bg = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, 0x082040)
-      .setOrigin(0, 0);
+    // ── Vibrant 6-Zone Underwater Compositor ───────────────────────────────
+    this.backdrop = new UnderwaterBackdrop(this, { levelId: this.level?.id });
 
-    // ── Rising-bubble ambiance ───────────────────────────────────────────────
-    // Soft bubbles drift up from the seabed for underwater feel. Purely
-    // decorative; sits just above the background and below everything else.
-    if (this.textures.exists(BUBBLE_KEY)) {
-      const bubbles = this.add.particles(0, 0, BUBBLE_KEY, {
-        x: { min: 0, max: this.scale.width },
-        y: this.scale.height + 10,
-        speedY: { min: -30, max: -70 },
-        speedX: { min: -8, max: 8 },
-        scale: { min: 0.3, max: 0.9 },
-        alpha: { start: 0.5, end: 0 },
-        lifespan: { min: 4000, max: 9000 },
-        frequency: 320,
-        quantity: 1,
-        blendMode: 'ADD',
-      });
-      bubbles.setDepth(-1);
-    }
+    // ── Diver (continuous flipper kick + 2.8s regulator bubble bursts) ─────
+    this.diver = createDiver(this, DIVER_X, (this.scale.height || FALLBACK_HEIGHT) / 2);
 
-    // ── Diver ──────────────────────────────────────────────────────────────
-    this.diver = createDiver(this, DIVER_X, this.scale.height / 2);
+    const onResize = (gameSize: Phaser.Structs.Size) => {
+      this.backdrop?.resize(gameSize.width, gameSize.height);
+      this.diver?.setBaseY(gameSize.height / 2);
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
 
-    // ── Resize handling ─────────────────────────────────────────────────────
-    // Keep background covering the viewport and re-centre the diver vertically
-    // when the browser window resizes.
-    this.scale.on(Phaser.Scale.Events.RESIZE, (gameSize: Phaser.Structs.Size) => {
-      bg.setSize(gameSize.width, gameSize.height);
-      this.diver?.container.setY(gameSize.height / 2);
-    });
-
-    // ── Keyboard input ──────────────────────────────────────────────────────
     this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
-    this.events?.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
+      this.backdrop?.destroy();
+      this.backdrop = undefined;
     });
 
-    // ── Initial HUD state ───────────────────────────────────────────────────
     eventBus.emit('match:livesChanged', { lives: this.lives });
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
     this.emitScore();
   }
 
-  update(time: number, delta: number): void {
+  update(_time: number, delta: number): void {
     if (this.gameEnded || this.paused) return;
 
     const now = this.time.now;
 
-    // First-tick rebase: see comment in create() for why this is necessary.
+    // R1 first-tick rebase
     if (this.startTime === -1) {
       this.startTime = now;
       this.scoringSystem.start(now);
       this.lastScoreEmit = now;
     }
 
-    // ── 1. Spawn ────────────────────────────────────────────────────────────
+    // Clamp delta to <= 50 ms (0.05 s) to eliminate hitch teleports & spawn bursts
+    const dtSec = clampDeltaSec(delta);
+    const clampedDeltaMs = dtSec * 1000;
+
+    this.backdrop?.tick(dtSec);
+    this.diver?.tick(dtSec);
+
+    // ── 1. Spawn (passing activeWords for PR #19 prefix collision avoidance) ─
     const activeWords = this.enemies.map((e) => e.word);
-    const requests = this.spawnSystem.tick(delta, this.enemies.length, activeWords);
+    const requests = this.spawnSystem.tick(
+      clampedDeltaMs,
+      this.enemies.length,
+      activeWords,
+    );
     for (const req of requests) {
       this.spawnEnemy(req);
     }
 
-    // ── 2. Move enemies ─────────────────────────────────────────────────────
+    // ── 2. Advance CreatureRig spine waves & 2*swimPhase thrust surge ──────
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
-      // Swim-cycle x-surge: per-enemy phase offset (id * 1.7 prevents alignment)
-      // modulates the per-frame distance by a sine wave with period = wigglePeriodMs.
-      // Mean of (1 + 0.15*sin) over a full cycle is exactly 1.0, so average swim
-      // speed is unchanged — only the *texture* of motion changes.
-      const phase = (2 * Math.PI * time) / enemy.wigglePeriodMs + 1.7 * enemy.id;
-      const surgeFactor = 1 + 0.15 * Math.sin(phase);
-      enemy.visual.x -= enemy.speed * (delta / 1000) * surgeFactor;
-      // Keep the Targetable.x in sync so TypingSystem can sort correctly.
-      enemy.x = enemy.visual.x;
+      if (typeof enemy.tick === 'function') {
+        enemy.tick(dtSec);
+      } else {
+        enemy.visual.x -= enemy.speed * dtSec;
+        enemy.x = enemy.visual.x;
+      }
 
       if (enemy.visual.x <= DIVER_X + 30) {
-        // Enemy reached the diver.
         const removedId = enemy.id;
         this.scoringSystem.onEnemyReachedDiver();
-        this.removeEnemy(i);
+
+        // Detach biting enemy first, then fire jaw-chomp + crimson shake + +90 px mercy pushback
+        this.enemies.splice(i, 1);
+        const diverY =
+          this.diver?.container.y ?? (this.scale.height || FALLBACK_HEIGHT) / 2;
+        playDiverChompAndMercyWave(
+          this,
+          DIVER_X,
+          diverY,
+          enemy,
+          this.enemies,
+          this.diver?.rig,
+        );
+        enemy.destroy();
+
         this.typingSystem.onEnemyRemoved(removedId, this.enemies);
         this.syncHighlights();
         this.lives--;
@@ -231,14 +291,8 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  // ── Key handler ─────────────────────────────────────────────────────────────
-
   private onKey = (event: KeyboardEvent): void => {
     if (this.gameEnded) return;
-    // Phaser 3.85+ KeyboardManager pushes DOM events onto `this.queue` and emits
-    // MANAGER_PROCESS on both keydown and keyup without clearing `this.queue`
-    // until frame postUpdate, replaying the same KeyboardEvent instance multiple
-    // times when keyup or a second key arrives within the same 16.6 ms frame.
     if (this.seenKeyEvents.has(event)) return;
     this.seenKeyEvents.add(event);
 
@@ -270,27 +324,29 @@ export class GameScene extends Phaser.Scene {
     }
   };
 
-  // ── Input handlers ──────────────────────────────────────────────────────────
-
   private handleLetter(letter: string): void {
     const result = this.typingSystem.pressLetter(letter, this.enemies);
 
     switch (result.kind) {
-      case 'match':
+      case 'match': {
         this.scoringSystem.onCorrectChar();
-        this.syncHighlights();
+        const primary = this.syncHighlights();
+        if (primary) {
+          this.fireHarpoonAtEnemy(primary);
+        }
         break;
+      }
 
       case 'complete': {
         this.scoringSystem.onCorrectChar();
         const idx = this.enemies.findIndex((e) => e.id === result.enemyId);
         if (idx !== -1) {
           const enemy = this.enemies[idx];
-          enemy.setProgress(enemy.word.length);
+          enemy.setProgress(enemy.word.length, 'primary');
+          this.fireHarpoonAtEnemy(enemy);
           this.scoringSystem.onZap(enemy.word, enemy.type);
           this.zapperSystem.gainOnZap(enemy.word);
           this.zapEnemyAt(idx);
-          // Increment fishProcessed — only on correctly typed words.
           const prev = useMatchStore.getState().fishProcessed;
           useMatchStore.getState().setFishProcessed(prev + 1);
         }
@@ -302,26 +358,37 @@ export class GameScene extends Phaser.Scene {
         break;
       }
 
-      case 'miss':
+      case 'miss': {
         this.scoringSystem.onMiss();
-        this.syncHighlights();
+        const primary = this.syncHighlights();
+        primary?.flashTypo?.();
         this.emitScore();
         break;
+      }
 
       case 'noop':
         break;
     }
   }
 
+  private fireHarpoonAtEnemy(target: Enemy): void {
+    this.diver?.rig.triggerSpearRecoil();
+    const tip = this.diver?.rig.getSpearTip() ?? {
+      x: DIVER_X + 34,
+      y: (this.scale.height || FALLBACK_HEIGHT) / 2,
+    };
+    fireHarpoonPulse(this, tip.x, tip.y, target);
+  }
+
   private handleSpace(): void {
-    // §7: Only fires when zapper is full; otherwise ignored.
     if (!this.zapperSystem.isFull()) return;
 
-    // Screen-wide electric blast (classic Shark Zapper juice).
-    this.flashScreen(0x8fe3ff, 0.5, 260);
+    const packOrigin = this.diver?.rig.getPackOrigin() ?? {
+      x: DIVER_X - 4,
+      y: (this.scale.height || FALLBACK_HEIGHT) / 2 - 8,
+    };
+    playZapperDischarge(this, packOrigin, []);
 
-    // Zapper discharge: score each enemy, electrocute all, clear typedPrefix.
-    // Note: zapper kills do NOT increment fishProcessed (not typed correctly).
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       this.scoringSystem.awardZapperKill(enemy.word, enemy.type);
@@ -344,44 +411,52 @@ export class GameScene extends Phaser.Scene {
     this.syncHighlights();
   }
 
-  // ── Visual helpers ──────────────────────────────────────────────────────────
-
-  private syncHighlights(): void {
+  /**
+   * Synchronizes stationary WordPill prefix highlights across ALL matching
+   * enemies: closest threat receives `'primary'` (electric cyan), while
+   * additional shared-prefix candidates receive `'candidate'` (warm gold).
+   */
+  private syncHighlights(): Enemy | undefined {
     const prefix = this.typingSystem.typedPrefix;
     if (prefix.length === 0) {
       for (const enemy of this.enemies) {
         enemy.clearHighlight();
       }
-      return;
+      return undefined;
     }
+
+    const matches = this.enemies
+      .filter((e) => e.word.toLowerCase().startsWith(prefix))
+      .sort((a, b) => (a.x !== b.x ? a.x - b.x : a.id - b.id));
+
+    const primaryId = matches[0]?.id ?? null;
 
     for (const enemy of this.enemies) {
       if (enemy.word.toLowerCase().startsWith(prefix)) {
-        enemy.setProgress(prefix.length);
+        enemy.setProgress(
+          prefix.length,
+          enemy.id === primaryId ? 'primary' : 'candidate',
+        );
       } else {
         enemy.clearHighlight();
       }
     }
+
+    return matches[0];
   }
 
   private spawnEnemy(req: SpawnRequest): void {
     const id = this.nextEnemyId++;
-    // Lane Y is bounded by the actual current viewport height so creatures
-    // never spawn off-screen vertically when the window is resized.
+    const w = this.scale.width || 800;
     const h = this.scale.height || FALLBACK_HEIGHT;
-    const y = Phaser.Math.Between(60, h - 60);
-    // Spawn just past the right edge so creatures swim *in* rather than popping.
-    const spawnX = (this.scale.width || 800) + 40;
+    const y = pickDeconflictedSpawnY(h, w, this.enemies);
+    const spawnX = w + 42;
     let enemy: Enemy;
 
     if (req.type === 'shark') {
-      // Resolve the sprite key from variant + id. resolveEnemyVisual only ever
-      // returns keys registered in PreloadScene (regression R3: an unregistered
-      // key makes Phaser fall back to its __MISSING texture — invisible enemy).
       const { spriteKey } = resolveEnemyVisual(req.variant, id);
-      // Use baseSpeed from the level to seed the per-enemy speed, with a gentle
-      // time-based ramp multiplier and small random jitter.
-      const elapsedSec = this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
+      const elapsedSec =
+        this.startTime >= 0 ? (this.time.now - this.startTime) / 1000 : 0;
       const ramp = Math.min(1 + 0.25 * (elapsedSec / 60), 1.6);
       const speed = (this.level.baseSpeed ?? 60) * (0.85 + Math.random() * 0.3) * ramp;
       enemy = createShark(this, id, req.word, y, speed, spawnX, spriteKey);
@@ -406,52 +481,62 @@ export class GameScene extends Phaser.Scene {
     return this.typingSystem.typedPrefix;
   }
 
-  /** Remove enemy by index, calling its destroy() for full tween cleanup. */
-  private removeEnemy(index: number): void {
-    const enemy = this.enemies[index];
-    enemy.destroy();
-    this.enemies.splice(index, 1);
+  /** @testOnly — exposes ocean backdrop compositor for zone/pause verification. */
+  public getBackdropForTest(): UnderwaterBackdrop | undefined {
+    return this.backdrop;
   }
 
-  /**
-   * Remove enemy from the active list and play the electrocution death FX.
-   * The container is detached from `enemies` first so update() no longer moves
-   * it; playZapDeath owns the container teardown (do not also call destroy()).
-   */
+  /** @testOnly — exposes articulated diver rig for flipper/bubble verification. */
+  public getDiverForTest(): DiverEntity | undefined {
+    return this.diver;
+  }
+
+  /** @testOnly — exposes pause flag for deterministic tests. */
+  public isPausedForTest(): boolean {
+    return this.paused;
+  }
+
   private zapEnemyAt(index: number): void {
     const enemy = this.enemies[index];
     this.enemies.splice(index, 1);
-    playZapDeath(this, enemy);
+    const packOrigin = this.diver?.rig.getPackOrigin() ?? {
+      x: DIVER_X - 4,
+      y: (this.scale.height || FALLBACK_HEIGHT) / 2 - 8,
+    };
+    playZapDeath(this, enemy, undefined, packOrigin);
   }
-
-  /** Brief full-viewport colour flash (zapper discharge / boss hits). */
-  private flashScreen(color: number, alpha: number, duration: number): void {
-    const flash = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, color, alpha)
-      .setOrigin(0, 0)
-      .setDepth(1000);
-    this.tweens.add({
-      targets: flash,
-      alpha: 0,
-      duration,
-      ease: 'Cubic.easeOut',
-      onComplete: () => flash.destroy(),
-    });
-  }
-
-  // ── Score / pause helpers ───────────────────────────────────────────────────
 
   private emitScore(): void {
-    const snap = this.scoringSystem.snapshot(this.time.now);
+    const effectiveNow =
+      this.paused && this.pausedAt >= 0 ? this.pausedAt : this.time.now;
+    const snap = this.scoringSystem.snapshot(effectiveNow);
     eventBus.emit('match:scoreChanged', snap);
   }
 
-  private togglePause(): void {
+  public togglePause(): void {
     this.paused = !this.paused;
     if (this.paused) {
-      this.tweens.pauseAll();
+      this.pausedAt = this.time?.now ?? 0;
+      this.tweens?.pauseAll?.();
+      this.anims?.pauseAll?.();
+      if (this.time) this.time.paused = true;
+      this.backdrop?.setPaused(true);
+      setSceneParticlesPaused(this, true);
     } else {
-      this.tweens.resumeAll();
+      const now = this.time?.now ?? 0;
+      const pauseDuration =
+        this.pausedAt >= 0 ? Math.max(0, now - this.pausedAt) : 0;
+      if (this.startTime !== -1 && pauseDuration > 0) {
+        this.startTime += pauseDuration;
+        this.lastScoreEmit += pauseDuration;
+        this.scoringSystem.startTime += pauseDuration;
+      }
+      this.pausedAt = -1;
+      if (this.time) this.time.paused = false;
+      this.tweens?.resumeAll?.();
+      this.anims?.resumeAll?.();
+      this.backdrop?.setPaused(false);
+      setSceneParticlesPaused(this, false);
     }
     eventBus.emit('match:paused', { paused: this.paused });
   }

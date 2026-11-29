@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Menu } from './ui/Menu';
 import { HUD } from './ui/HUD';
 import { GameOver } from './ui/GameOver';
@@ -40,9 +40,13 @@ interface WinResult {
 export function App() {
   const [appState, setAppState] = useState<AppState>('menu');
   const [level, setLevel] = useState<Level | null>(null);
+  const [matchKey, setMatchKey] = useState(0);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
   const [gameOverResult, setGameOverResult] = useState<MatchResult | null>(null);
   const [lostToBoss, setLostToBoss] = useState(false);
+
+  const appStateRef = useRef<AppState>(appState);
+  appStateRef.current = appState;
 
   const resetMatch = useMatchStore((s) => s.reset);
 
@@ -59,10 +63,14 @@ export function App() {
   const handlePlay = (l: Level) => {
     resetMatch();
     setLevel(l);
+    setMatchKey((k) => k + 1);
     setAppState('playing');
   };
 
   const handleEnd = (r: MatchResult) => {
+    // Guard against ghost callbacks if the player already quit to Menu or left 'playing'.
+    if (appStateRef.current !== 'playing') return;
+
     const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
     const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
 
@@ -91,8 +99,6 @@ export function App() {
 
       setWinResult(wr);
       resetMatch();
-      // Clearing the final level launches the boss encounter instead of the
-      // normal level-complete screen.
       setAppState(runLevelIndex >= FINAL_LEVEL ? 'boss' : 'win');
     } else {
       const stateSnapshot = useRunStore.getState();
@@ -119,6 +125,8 @@ export function App() {
   };
 
   const handleBossEnd = (r: MatchResult) => {
+    if (appStateRef.current !== 'boss') return;
+
     const approxKeystrokes = r.wpm > 0 ? Math.round(r.wpm * 5) : 0;
     const approxCorrect = Math.round(approxKeystrokes * r.accuracy);
     const stateSnapshot = useRunStore.getState();
@@ -139,7 +147,7 @@ export function App() {
 
     resetMatch();
     if (r.won) {
-      setGameOverResult(r); // reuse the result shape for the champion screen
+      setGameOverResult(r);
       setAppState('champion');
     } else {
       setGameOverResult(r);
@@ -166,29 +174,34 @@ export function App() {
     }
     resetMatch();
     setLevel(nextLevel);
+    setMatchKey((k) => k + 1);
     setAppState('playing');
   };
 
   const handleQuit = () => {
     resetMatch();
+    setLevel(null);
     setAppState('menu');
   };
 
   const handleReplay = () => {
     if (level) {
       resetMatch();
+      setMatchKey((k) => k + 1);
       setAppState('playing');
     }
   };
 
   const handleMenu = () => {
     resetMatch();
+    setLevel(null);
     startRun();
     setAppState('menu');
   };
 
   const handleBossDev = () => {
     resetMatch();
+    setLevel(null);
     startRun();
     setAppState('boss');
   };
@@ -197,26 +210,70 @@ export function App() {
     return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
   }
 
-  if (appState === 'playing' && level) {
+  // Keep PhaserGame mounted across playing / win / non-boss gameover (NEVER on
+  // menu!) so Next Level and Play Again reuse the warm WebGL context & atlas.
+  const keepOceanCanvas =
+    Boolean(level) &&
+    (appState === 'playing' ||
+      appState === 'win' ||
+      (appState === 'gameover' && !lostToBoss));
+
+  if (keepOceanCanvas && level) {
+    const isPlaying = appState === 'playing';
     return (
       <div style={{ position: 'relative' }}>
-        <HUD onQuit={handleQuit} />
-        <PhaserGame level={level} onEnd={handleEnd} />
-        <PauseOverlay />
-      </div>
-    );
-  }
+        <div
+          aria-hidden={!isPlaying}
+          style={{ pointerEvents: isPlaying ? 'auto' : 'none' }}
+        >
+          {isPlaying && <HUD onQuit={handleQuit} />}
+          <PhaserGame
+            level={level}
+            matchKey={matchKey}
+            active={isPlaying}
+            onEnd={handleEnd}
+          />
+          {isPlaying && <PauseOverlay />}
+        </div>
 
-  if (appState === 'win' && winResult) {
-    const isFinalLevel = runLevelIndex >= 30;
-    return (
-      <WinScreen
-        result={winResult}
-        isFinalLevel={isFinalLevel}
-        onNextLevel={handleNextLevel}
-        onReplay={handleReplay}
-        onMenu={handleMenu}
-      />
+        {appState === 'win' && winResult && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 30,
+              background: 'rgba(5, 16, 34, 0.78)',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            <WinScreen
+              result={winResult}
+              isFinalLevel={runLevelIndex >= FINAL_LEVEL}
+              onNextLevel={handleNextLevel}
+              onReplay={handleReplay}
+              onMenu={handleMenu}
+            />
+          </div>
+        )}
+
+        {appState === 'gameover' && gameOverResult && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 30,
+              background: 'rgba(5, 16, 34, 0.82)',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            <GameOver
+              result={gameOverResult}
+              onReplay={handleReplay}
+              onMenu={handleMenu}
+            />
+          </div>
+        )}
+      </div>
     );
   }
 

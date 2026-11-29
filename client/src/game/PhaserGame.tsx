@@ -9,12 +9,30 @@ import { useMatchStore } from '../state/matchStore';
 
 interface PhaserGameProps {
   level: Level;
+  /** Monotonic match counter so replays/next-levels restart GameScene cleanly without tearing down WebGL. */
+  matchKey?: number;
+  /** True only when `appState === 'playing'`; pauses GameScene and suppresses stray events under overlays. */
+  active?: boolean;
   onEnd: (result: { won: boolean; score: number; wpm: number; accuracy: number }) => void;
 }
 
-export function PhaserGame({ level, onEnd }: PhaserGameProps) {
+export function PhaserGame({
+  level,
+  matchKey = 0,
+  active = true,
+  onEnd,
+}: PhaserGameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const readyRef = useRef(false);
+  const latestLevelRef = useRef<Level>(level);
+  const activeRef = useRef(active);
+  const onEndRef = useRef(onEnd);
+  const lastStartedKeyRef = useRef<string>('');
+
+  latestLevelRef.current = level;
+  activeRef.current = active;
+  onEndRef.current = onEnd;
 
   const setStats = useMatchStore((s) => s.setStats);
   const setLives = useMatchStore((s) => s.setLives);
@@ -27,11 +45,9 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
 
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      // Fill the browser window. Scale.RESIZE makes the canvas track viewport
-      // changes; the GameScene listens for the resize event to relayout content.
       width: window.innerWidth,
       height: window.innerHeight,
-      backgroundColor: '#082040',
+      backgroundColor: '#062c4d',
       parent: containerRef.current,
       scale: {
         mode: Phaser.Scale.RESIZE,
@@ -42,22 +58,21 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
 
     const game = new Phaser.Game(config);
     gameRef.current = game;
-    // DEV testability: expose the game at construction so automated tests can
-    // drive game.loop.step() even in headless/background tabs where rAF is
-    // throttled and create() (which also sets this) hasn't run yet.
     if (import.meta.env.DEV) {
       (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = game;
     }
 
-    // Phaser auto-starts the first scene listed (BootScene) at engine boot,
-    // but with no data. Once READY, restart the chain from BootScene WITH
-    // the level payload so GameScene.init receives it.
+    // R2: wait for READY, stop any auto-started scenes, then start BootScene once with payload.
     game.events.once(Phaser.Core.Events.READY, () => {
-      // Stop GameScene/PreloadScene if they were auto-started without data.
+      readyRef.current = true;
+      const initialLevel = latestLevelRef.current;
+      lastStartedKeyRef.current = `${initialLevel.id}:${matchKey}`;
       if (game.scene.isActive('GameScene')) game.scene.stop('GameScene');
       if (game.scene.isActive('PreloadScene')) game.scene.stop('PreloadScene');
       if (game.scene.isActive('BootScene')) game.scene.stop('BootScene');
-      game.scene.start('BootScene', { level });
+      if (activeRef.current) {
+        game.scene.start('BootScene', { level: initialLevel });
+      }
     });
 
     const onScoreChanged = (payload: {
@@ -67,24 +82,29 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
       combo: number;
       multiplier: number;
     }) => {
+      if (!activeRef.current) return;
       setStats(payload);
     };
 
     const onLivesChanged = (payload: { lives: number }) => {
+      if (!activeRef.current) return;
       setLives(payload.lives);
     };
 
     const onZapperChanged = (payload: { chargePct: number }) => {
+      if (!activeRef.current) return;
       setZapper(payload.chargePct);
     };
 
     const onPaused = (payload: { paused: boolean }) => {
+      if (!activeRef.current) return;
       setPaused(payload.paused);
     };
 
     const onEnded = (payload: { won: boolean; score: number; wpm: number; accuracy: number }) => {
+      if (!activeRef.current) return;
       end(payload.won);
-      onEnd(payload);
+      onEndRef.current(payload);
     };
 
     eventBus.on('match:scoreChanged', onScoreChanged);
@@ -99,10 +119,37 @@ export function PhaserGame({ level, onEnd }: PhaserGameProps) {
       eventBus.off('match:zapperChanged', onZapperChanged);
       eventBus.off('match:paused', onPaused);
       eventBus.off('match:ended', onEnded);
+      readyRef.current = false;
       gameRef.current?.destroy(true);
       gameRef.current = null;
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pause GameScene when WinScreen / GameOver overlays are active so zero
+  // background spawning, life loss, or stray keyboard handling occurs; restart
+  // GameScene cleanly in-place when advancing to the next level or replaying.
+  useEffect(() => {
+    const game = gameRef.current;
+    if (!game || !readyRef.current) return;
+
+    if (!active) {
+      if (game.scene.isActive('GameScene')) {
+        game.scene.pause('GameScene');
+      }
+      return;
+    }
+
+    const runToken = `${level.id}:${matchKey}`;
+    if (lastStartedKeyRef.current !== runToken) {
+      lastStartedKeyRef.current = runToken;
+      if (game.scene.isActive('GameScene') || game.scene.isPaused('GameScene')) {
+        game.scene.stop('GameScene');
+      }
+      game.scene.start('GameScene', { level });
+    } else if (game.scene.isPaused('GameScene')) {
+      game.scene.resume('GameScene');
+    }
+  }, [active, level, matchKey]);
 
   return (
     <div
