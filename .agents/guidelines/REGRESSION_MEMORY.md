@@ -37,6 +37,20 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
 - **Ref:** `change_log/0005-fix-phaser-scene-init-race/` · test
   `client/src/game/scenes/GameScene.init.test.ts`.
 
+### R5 — Phaser `KeyboardManager` intra-frame `queue` replay (duplicate keydowns / false misses)
+- **Symptom:** fast (<16.6 ms) key taps, two-key finger rolls, or Playwright
+  `page.keyboard.press()` replay the same `keydown` event 2–3 times within one
+  frame — causing false misses, combo resets, or double `Backspace` trims.
+- **Root cause:** Phaser 3.85+ `KeyboardManager` appends both `keydown` and
+  `keyup` events to `this.queue` and fires `MANAGER_PROCESS` immediately on each,
+  re-processing every `KeyboardEvent` already in `this.queue` until `postUpdate`
+  clears `this.queue` at the end of the animation frame.
+- **Guard:** deduplicate incoming `KeyboardEvent` object instances with a
+  `WeakSet<object>` at the top of scene `keydown` handlers (`GameScene.onKey`,
+  `BossScene.onKey`).
+- **Ref:** `change_log/0026-multi-word-prefix-matching/` · E2E
+  `client/e2e/multi-word-prefix.e2e.mjs`.
+
 ---
 
 ## Sprites & textures
@@ -54,6 +68,19 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
 - **Ref:** `change_log/0016-fix-invisible-creatures/` · test
   `client/src/game/scenes/GameScene.spawn.test.ts` (pins variant→key mapping
   against a `REGISTERED_TEXTURE_KEYS` set).
+
+### R6 — Phaser `Text.setText('')` leaves stale glyph texture in WebGL
+- **Symptom:** clearing a word-pill prefix highlight via `typedText.setText('')`
+  leaves the previously highlighted green prefix glyph drawn on top of the white
+  word in WebGL, even though `typedText.text === ''`.
+- **Root cause:** when a Phaser `Text` object's string becomes empty (`''`), its
+  offscreen canvas measures `0` width and WebGL skips uploading a zero-sized
+  texture, leaving the prior GPU texture quad visible.
+- **Guard:** always toggle `textObj.setVisible(str.length > 0)` alongside
+  `setText(str)` and treat `width` as `0` when hidden (`Shark.ts`, `Piranha.ts`,
+  `BossScene.ts`).
+- **Ref:** `change_log/0026-multi-word-prefix-matching/` · E2E
+  `client/e2e/multi-word-prefix.e2e.mjs`.
 
 ---
 

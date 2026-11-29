@@ -12,6 +12,7 @@ import Phaser from 'phaser';
 import { eventBus } from '../eventBus';
 import { TypingSystem } from '../systems/TypingSystem';
 import type { Targetable } from '../systems/TypingSystem';
+import { hasPrefixCollision } from '../systems/SpawnSystem';
 import { ScoringSystem } from '../systems/ScoringSystem';
 import { createDiver } from '../entities/Diver';
 import type { DiverEntity } from '../entities/Diver';
@@ -42,6 +43,7 @@ const WORDS_HARD = [
 interface Projectile extends Targetable {
   container: Phaser.GameObjects.Container;
   speed: number;
+  highlightedLength: number;
   typed: Phaser.GameObjects.Text;
   remain: Phaser.GameObjects.Text;
   bg: Phaser.GameObjects.Rectangle;
@@ -62,6 +64,7 @@ export class BossScene extends Phaser.Scene {
   private lastScoreEmit = 0;
   private nextFireAt = 0;
   private gameEnded = false;
+  private seenKeyEvents = new WeakSet<object>();
 
   constructor() {
     super({ key: 'BossScene' });
@@ -135,7 +138,11 @@ export class BossScene extends Phaser.Scene {
       this.boss?.setX(gs.width - bossSize.w / 2 - 20);
     });
 
+    this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
+    this.events?.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown', this.onKey, this);
+    });
 
     eventBus.emit('match:livesChanged', { lives: this.lives });
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
@@ -165,8 +172,10 @@ export class BossScene extends Phaser.Scene {
       p.container.x -= p.speed * (delta / 1000);
       p.x = p.container.x;
       if (p.container.x <= DIVER_X + 24) {
-        this.typingSystem.onEnemyRemoved(p.id);
+        const removedId = p.id;
         this.destroyProjectile(i);
+        this.typingSystem.onEnemyRemoved(removedId, this.projectiles);
+        this.syncHighlights();
         this.loseLife();
         if (this.gameEnded) return;
       }
@@ -193,10 +202,10 @@ export class BossScene extends Phaser.Scene {
   }
 
   private fireProjectile(): void {
-    // Avoid duplicate leading letters among active projectiles so first-letter
-    // locking is unambiguous (classic-game design constraint).
-    const activeLeads = new Set(this.projectiles.map((p) => p.word[0]));
-    const bank = this.wordBank().filter((w) => !activeLeads.has(w[0]));
+    // Avoid exact duplicates or strict prefix-substring collisions among active
+    // projectiles while allowing shared prefixes for multi-word prefix matching.
+    const activeWords = this.projectiles.map((p) => p.word);
+    const bank = this.wordBank().filter((w) => !hasPrefixCollision(w, activeWords));
     const pool = bank.length > 0 ? bank : this.wordBank();
     const word = pool[Math.floor(Math.random() * pool.length)];
 
@@ -216,17 +225,33 @@ export class BossScene extends Phaser.Scene {
 
     const container = this.add.container(startX, y, [body, bg, typed, remain]);
 
-    const p: Projectile = { id: this.nextId++, word, x: startX, speed, container, typed, remain, bg };
+    const p: Projectile = {
+      id: this.nextId++,
+      word,
+      x: startX,
+      speed,
+      highlightedLength: 0,
+      container,
+      typed,
+      remain,
+      bg,
+    };
     this.projectiles.push(p);
 
     function layout(): void {
-      const total = typed.width + remain.width;
+      const typedW = typed.visible ? typed.width : 0;
+      const remainW = remain.visible ? remain.width : 0;
+      const total = typedW + remainW;
       const left = -total / 2;
       typed.setX(left);
-      remain.setX(left + typed.width);
+      remain.setX(left + typedW);
       bg.setSize(Math.max(total + 16, 20), 24);
     }
     (p as unknown as { layout: () => void }).layout = layout;
+
+    if (this.typingSystem.typedPrefix.length > 0) {
+      this.syncHighlights();
+    }
   }
 
   private telegraphLunge(): void {
@@ -244,16 +269,17 @@ export class BossScene extends Phaser.Scene {
 
   private onKey = (event: KeyboardEvent): void => {
     if (this.gameEnded) return;
+    if (this.seenKeyEvents.has(event)) return;
+    this.seenKeyEvents.add(event);
     if (event.key === 'Tab') {
       event.preventDefault();
-      const r = this.typingSystem.switchLockSameLetter(this.projectiles);
-      if (r.kind === 'lock') this.highlight(r.enemyId);
+      this.typingSystem.clearPrefix();
+      this.syncHighlights();
       return;
     }
     if (event.key === 'Backspace') {
-      const was = this.typingSystem.activeId;
-      this.typingSystem.cancelLock();
-      if (was !== null) this.clearHighlight(was);
+      this.typingSystem.backspace(this.projectiles);
+      this.syncHighlights();
       return;
     }
     if (event.key.length === 1 && /^[a-zA-Z]$/.test(event.key)) {
@@ -264,13 +290,9 @@ export class BossScene extends Phaser.Scene {
   private handleLetter(letter: string): void {
     const result = this.typingSystem.pressLetter(letter, this.projectiles);
     switch (result.kind) {
-      case 'lock':
+      case 'match':
         this.scoringSystem.onCorrectChar();
-        this.highlight(result.enemyId);
-        break;
-      case 'progress':
-        this.scoringSystem.onCorrectChar();
-        this.highlight(result.enemyId, result.typedLength);
+        this.syncHighlights();
         break;
       case 'complete': {
         this.scoringSystem.onCorrectChar();
@@ -281,31 +303,55 @@ export class BossScene extends Phaser.Scene {
           this.projectiles.splice(idx, 1);
           this.deflectToBoss(p);
         }
+        this.syncHighlights();
         this.emitScore();
         break;
       }
       case 'miss':
         this.scoringSystem.onMiss();
+        this.syncHighlights();
         this.emitScore();
         break;
     }
   }
 
-  private highlight(id: number, typedLength?: number): void {
-    for (const p of this.projectiles) this.setProgress(p, 0);
-    const t = this.projectiles.find((p) => p.id === id);
-    if (t) this.setProgress(t, typedLength ?? this.typingSystem.typedLength);
-  }
-
-  private clearHighlight(id: number): void {
-    const t = this.projectiles.find((p) => p.id === id);
-    if (t) this.setProgress(t, 0);
+  private syncHighlights(): void {
+    const prefix = this.typingSystem.typedPrefix;
+    if (prefix.length === 0) {
+      for (const p of this.projectiles) {
+        this.setProgress(p, 0);
+      }
+      return;
+    }
+    for (const p of this.projectiles) {
+      if (p.word.toLowerCase().startsWith(prefix)) {
+        this.setProgress(p, prefix.length);
+      } else {
+        this.setProgress(p, 0);
+      }
+    }
   }
 
   private setProgress(p: Projectile, typedLength: number): void {
-    p.typed.setText(p.word.slice(0, typedLength));
-    p.remain.setText(p.word.slice(typedLength));
+    p.highlightedLength = typedLength;
+    const typedSlice = p.word.slice(0, typedLength);
+    const remainSlice = p.word.slice(typedLength);
+    p.typed.setText(typedSlice);
+    p.typed.setVisible(typedSlice.length > 0);
+    p.remain.setText(remainSlice);
+    p.remain.setVisible(remainSlice.length > 0);
+    p.bg.setStrokeStyle(typedLength > 0 ? 1.5 : 1, typedLength > 0 ? 0x7ee08f : 0xff6a4a);
     (p as unknown as { layout?: () => void }).layout?.();
+  }
+
+  /** @testOnly — exposes internal projectiles for Playwright / unit tests. */
+  public getProjectilesForTest(): Projectile[] {
+    return this.projectiles;
+  }
+
+  /** @testOnly — exposes current typedPrefix for Playwright / unit tests. */
+  public getTypedPrefixForTest(): string {
+    return this.typingSystem.typedPrefix;
   }
 
   // ── Deflection / damage ─────────────────────────────────────────────────────
@@ -314,8 +360,11 @@ export class BossScene extends Phaser.Scene {
     // Fly the typed projectile back into the boss, then apply damage.
     const targetX = this.boss?.x ?? this.scale.width;
     const targetY = this.boss?.y ?? p.container.y;
+    p.typed.setText(p.word);
+    p.typed.setVisible(true);
     p.typed.setColor('#8fe3ff');
     p.remain.setText('');
+    p.remain.setVisible(false);
     this.tweens.add({
       targets: p.container,
       x: targetX,

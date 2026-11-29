@@ -13,9 +13,11 @@ export interface Enemy extends Targetable {
   wigglePeriodMs: number;
   /** Root Phaser container (sprite Image + word pill child container). */
   visual: Phaser.GameObjects.Container;
+  /** Number of leading characters currently highlighted as matched prefix. */
+  highlightedLength: number;
   /** Update highlight: typed prefix in green, remainder in white. */
   setProgress(typedLength: number): void;
-  /** Restore to fully-white unlocked state. */
+  /** Restore to fully-white unhighlighted state. */
   clearHighlight(): void;
   /** Stop the repeating swim/bob tweens but keep the container alive, so a
    *  death effect can animate it before final teardown. Idempotent. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SpawnSystem } from './SpawnSystem';
+import { SpawnSystem, hasPrefixCollision } from './SpawnSystem';
 import type { SpawnConfig, SpawnRequest } from './SpawnSystem';
 
 // ---------------------------------------------------------------------------
@@ -277,5 +277,66 @@ describe('SpawnSystem — accumulator behaviour', () => {
     fishProcessed = 5;
     gameLoopCheck();
     expect(matchEnded).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Active prefix-substring collision avoidance
+// ---------------------------------------------------------------------------
+
+describe('SpawnSystem — prefix-substring collision avoidance', () => {
+  it('hasPrefixCollision flags exact duplicates and strict prefix-substrings but allows sibling prefixes', () => {
+    expect(hasPrefixCollision('cat', ['catch'])).toBe(true);
+    expect(hasPrefixCollision('catch', ['cat'])).toBe(true);
+    expect(hasPrefixCollision('cat', ['cat'])).toBe(true);
+    expect(hasPrefixCollision('s', ['shark'])).toBe(true);
+    expect(hasPrefixCollision('shark', ['s'])).toBe(true);
+
+    // Sibling words sharing a non-full prefix are allowed so multi-word matching shines
+    expect(hasPrefixCollision('shark', ['shell', 'shore'])).toBe(false);
+    expect(hasPrefixCollision('cat', ['cab', 'coral'])).toBe(false);
+  });
+
+  it('avoids spawning "cat" while "catch" is active on screen when safe words exist', () => {
+    const cfg = makeConfig({
+      wordsByLength: {
+        short: ['cat', 'dog', 'eel', 'cod', 'koi'],
+        medium: [],
+        long: [],
+      },
+      variantWeights: { blueShark: 1, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 0 },
+      baseSpawnRate: 1.0,
+    });
+    const sys = new SpawnSystem(cfg);
+    sys.reset();
+
+    const spawned: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const spawns = sys.tick(1000, 1, ['catch']);
+      for (const s of spawns) {
+        spawned.push(s.word);
+        expect(s.word).not.toBe('cat');
+      }
+    }
+    expect(spawned.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('avoids spawning single-letter piranhas that collide with active shark leading letters', () => {
+    const cfg = makeConfig({
+      variantWeights: { blueShark: 0, orangeShark: 0, greenShark: 0, jelly: 0, piranha: 1 },
+      baseSpawnRate: 1.0,
+    });
+    const sys = new SpawnSystem(cfg);
+    sys.reset();
+
+    let count = 0;
+    for (let i = 0; i < 50; i++) {
+      const spawns = sys.tick(1000, 2, ['shark', 'coral', 'wave']);
+      for (const s of spawns) {
+        count++;
+        expect(['s', 'c', 'w']).not.toContain(s.word);
+      }
+    }
+    expect(count).toBeGreaterThanOrEqual(50);
   });
 });

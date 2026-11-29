@@ -89,7 +89,7 @@ Use this table as a routing index when answering a question or planning a change
 | Word-list strategy & per-zone lists | same | §5 |
 | Account XP, level unlocks, Zone Mastery | same | §6 |
 | Onboarding flow (Levels 1–3) | same | §7 |
-| **Detailed real-time gameplay mechanics (controls, lock, Tab, zapper, combo, scoring)** | `product_specs/gameplay/Gameplay_Spec.md` | §2–§12 |
+| **Detailed real-time gameplay mechanics (controls, prefix matching, zapper, combo, scoring)** | `product_specs/gameplay/Gameplay_Spec.md` | §2–§12 |
 | **Sprite visuals (diver, sharks, piranha, jellyfish, word pill, animations, pause)** | `product_specs/gameplay/Gameplay_Spec.md` | §13 |
 | Replayability hooks (Daily Challenge, Endless Trench) | same | §8 |
 | **Frontend stack rationale (Phaser vs PixiJS, etc.)** | `architecture/frontend/Frontend_Architecture.md` | §2 |

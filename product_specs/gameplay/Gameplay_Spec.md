@@ -26,21 +26,21 @@ Survive the entire level duration (default 60 s for Level 1) without losing all 
 
 | Key | Action |
 |---|---|
-| `a`–`z` | Type the next character of the locked target (or lock onto the first-letter match) |
-| `Backspace` | Cancel the current lock (not counted as a typed character) |
-| `Tab` | Rotate lock among enemies whose word starts with the same letter, sorted by closeness to diver (ascending x), tie-break by smallest id |
-| `Space` | Fire the Shark Zapper (only when charge ≥ 100 %) |
+| `a`–`z` | Append character to `typedPrefix`, simultaneously matching and highlighting all active words starting with `typedPrefix` |
+| `Backspace` | Remove the last character from `typedPrefix`, widening the candidate set back to all active enemies matching the shorter prefix (or clearing to `""` at length 0); not counted as a typed/missed character |
+| `Tab` | Clear the entire `typedPrefix` immediately without counting as a typed/missed character (`preventDefault` keeps keyboard focus on the canvas) |
+| `Space` | Fire the Shark Zapper (only when charge ≥ 100 %; also clears `typedPrefix`) |
 | `Escape` | Toggle pause |
 
 ---
 
-## 4. Word Lock
+## 4. Multi-Word Prefix Matching
 
-1. **Acquisition (no lock):** pressing a letter `L` checks all enemies whose `word[0].toLowerCase() === L`. If none match → **miss** (combo resets). If matches exist → lock the one with **smallest x** (closest to diver), tie-break smallest id. First char counts as correct.
-2. **Progression (locked):** each subsequent keystroke must match `word[typedLength]`. Correct → `typedLength++`; completes the word when `typedLength === word.length`. Wrong → **miss** (combo resets) — lock is **not dropped**.
-3. **Piranhas** complete on the very first keystroke (word length = 1).
-4. **Backspace** drops the current lock; the enemy reverts to white text, no char counted.
-5. **Tab** cycles to the next candidate sharing the lock letter without resetting `typedLength` to >1 (it snaps to 1 for the new target). Not a typed character.
+1. **Simultaneous candidate matching:** typing `a`–`z` extends `typedPrefix` when at least one active target's word starts with `typedPrefix + ch` (`GameScene` enemies and `BossScene` torpedoes). Every matching active target highlights `typedPrefix` in green simultaneously, narrowing naturally as subsequent letters disambiguate candidates. First and subsequent matching characters each count as one correct character.
+2. **Completion & proximity tie-breaking:** when `typedPrefix` equals at least one active target's full word, the closest exact-matching target (**smallest `x`**, closest to the diver, tie-broken by smallest `id`) completes immediately and `typedPrefix` resets to `""` (clearing partial highlights on any other candidates). Single-letter **piranhas** complete immediately on exact match. `SpawnSystem` also avoids spawning strict prefix-substring collisions (e.g. `"cat"` vs `"catch"`, or piranha `"s"` vs `"shark"`) simultaneously when non-colliding words are available.
+3. **Wrong keystrokes:** if `typedPrefix + ch` matches zero active targets, the keystroke records a **miss** (`charsTyped` increments, combo resets) while **preserving** the existing `typedPrefix` and its active candidate highlights (if `typedPrefix` was `""`, it stays `""`).
+4. **Editing & clearing:** `Backspace` strips one character from `typedPrefix`, widening highlights back to all active enemies matching the shorter prefix (or clearing to `""` when empty) without counting a typed/missed character. `Tab` clears the entire `typedPrefix` to `""` in one keystroke.
+5. **Mid-prefix target removal:** if an enemy dies or hits the diver while `typedPrefix` is non-empty, `typedPrefix` stays active as long as at least one remaining active target still starts with `typedPrefix`, and clears automatically to `""` when zero active targets match. Firing the Shark Zapper (`Space` at 100 % charge) clears `typedPrefix`.
 
 ---
 

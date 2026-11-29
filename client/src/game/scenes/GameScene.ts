@@ -36,6 +36,7 @@ export class GameScene extends Phaser.Scene {
   private startTime = 0;
   private lastScoreEmit = 0;
   private nextEnemyId = 1;
+  private seenKeyEvents = new WeakSet<object>();
 
   // Phaser objects
   private diver?: DiverEntity;
@@ -152,7 +153,11 @@ export class GameScene extends Phaser.Scene {
     });
 
     // ── Keyboard input ──────────────────────────────────────────────────────
+    this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
+    this.events?.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown', this.onKey, this);
+    });
 
     // ── Initial HUD state ───────────────────────────────────────────────────
     eventBus.emit('match:livesChanged', { lives: this.lives });
@@ -173,7 +178,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     // ── 1. Spawn ────────────────────────────────────────────────────────────
-    const requests = this.spawnSystem.tick(delta, this.enemies.length);
+    const activeWords = this.enemies.map((e) => e.word);
+    const requests = this.spawnSystem.tick(delta, this.enemies.length, activeWords);
     for (const req of requests) {
       this.spawnEnemy(req);
     }
@@ -193,9 +199,11 @@ export class GameScene extends Phaser.Scene {
 
       if (enemy.visual.x <= DIVER_X + 30) {
         // Enemy reached the diver.
-        this.typingSystem.onEnemyRemoved(enemy.id);
+        const removedId = enemy.id;
         this.scoringSystem.onEnemyReachedDiver();
         this.removeEnemy(i);
+        this.typingSystem.onEnemyRemoved(removedId, this.enemies);
+        this.syncHighlights();
         this.lives--;
         eventBus.emit('match:livesChanged', { lives: this.lives });
         if (this.lives <= 0) {
@@ -227,6 +235,12 @@ export class GameScene extends Phaser.Scene {
 
   private onKey = (event: KeyboardEvent): void => {
     if (this.gameEnded) return;
+    // Phaser 3.85+ KeyboardManager pushes DOM events onto `this.queue` and emits
+    // MANAGER_PROCESS on both keydown and keyup without clearing `this.queue`
+    // until frame postUpdate, replaying the same KeyboardEvent instance multiple
+    // times when keyup or a second key arrives within the same 16.6 ms frame.
+    if (this.seenKeyEvents.has(event)) return;
+    this.seenKeyEvents.add(event);
 
     switch (event.key) {
       case 'Escape':
@@ -262,14 +276,9 @@ export class GameScene extends Phaser.Scene {
     const result = this.typingSystem.pressLetter(letter, this.enemies);
 
     switch (result.kind) {
-      case 'lock':
+      case 'match':
         this.scoringSystem.onCorrectChar();
-        this.updateHighlight(result.enemyId);
-        break;
-
-      case 'progress':
-        this.scoringSystem.onCorrectChar();
-        this.updateHighlight(result.enemyId, result.typedLength);
+        this.syncHighlights();
         break;
 
       case 'complete': {
@@ -277,6 +286,7 @@ export class GameScene extends Phaser.Scene {
         const idx = this.enemies.findIndex((e) => e.id === result.enemyId);
         if (idx !== -1) {
           const enemy = this.enemies[idx];
+          enemy.setProgress(enemy.word.length);
           this.scoringSystem.onZap(enemy.word, enemy.type);
           this.zapperSystem.gainOnZap(enemy.word);
           this.zapEnemyAt(idx);
@@ -284,6 +294,7 @@ export class GameScene extends Phaser.Scene {
           const prev = useMatchStore.getState().fishProcessed;
           useMatchStore.getState().setFishProcessed(prev + 1);
         }
+        this.syncHighlights();
         eventBus.emit('match:zapperChanged', {
           chargePct: this.zapperSystem.chargePct(),
         });
@@ -293,6 +304,7 @@ export class GameScene extends Phaser.Scene {
 
       case 'miss':
         this.scoringSystem.onMiss();
+        this.syncHighlights();
         this.emitScore();
         break;
 
@@ -308,14 +320,14 @@ export class GameScene extends Phaser.Scene {
     // Screen-wide electric blast (classic Shark Zapper juice).
     this.flashScreen(0x8fe3ff, 0.5, 260);
 
-    // Zapper discharge: score each enemy, electrocute all.
+    // Zapper discharge: score each enemy, electrocute all, clear typedPrefix.
     // Note: zapper kills do NOT increment fishProcessed (not typed correctly).
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const enemy = this.enemies[i];
       this.scoringSystem.awardZapperKill(enemy.word, enemy.type);
-      this.typingSystem.onEnemyRemoved(enemy.id);
       this.zapEnemyAt(i);
     }
+    this.typingSystem.clearPrefix();
 
     this.zapperSystem.discharge();
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
@@ -323,33 +335,32 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleBackspace(): void {
-    // Cancel lock — restore visual.
-    const wasLocked = this.typingSystem.activeId;
-    this.typingSystem.cancelLock();
-    if (wasLocked !== null) {
-      const enemy = this.enemies.find((e) => e.id === wasLocked);
-      enemy?.clearHighlight();
-    }
+    this.typingSystem.backspace(this.enemies);
+    this.syncHighlights();
   }
 
   private handleTab(): void {
-    const result = this.typingSystem.switchLockSameLetter(this.enemies);
-    if (result.kind === 'lock') {
-      // Clear old highlights, apply to new target.
-      for (const e of this.enemies) e.clearHighlight();
-      this.updateHighlight(result.enemyId);
-    }
+    this.typingSystem.clearPrefix();
+    this.syncHighlights();
   }
 
   // ── Visual helpers ──────────────────────────────────────────────────────────
 
-  private updateHighlight(enemyId: number, typedLength?: number): void {
-    // Clear all highlights first (only one target at a time).
-    for (const e of this.enemies) e.clearHighlight();
-    const target = this.enemies.find((e) => e.id === enemyId);
-    if (target) {
-      const len = typedLength ?? this.typingSystem.typedLength;
-      target.setProgress(len);
+  private syncHighlights(): void {
+    const prefix = this.typingSystem.typedPrefix;
+    if (prefix.length === 0) {
+      for (const enemy of this.enemies) {
+        enemy.clearHighlight();
+      }
+      return;
+    }
+
+    for (const enemy of this.enemies) {
+      if (enemy.word.toLowerCase().startsWith(prefix)) {
+        enemy.setProgress(prefix.length);
+      } else {
+        enemy.clearHighlight();
+      }
     }
   }
 
@@ -380,11 +391,19 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.enemies.push(enemy);
+    if (this.typingSystem.typedPrefix.length > 0) {
+      this.syncHighlights();
+    }
   }
 
   /** @testOnly — exposes internal enemy list for Playwright / unit smoke tests. */
   public getEnemiesForTest(): Enemy[] {
     return this.enemies;
+  }
+
+  /** @testOnly — exposes current typedPrefix for Playwright / unit smoke tests. */
+  public getTypedPrefixForTest(): string {
+    return this.typingSystem.typedPrefix;
   }
 
   /** Remove enemy by index, calling its destroy() for full tween cleanup. */
