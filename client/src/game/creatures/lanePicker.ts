@@ -21,7 +21,9 @@ export const SPAWN_DECONFLICT_WINDOW_PX = 320;
 
 /** Compute the evenly spaced lane center Y coordinates inside `[158, viewportH - 96]`. */
 export function computeLaneCenters(viewportH: number): number[] {
-  const safeH = Math.max(320, viewportH);
+  const safeH = Number.isFinite(viewportH)
+    ? Math.min(8640, Math.max(320, viewportH))
+    : 600;
   const top = LANE_TOP_MARGIN_Y;
   const bottom = Math.max(top + MIN_LANE_CLEARANCE_PX, safeH - LANE_MARGIN_Y);
   const span = bottom - top;
@@ -66,8 +68,12 @@ export function pickSpawnY(
   occupants: readonly ActiveSpawnOccupant[],
   rng: () => number = Math.random,
 ): { y: number; laneIndex: number } {
-  const safeW = Math.max(320, viewportW);
-  const safeH = Math.max(320, viewportH);
+  const safeW = Number.isFinite(viewportW)
+    ? Math.min(15360, Math.max(320, viewportW))
+    : 800;
+  const safeH = Number.isFinite(viewportH)
+    ? Math.min(8640, Math.max(320, viewportH))
+    : 600;
   const top = LANE_TOP_MARGIN_Y;
   const bottom = Math.max(top + MIN_LANE_CLEARANCE_PX, safeH - LANE_MARGIN_Y);
   const centers = computeLaneCenters(safeH);
@@ -158,29 +164,33 @@ export function buildPiranhaSchoolSlots(
   viewportH: number,
   boundsOverride?: { readonly minY: number; readonly maxY: number },
 ): PiranhaSchoolMemberSlot[] {
-  const safeCount = Math.max(1, Math.min(6, Math.floor(count)));
-  const safeH = Math.max(320, viewportH);
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.min(6, Math.floor(count))) : 3;
+  const safeH = Number.isFinite(viewportH)
+    ? Math.min(8640, Math.max(320, viewportH))
+    : 600;
+  const safeSpawnX = Number.isFinite(anchorSpawnX) ? anchorSpawnX : 868;
   const defaultMinY =
     safeH >= 520 ? LANE_TOP_MARGIN_Y : Math.max(108, Math.round(LANE_TOP_MARGIN_Y * (safeH / 520)));
   const defaultMaxY = Math.max(defaultMinY + 64, safeH - LANE_MARGIN_Y);
   const minY = boundsOverride ? boundsOverride.minY : defaultMinY;
   const maxY = boundsOverride
-    ? Math.max(minY + 36, boundsOverride.maxY)
+    ? Math.max(minY, boundsOverride.maxY)
     : defaultMaxY;
 
   const span = Math.max(0, maxY - minY);
+  const safeCenterY = Number.isFinite(centerY) ? centerY : (minY + maxY) / 2;
   const wingLevels = safeCount >= 4 ? 2 : 1;
-  const stepY = Math.min(44, Math.max(16, Math.floor(span / (wingLevels * 2))));
+  const stepY = span > 0 ? Math.min(44, Math.max(8, Math.floor(span / (wingLevels * 2)))) : 0;
   const wingReach = stepY * wingLevels;
   const clampedAnchorY = Math.max(
     minY + Math.min(wingReach, span / 2),
-    Math.min(maxY - Math.min(wingReach, span / 2), centerY),
+    Math.min(maxY - Math.min(wingReach, span / 2), safeCenterY),
   );
 
   const offsetsY = [0, -stepY, stepY, -stepY * 2, stepY * 2, 0];
   const slots: PiranhaSchoolMemberSlot[] = [];
   for (let i = 0; i < safeCount; i++) {
-    const spawnX = Math.round(anchorSpawnX + i * 54);
+    const spawnX = Math.round(safeSpawnX + i * 54);
     const y = Math.round(
       Math.max(minY, Math.min(maxY, clampedAnchorY + offsetsY[i % offsetsY.length])),
     );

@@ -428,7 +428,11 @@ function createBossHelperEntity(
       return false;
     },
 
-    clampToViewport(_viewportW: number, viewportH: number): void {
+    clampToViewport(viewportW: number, viewportH: number): void {
+      const safeW =
+        Number.isFinite(viewportW) && viewportW > 0
+          ? Math.max(320, viewportW)
+          : FALLBACK_WIDTH;
       const bounds = getBounds(viewportH);
       if (Math.abs(container.y - lastContainerY) > 0.01) {
         anchorY = container.y;
@@ -436,6 +440,12 @@ function createBossHelperEntity(
       anchorY = clampAnchorForBounds(anchorY, bounds);
       container.y = clampPlayableY(container.y, bounds);
       lastContainerY = container.y;
+      if (helper.highlightedLength > 0) {
+        const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
+        container.x = Math.min(container.x, Math.max(DIVER_X + 120, safeW - rightMargin));
+      } else if (container.x > safeW + 96) {
+        container.x = safeW + 48;
+      }
       helper.x = container.x;
     },
 
@@ -465,8 +475,8 @@ function createBossHelperEntity(
     },
 
     tick(rawDtSec: number): void {
-      const dtSec = Math.min(Math.max(rawDtSec, 0), 0.05);
-      if (dtSec <= 0) return;
+      if (!Number.isFinite(rawDtSec) || rawDtSec <= 0) return;
+      const dtSec = Math.min(rawDtSec, 0.05);
 
       elapsedSec += dtSec;
 
@@ -666,6 +676,7 @@ export class BossScene extends Phaser.Scene {
   private lastBannerText = '';
 
   private projectiles: Projectile[] = [];
+  private deflectingProjectiles: Projectile[] = [];
   private helpers: BossHelper[] = [];
   private hp = BOSS_MAX_HP;
   private lives = START_LIVES;
@@ -686,6 +697,8 @@ export class BossScene extends Phaser.Scene {
   private nextHelperAt = 1350;
   private bossStunMs = 0;
   private gameEnded = false;
+  private matchResultDispatched = false;
+  private sceneShuttingDown = false;
   // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
 
@@ -709,6 +722,7 @@ export class BossScene extends Phaser.Scene {
     this.schoolTracker.reset();
 
     this.projectiles = [];
+    this.deflectingProjectiles = [];
     this.helpers = [];
     this.hp = BOSS_MAX_HP;
     this.lives = START_LIVES;
@@ -732,6 +746,8 @@ export class BossScene extends Phaser.Scene {
     this.nextHelperAt = 1350;
     this.bossStunMs = 0;
     this.gameEnded = false;
+    this.matchResultDispatched = false;
+    this.sceneShuttingDown = false;
 
     this.phase = 'intro';
     this.highestAnnouncedTier = 1;
@@ -794,20 +810,24 @@ export class BossScene extends Phaser.Scene {
     this.buildIntroOverlay(w, h);
 
     const onResize = (gs: Phaser.Structs.Size) => {
-      this.backdrop?.resize(gs.width, gs.height);
-      this.diver?.setBaseY(gs.height * 0.46);
-      this.bossBaseY = gs.height * 0.46;
+      const safeW =
+        Number.isFinite(gs.width) && gs.width > 0 ? Math.max(320, gs.width) : FALLBACK_WIDTH;
+      const safeH =
+        Number.isFinite(gs.height) && gs.height > 0 ? Math.max(240, gs.height) : FALLBACK_HEIGHT;
+      this.backdrop?.resize(safeW, safeH);
+      this.diver?.setBaseY(safeH * 0.46);
+      this.bossBaseY = safeH * 0.46;
       if (this.phase === 'battle') {
-        this.boss?.setX(this.computeBossBattleX(gs.width) + this.bossRecoilPx);
+        this.boss?.setX(this.computeBossBattleX(safeW) + this.bossRecoilPx);
       }
       for (const proj of this.projectiles) {
-        proj.clampToViewport?.(gs.width, gs.height);
+        proj.clampToViewport?.(safeW, safeH);
       }
       for (const hEntity of this.helpers) {
-        hEntity.clampToViewport?.(gs.width, gs.height);
+        hEntity.clampToViewport?.(safeW, safeH);
       }
-      this.introVeil?.setSize?.(gs.width, Math.round(gs.height * 0.74));
-      this.introBannerContainer?.setPosition?.(gs.width / 2, gs.height * 0.24);
+      this.introVeil?.setSize?.(safeW, Math.round(safeH * 0.74));
+      this.introBannerContainer?.setPosition?.(safeW / 2, safeH * 0.24);
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
 
@@ -1137,6 +1157,11 @@ export class BossScene extends Phaser.Scene {
         this.onThreatReachedDiver(hitY, hEntity);
         if (this.gameEnded) return;
       }
+    }
+
+    if (this.typingSystem.typedPrefix.length > 0) {
+      this.typingSystem.syncTargets(this.getUnifiedTargets());
+      this.syncHighlights();
     }
 
     if (this.scoreEmitAccMs >= SCORE_EMIT_INTERVAL) {
@@ -1519,8 +1544,18 @@ export class BossScene extends Phaser.Scene {
       remain: pill.remainText,
       bg: pill.bg,
       pill,
-      clampToViewport(_viewportW: number, viewportH: number): void {
+      clampToViewport(viewportW: number, viewportH: number): void {
+        const safeW =
+          Number.isFinite(viewportW) && viewportW > 0
+            ? Math.max(320, viewportW)
+            : FALLBACK_WIDTH;
         container.y = clampPlayableY(container.y, getTorpedoBounds(viewportH));
+        if (p.highlightedLength > 0) {
+          const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
+          container.x = Math.min(container.x, Math.max(DIVER_X + 120, safeW - rightMargin));
+        } else if (container.x > safeW + 96) {
+          container.x = safeW + 48;
+        }
         p.x = container.x;
       },
       getPlayableYBounds(): PlayableYBounds {
@@ -1723,9 +1758,10 @@ export class BossScene extends Phaser.Scene {
   }
 
   private onKey = (event: KeyboardEvent): void => {
-    if (this.gameEnded) return;
+    if (!event || typeof event !== 'object' || this.gameEnded) return;
     if (this.seenKeyEvents.has(event)) return;
     this.seenKeyEvents.add(event);
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
 
     if (event.key === 'Escape') {
       this.togglePause();
@@ -2080,6 +2116,7 @@ export class BossScene extends Phaser.Scene {
       p.remain.setVisible(false);
     }
 
+    this.deflectingProjectiles.push(p);
     this.tweens.add({
       targets: p.container,
       x: targetX,
@@ -2087,9 +2124,13 @@ export class BossScene extends Phaser.Scene {
       duration: 210,
       ease: 'Quad.easeIn',
       onComplete: () => {
+        const idx = this.deflectingProjectiles.indexOf(p);
+        if (idx !== -1) this.deflectingProjectiles.splice(idx, 1);
         p.pill?.destroy();
-        p.container.destroy(true);
-        this.damageBoss(1, 'torpedo');
+        p.container.destroy?.(true);
+        if (!this.sceneShuttingDown) {
+          this.damageBoss(1, 'torpedo');
+        }
       },
     });
   }
@@ -2326,11 +2367,18 @@ export class BossScene extends Phaser.Scene {
   }
 
   private cleanupAllSceneObjects(): void {
+    this.sceneShuttingDown = true;
     clearCombatFx(this);
     this.destroyIntroOverlay();
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       this.destroyProjectile(i);
     }
+    for (const dp of this.deflectingProjectiles) {
+      this.tweens?.killTweensOf?.(dp.container);
+      dp.pill?.destroy();
+      dp.container.destroy?.(true);
+    }
+    this.deflectingProjectiles = [];
     for (const hEntity of this.helpers) {
       hEntity.destroy();
     }
@@ -2373,7 +2421,9 @@ export class BossScene extends Phaser.Scene {
   }
 
   private endMatch(won: boolean): void {
+    if (this.matchResultDispatched || this.sceneShuttingDown) return;
     if (this.gameEnded && !won) return;
+    this.matchResultDispatched = true;
     this.gameEnded = true;
     this.input.keyboard?.off('keydown', this.onKey, this);
     const endNow = this.battleEndedAt >= 0 ? this.battleEndedAt : (this.time?.now ?? 0);

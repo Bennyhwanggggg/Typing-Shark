@@ -336,7 +336,9 @@ export function createCreatureEntity(
       return false;
     },
 
-    clampToViewport(_viewportW: number, viewportH: number): void {
+    clampToViewport(viewportW: number, viewportH: number): void {
+      const safeW =
+        Number.isFinite(viewportW) && viewportW > 0 ? Math.max(320, viewportW) : 800;
       const bounds = getBounds(viewportH);
       if (Math.abs(container.y - lastContainerY) > 0.01) {
         anchorY = container.y;
@@ -344,6 +346,12 @@ export function createCreatureEntity(
       anchorY = clampAnchorForBounds(anchorY, bounds);
       container.y = clampPlayableY(container.y, bounds);
       lastContainerY = container.y;
+      if (enemy.highlightedLength > 0) {
+        const rightMargin = computeRightPillMarginPx(pill.getPillWidth());
+        container.x = Math.min(container.x, Math.max(diverX + 120, safeW - rightMargin));
+      } else if (container.x > safeW + 96) {
+        container.x = safeW + 68;
+      }
       enemy.x = container.x;
     },
 
@@ -378,8 +386,8 @@ export function createCreatureEntity(
     },
 
     tick(rawDtSec: number): void {
-      const dtSec = Math.min(Math.max(rawDtSec, 0), 0.05);
-      if (dtSec <= 0) return;
+      if (!Number.isFinite(rawDtSec) || rawDtSec <= 0) return;
+      const dtSec = Math.min(rawDtSec, 0.05);
 
       elapsedSec += dtSec;
 

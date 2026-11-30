@@ -60,21 +60,35 @@ export class TypingSystem {
   }
 
   /**
+   * Synchronizes `matchedIds` (and clears stale `typedPrefix` if zero active
+   * targets still match) after target movement, overtake, or external changes.
+   */
+  syncTargets(enemies: readonly Targetable[]): number[] {
+    if (this.typedPrefix.length === 0) {
+      if (this.matchedIds.length > 0) this.matchedIds = [];
+      return [];
+    }
+    const liveMatches = this.getMatchingIds(enemies);
+    if (liveMatches.length === 0) {
+      this.resetState();
+      return [];
+    }
+    this.matchedIds = liveMatches;
+    return [...liveMatches];
+  }
+
+  /**
    * Process a single letter keypress against all active targets simultaneously.
    *
    * NOTE: charsTyped / charsCorrect bookkeeping lives in ScoringSystem.
    * Scenes call ScoringSystem after inspecting the TypeResult.
    */
   pressLetter(letter: string, enemies: readonly Targetable[]): TypeResult {
+    this.syncTargets(enemies);
+
     const ch = letter.toLowerCase();
     if (ch.length !== 1 || ch < 'a' || ch > 'z') {
       return { kind: 'noop' };
-    }
-
-    // Defensive sync: if all targets matching a non-empty prefix disappeared
-    // without an explicit removal callback, clear stale prefix before matching.
-    if (this.typedPrefix.length > 0 && this.getMatchingIds(enemies).length === 0) {
-      this.resetState();
     }
 
     const nextPrefix = this.typedPrefix + ch;

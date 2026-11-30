@@ -542,8 +542,8 @@ export class UnderwaterBackdrop {
   resize(width: number, height: number): void {
     const prevW = this.width || 1;
     const prevH = this.height || 1;
-    this.width = Math.max(320, width);
-    this.height = Math.max(240, height);
+    this.width = Number.isFinite(width) && width > 0 ? Math.min(15360, Math.max(320, width)) : 1280;
+    this.height = Number.isFinite(height) && height > 0 ? Math.min(8640, Math.max(240, height)) : 720;
 
     const scaleX = this.width / prevW;
     const scaleY = this.height / prevH;
@@ -578,7 +578,7 @@ export class UnderwaterBackdrop {
   }
 
   tick(dtSec: number): void {
-    if (this.paused || dtSec <= 0) return;
+    if (this.paused || !Number.isFinite(dtSec) || dtSec <= 0) return;
 
     this.timeSec += dtSec;
     this.currentDriftX = (this.currentDriftX + 7.5 * dtSec) % 2400;

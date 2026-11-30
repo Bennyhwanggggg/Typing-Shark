@@ -94,7 +94,13 @@ export function calculateStageMastery(
     stars = 2;
   }
 
-  const combatScore = Math.max(0, Math.round(input.combatScore));
+  const combatScore = Number.isFinite(input.combatScore)
+    ? Math.min(1_000_000_000, Math.max(0, Math.round(input.combatScore)))
+    : 0;
+  const safeLives =
+    input.livesRemaining !== undefined && Number.isFinite(input.livesRemaining)
+      ? Math.min(99, Math.max(0, Math.round(input.livesRemaining)))
+      : 3;
   return {
     combatScore,
     accuracyBonus,
@@ -112,7 +118,7 @@ export function calculateStageMastery(
     metThreeStarAccuracy,
     metTwoStarTime,
     metTwoStarAccuracy,
-    livesRemaining: Math.max(0, input.livesRemaining ?? 3),
+    livesRemaining: safeLives,
   };
 }
 
@@ -181,8 +187,12 @@ export class ScoringSystem {
    * Optional `speciesMultiplier` supports apex kill bonuses (e.g. Tiger Shark 1.5x).
    */
   onZap(word: string, type: 'shark' | 'piranha', speciesMultiplier = 1): void {
+    const safeMult =
+      Number.isFinite(speciesMultiplier) && speciesMultiplier >= 0
+        ? speciesMultiplier
+        : 1;
     const rawBase = type === 'shark' ? 10 * word.length : 5;
-    const base = Math.round(rawBase * speciesMultiplier);
+    const base = Math.round(rawBase * safeMult);
     if (this.cleanSinceLastZap) {
       this.combo++;
       this.multiplier = this.calcMultiplier(this.combo);
@@ -193,7 +203,7 @@ export class ScoringSystem {
 
   /** Award flat bonus points (e.g. +25 pts "SCHOOL CLEARED! +25" piranha school wipe). */
   awardBonus(points: number): void {
-    if (points <= 0) return;
+    if (!Number.isFinite(points) || points <= 0) return;
     this.score += Math.round(points);
   }
 

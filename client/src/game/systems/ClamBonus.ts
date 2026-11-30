@@ -186,8 +186,12 @@ export function computeClamSeabedLayout(
   viewportH = 720,
   words?: readonly string[],
 ): ClamLayoutSlot[] {
-  const safeW = Math.max(960, Math.round(viewportW || 1280));
-  const safeH = Math.max(600, Math.round(viewportH || 720));
+  const finiteW =
+    Number.isFinite(viewportW) && viewportW > 0 ? Math.min(15360, viewportW) : 1280;
+  const finiteH =
+    Number.isFinite(viewportH) && viewportH > 0 ? Math.min(8640, viewportH) : 720;
+  const safeW = Math.max(960, Math.round(finiteW));
+  const safeH = Math.max(600, Math.round(finiteH));
 
   const marginX = Math.max(96, Math.round(safeW * 0.088));
   const rowShiftPx = Math.min(14, Math.round(safeW * 0.01));
@@ -352,18 +356,27 @@ export class ClamBonusSession {
   private endReason: BonusEndReason = 'in_progress';
 
   constructor(options: ClamBonusOptions = {}) {
-    const clampedZone = Math.min(
-      6,
-      Math.max(1, Math.round(options.zoneNumber ?? 1)),
-    ) as 1 | 2 | 3 | 4 | 5 | 6;
+    const rawZone =
+      options.zoneNumber !== undefined && Number.isFinite(options.zoneNumber)
+        ? Math.round(options.zoneNumber)
+        : 1;
+    const clampedZone = Math.min(6, Math.max(1, rawZone)) as 1 | 2 | 3 | 4 | 5 | 6;
     this.zoneNumber = clampedZone;
     this.zoneName = getZoneProfileForLevel((clampedZone - 1) * 5 + 1).zoneName;
 
-    this.durationSec = Math.max(5, options.durationSec ?? BONUS_DEFAULT_DURATION_SEC);
+    const rawDuration =
+      options.durationSec !== undefined && Number.isFinite(options.durationSec)
+        ? options.durationSec
+        : BONUS_DEFAULT_DURATION_SEC;
+    this.durationSec = Math.min(3600, Math.max(5, rawDuration));
     this.remainingSec = this.durationSec;
+    const rawMaxActive =
+      options.maxActiveWords !== undefined && Number.isFinite(options.maxActiveWords)
+        ? Math.round(options.maxActiveWords)
+        : BONUS_DEFAULT_ACTIVE_WORDS;
     this.maxActiveWords = Math.min(
       BONUS_CLAM_COUNT,
-      Math.max(1, Math.round(options.maxActiveWords ?? BONUS_DEFAULT_ACTIVE_WORDS)),
+      Math.max(1, rawMaxActive),
     );
 
     const seed = options.seed ?? generateRandomBonusSeed();

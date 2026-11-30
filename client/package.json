@@ -14,8 +14,10 @@
     "build:pages": "VITE_BASE_PATH=/Typing-Shark/ yarn build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:fuzz": "vitest run src/fuzz",
     "test:watch": "vitest",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "test:e2e:journeys": "node e2e/user-journeys-and-fuzz.e2e.mjs",
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {

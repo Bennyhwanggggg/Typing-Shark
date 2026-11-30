@@ -19,7 +19,7 @@ export class ZapperSystem {
 
   /** Add an explicit charge percentage (e.g. +4% on multi-word armor plate break). */
   gainAmount(pct: number): void {
-    if (pct <= 0) return;
+    if (!Number.isFinite(pct) || pct <= 0) return;
     this.charge = Math.min(100, this.charge + pct);
   }
 

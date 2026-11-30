@@ -129,6 +129,21 @@ haven't. When you fix a new class of bug, add an entry here (PRINCIPLES §10).
   `client/src/game/creatures/verticalBounds.test.ts`,
   `client/e2e/creature-vertical-bounds.e2e.mjs`.
 
+### R12 — Pre-`READY` unmount races & WebGL 16-context exhaustion across rapid mount/unmount cycles
+- **Symptom:** rapid `Start -> Quit -> Start` mode switching (`16+` cycles) or React `<StrictMode>` double-mounts fire post-unmount scene `create()` / `'boss_intro'` audio, or trigger Chromium's 16-WebGL-context eviction (`webglcontextlost`).
+- **Root cause:** Phaser's `TextureManager` boots asynchronously before emitting `READY`, `game.destroy(true)` defers `runDestroy()` until the next RAF step, and calling `WEBGL_lose_context.loseContext()` synchronously inside `DESTROY` runs before `WebGLRenderer.destroy()` detaches `webglcontextlost` from the still-connected `<canvas>`.
+- **Guard:** tear down `Phaser.Game` instances via `destroyPhaserGameCleanly` (`client/src/game/phaserLifecycle.ts`), clear pending scene boot queues if `!scene.isBooted`, guard `READY`/`eventBus` callbacks with `disposed`, and defer `loseContext()` onto a microtask after `runDestroy()` detaches the canvas.
+- **Ref:** `change_log/0044-fuzz-testing-and-user-journeys/` · tests
+  `client/src/fuzz/simulationBoundsAndClock.fuzz.test.ts`,
+  `client/e2e/user-journeys-and-fuzz.e2e.mjs`.
+
+### R13 — IEEE-754 `NaN` / `1e308` persistence & clock guards, mid-frame overtake lock, and modifier-key false misses
+- **Symptom:** corrupted `localStorage` (`1e308` clear times, `"1_corrupt"` star keys, or `SecurityError` throwing `localStorage` getters), `NaN` frame deltas (`NaN <= 0 === false`), `Ctrl`/`Alt`/`Meta` browser shortcuts, or fast creatures overtaking slower creatures mid-word cause `Infinity:NaN.NaN` strings, startup throws, false misses, or stale `'primary'` highlights.
+- **Guard:** check `!Number.isFinite(x)` before numeric comparisons, bound `formatClearTime`/`LeaderboardEntry` values, wrap `localStorage` property lookups inside `try/catch`, ignore `ctrlKey || altKey || metaKey` in scene `keydown` handlers, and call `typingSystem.syncTargets(...)` during `update()` when `typedPrefix.length > 0`.
+- **Ref:** `change_log/0044-fuzz-testing-and-user-journeys/` · tests
+  `client/src/fuzz/typingAndInput.fuzz.test.ts`,
+  `client/src/fuzz/persistenceAndStorage.fuzz.test.tsx`.
+
 ---
 
 ## Levels & word catalog (`client/src/catalog/`)

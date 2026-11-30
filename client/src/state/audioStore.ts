@@ -28,7 +28,7 @@ export function readAudioPrefsFromStorage(): PersistedAudioPrefs {
       const raw = window.localStorage.getItem(AUDIO_STORAGE_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const rec = parsed as Record<string, unknown>;
           return {
             muted: typeof rec.muted === 'boolean' ? rec.muted : false,

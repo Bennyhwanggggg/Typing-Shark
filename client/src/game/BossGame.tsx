@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { BOSS_MAX_HP, BossScene, getBossHpTier } from './scenes/BossScene';
 import { eventBus } from './eventBus';
+import {
+  destroyPhaserGameCleanly,
+  exposePhaserGameForDiagnostics,
+} from './phaserLifecycle';
 import { useMatchStore } from '../state/matchStore';
 
 import type { StageMasteryBreakdown } from '../types/dto';
@@ -46,10 +50,18 @@ export function BossGame({ onEnd }: BossGameProps) {
       scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
       scene: [BossScene],
     };
-    gameRef.current = new Phaser.Game(config);
-    if (import.meta.env.DEV) {
-      (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = gameRef.current;
-    }
+    let disposed = false;
+    const game = new Phaser.Game(config);
+    gameRef.current = game;
+    exposePhaserGameForDiagnostics(game);
+
+    const onReady = () => {
+      if (disposed || gameRef.current !== game) return;
+      if (!game.scene.isActive('BossScene')) {
+        game.scene.start('BossScene');
+      }
+    };
+    game.events?.once?.(Phaser.Core.Events.READY, onReady);
 
     const onScore = (p: {
       score: number;
@@ -57,11 +69,20 @@ export function BossGame({ onEnd }: BossGameProps) {
       accuracy: number;
       combo: number;
       multiplier: number;
-    }) => setStats(p);
-    const onLives = (p: { lives: number }) => setLives(p.lives);
-    const onHp = (p: { hpPct: number }) => setHpPct(p.hpPct);
-    const onPaused = (p: { paused: boolean }) => setPaused(p.paused);
+    }) => {
+      if (!disposed) setStats(p);
+    };
+    const onLives = (p: { lives: number }) => {
+      if (!disposed) setLives(p.lives);
+    };
+    const onHp = (p: { hpPct: number }) => {
+      if (!disposed) setHpPct(p.hpPct);
+    };
+    const onPaused = (p: { paused: boolean }) => {
+      if (!disposed) setPaused(p.paused);
+    };
     const onEnded = (p: BossEndPayload) => {
+      if (disposed) return;
       end(p.won);
       onEndRef.current(p);
     };
@@ -73,13 +94,16 @@ export function BossGame({ onEnd }: BossGameProps) {
     eventBus.on('match:ended', onEnded);
 
     return () => {
+      disposed = true;
+      game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('match:scoreChanged', onScore);
       eventBus.off('match:livesChanged', onLives);
       eventBus.off('boss:hpChanged', onHp);
       eventBus.off('match:paused', onPaused);
       eventBus.off('match:ended', onEnded);
-      gameRef.current?.destroy(true);
+      const toDestroy = gameRef.current;
       gameRef.current = null;
+      destroyPhaserGameCleanly(toDestroy);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -154,7 +154,10 @@ export function App() {
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const startRun = useRunStore((s) => s.startRun);
 
-  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  const isCoarsePointer =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? Boolean(window.matchMedia('(pointer: coarse)')?.matches)
+      : false;
 
   useEffect(() => {
     if (isCoarsePointer) return undefined;

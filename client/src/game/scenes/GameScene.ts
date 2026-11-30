@@ -210,10 +210,18 @@ export class GameScene extends Phaser.Scene {
     this.diver = createDiver(this, DIVER_X, (this.scale.height || FALLBACK_HEIGHT) / 2);
 
     const onResize = (gameSize: Phaser.Structs.Size) => {
-      this.backdrop?.resize(gameSize.width, gameSize.height);
-      this.diver?.setBaseY(gameSize.height / 2);
+      const safeW =
+        Number.isFinite(gameSize.width) && gameSize.width > 0
+          ? Math.max(320, gameSize.width)
+          : 800;
+      const safeH =
+        Number.isFinite(gameSize.height) && gameSize.height > 0
+          ? Math.max(240, gameSize.height)
+          : FALLBACK_HEIGHT;
+      this.backdrop?.resize(safeW, safeH);
+      this.diver?.setBaseY(safeH / 2);
       for (const enemy of this.enemies) {
-        enemy.clampToViewport?.(gameSize.width, gameSize.height);
+        enemy.clampToViewport?.(safeW, safeH);
       }
     };
     this.scale.on(Phaser.Scale.Events.RESIZE, onResize);
@@ -346,6 +354,11 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    if (this.typingSystem.typedPrefix.length > 0) {
+      this.typingSystem.syncTargets(this.enemies);
+      this.syncHighlights();
+    }
+
     if (requests.length > 0 || removedAnyThisFrame) {
       this.emitWaveTelemetry();
     }
@@ -432,9 +445,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKey = (event: KeyboardEvent): void => {
-    if (this.gameEnded) return;
+    if (!event || typeof event !== 'object' || this.gameEnded) return;
     if (this.seenKeyEvents.has(event)) return;
     this.seenKeyEvents.add(event);
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
 
     switch (event.key) {
       case 'Escape':

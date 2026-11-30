@@ -231,7 +231,12 @@ export class SpawnSystem {
   private readonly rng: () => number;
 
   constructor(cfg: SpawnConfig, rng: () => number = Math.random) {
-    this.cfg = cfg;
+    this.cfg = {
+      ...cfg,
+      baseSpawnRate: Number.isFinite(cfg.baseSpawnRate) ? Math.max(0, cfg.baseSpawnRate) : 0.5,
+      fishQuota: Number.isFinite(cfg.fishQuota) ? Math.max(1, Math.round(cfg.fishQuota)) : 10,
+      maxActive: Number.isFinite(cfg.maxActive) ? Math.max(0, Math.floor(cfg.maxActive)) : 6,
+    };
     this.rng = rng;
     const short = cfg.wordsByLength.short ?? [];
     const medium = cfg.wordsByLength.medium ?? [];
