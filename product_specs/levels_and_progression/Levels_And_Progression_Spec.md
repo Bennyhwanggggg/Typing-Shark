@@ -35,7 +35,7 @@ The Adventure mode is divided into **6 Depth Zones** containing **5 levels each*
 Each zone introduces:
 - **A new creature type** (or new behaviour for an existing one)
 - **A new power-up** unlocked permanently after the zone is cleared
-- **A boss-style Shark encounter** at the final level (5, 10, 15, 20, 25, 30)
+- **A mandatory Clam & Pearl Bonus Stage** triggered automatically at the end of each zone (`Levels 5, 10, 15, 20, 25, 30`): `24` (`4×6`) seabed clams with unique single-character prompts (`a`–`z`), `5–7` hidden pearls (`+150` pts per pearl, `0` pts for empty clams), continuing to the next zone's first level for Zones 1–5 and descending to the Megalodon Final Boss after Zone 6 (`Level 30`)
 
 ---
 

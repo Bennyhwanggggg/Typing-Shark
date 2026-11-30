@@ -2,54 +2,80 @@
  * ClamBonus — pure TypeScript domain model for the Clam & Pearl Bonus Stage.
  *
  * Responsibilities (zero Phaser / DOM dependencies):
- * 1. Spawns exact 30 clam shells arranged on a non-overlapping 5x6 reef terrace grid.
- * 2. Fairly shuffles 5..7 hidden glowing pearls (`5 <= pearlCount <= 7`) across all 30 shells.
- * 3. Assigns 30 distinct depth-zone-matched words (one word per clam) with zero prefix-substring traps.
- * 4. Maintains staggered active `WordPill` slots (`maxActiveWords`, default 12) and synchronously
- *    reveals the next queued closed clam the instant an active clam opens so fast typists can
- *    sweep all 30/30 seamlessly with zero overlap and minimal visual clutter.
- * 5. Delegates keystroke matching, candidate narrowing, Backspace widening, and Tab clear to `TypingSystem`.
- * 6. Tracks countdown timer, shell + extra pearl bonus scoring, and early completion at 30/30.
+ * 1. Spawns exact 24 clam shells (`<= 26`) arranged on a non-overlapping 4x6 reef terrace grid.
+ * 2. Fairly shuffles 5..7 hidden glowing pearls (`5 <= pearlCount <= 7`) across all 24 shells.
+ * 3. Assigns 24 distinct single lowercase characters (`a`–`z`, one unique letter per clam) so
+ *    active/closed clams never share duplicate characters and pressing a character key
+ *    unambiguously opens that exact clam in one keystroke.
+ * 4. Enforces mandatory automatic campaign triggers at the end of all 6 zones (`Levels 5, 10,
+ *    15, 20, 25, 30`), continuing to the next zone's first level for Zones 1–5 and descending
+ *    to the Megalodon Final Boss after Zone 6 (`Level 30`).
+ * 5. Awards `0` points for empty clams (zero shell points, zero sweep bonus) and `+150` points
+ *    strictly for clams containing a pearl.
  */
 
-import { MasterWordList } from '../../catalog/masterWordList';
 import { getZoneProfileForLevel } from '../../catalog/waveScripts';
-import type { BonusEndReason, BonusStageSummary } from '../../types/dto';
+import type {
+  BonusContinuation,
+  BonusEndReason,
+  BonusStageSummary,
+} from '../../types/dto';
 import {
   TypingSystem,
   type BackspaceResult,
   type Targetable,
 } from './TypingSystem';
 
-export type { BonusEndReason, BonusStageSummary };
+export type { BonusContinuation, BonusEndReason, BonusStageSummary };
 
-export const BONUS_CLAM_COUNT = 30;
-export const BONUS_GRID_ROWS = 5;
+export const BONUS_GRID_ROWS = 4;
 export const BONUS_GRID_COLS = 6;
+export const BONUS_CLAM_COUNT = BONUS_GRID_ROWS * BONUS_GRID_COLS; // 24 (<= 26 distinct letters)
 export const BONUS_MIN_PEARLS = 5;
 export const BONUS_MAX_PEARLS = 7;
 export const BONUS_DEFAULT_DURATION_SEC = 30;
-export const BONUS_DEFAULT_ACTIVE_WORDS = 12;
+export const BONUS_DEFAULT_ACTIVE_WORDS = BONUS_CLAM_COUNT;
 
-export const CLAM_SHELL_POINTS = 25;
-export const CLAM_PEARL_EXTRA_POINTS = 150;
+export const CLAM_SHELL_POINTS = 0;
+export const CLAM_PEARL_POINTS = 150;
+export const CLAM_PEARL_EXTRA_POINTS = CLAM_PEARL_POINTS;
 
 export const CLAM_LOGICAL_WIDTH_PX = 72;
 export const CLAM_LOGICAL_HEIGHT_PX = 46;
-export const CLAM_PILL_FONT_PX = 19;
-export const CLAM_PILL_HEIGHT_PX = 31;
-export const CLAM_PILL_OFFSET_Y_PX = -36;
+export const CLAM_PILL_FONT_PX = 21;
+export const CLAM_PILL_HEIGHT_PX = 33;
+export const CLAM_PILL_OFFSET_Y_PX = -42;
 
-/** Campaign levels whose completion triggers a zone-transition Clam & Pearl Bonus Stage. */
-export const BONUS_MILESTONE_LEVELS = Object.freeze([5, 10, 15, 20, 25] as const);
+const ALPHABET: readonly string[] = Object.freeze(
+  'abcdefghijklmnopqrstuvwxyz'.split(''),
+);
+
+/** All 6 campaign zone-end levels whose completion automatically triggers a Bonus Stage. */
+export const BONUS_MILESTONE_LEVELS = Object.freeze([
+  5, 10, 15, 20, 25, 30,
+] as const);
+
+export function shouldTriggerBonusAfterLevel(levelNumber: number): boolean {
+  return (BONUS_MILESTONE_LEVELS as readonly number[]).includes(levelNumber);
+}
 
 export function isBonusMilestoneLevel(levelNumber: number): boolean {
-  return (BONUS_MILESTONE_LEVELS as readonly number[]).includes(levelNumber);
+  return shouldTriggerBonusAfterLevel(levelNumber);
 }
 
 export function getBonusZoneForLevel(levelNumber: number): 1 | 2 | 3 | 4 | 5 | 6 {
   const safeLv = Math.max(1, Math.min(30, Math.round(levelNumber || 1)));
   return getZoneProfileForLevel(safeLv).zoneNumber;
+}
+
+export function getBonusContinuationForLevel(
+  completedLevelNumber: number,
+): BonusContinuation {
+  const safeLv = Math.max(1, Math.min(30, Math.round(completedLevelNumber || 1)));
+  if (safeLv >= 30) {
+    return { kind: 'final_boss' };
+  }
+  return { kind: 'next_level', levelNumber: safeLv + 1 };
 }
 
 export interface RectBounds {
@@ -152,7 +178,7 @@ export function rectsOverlap(a: RectBounds, b: RectBounds, gapPx = 0): boolean {
 }
 
 /**
- * Computes 30 clean, non-overlapping seabed reef terrace coordinates (`5 rows x 6 cols`)
+ * Computes 24 clean, non-overlapping seabed reef terrace coordinates (`4 rows x 6 cols`)
  * safe below the top HUD/banner and inside left/right/bottom viewport margins.
  */
 export function computeClamSeabedLayout(
@@ -164,13 +190,13 @@ export function computeClamSeabedLayout(
   const safeH = Math.max(600, Math.round(viewportH || 720));
 
   const marginX = Math.max(96, Math.round(safeW * 0.088));
-  const rowShiftPx = Math.min(12, Math.round(safeW * 0.009));
+  const rowShiftPx = Math.min(14, Math.round(safeW * 0.01));
   const usableW = Math.max(480, safeW - marginX * 2 - rowShiftPx * 2);
   const colStep = usableW / (BONUS_GRID_COLS - 1);
 
-  const topRowY = Math.max(176, Math.round(safeH * 0.255));
-  const bottomRowY = Math.min(safeH - 42, Math.round(safeH * 0.912));
-  const rowStep = (bottomRowY - topRowY) / (BONUS_GRID_ROWS - 1);
+  const topRowY = Math.max(182, Math.round(safeH * 0.275));
+  const bottomRowY = Math.min(safeH - 44, Math.round(safeH * 0.89));
+  const rowStep = (bottomRowY - topRowY) / Math.max(1, BONUS_GRID_ROWS - 1);
 
   const charAdvance = CLAM_PILL_FONT_PX * 0.6;
   const slots: ClamLayoutSlot[] = [];
@@ -183,8 +209,8 @@ export function computeClamSeabedLayout(
     for (let col = 0; col < BONUS_GRID_COLS; col++) {
       const index = row * BONUS_GRID_COLS + col;
       const x = Math.round(baseLeft + col * colStep);
-      const wordLen = Math.max(4, Math.min(10, words?.[index]?.length ?? 9));
-      const pillWidth = Math.max(44, Math.ceil(wordLen * charAdvance) + 24);
+      const promptLen = Math.max(1, Math.min(2, words?.[index]?.length ?? 1));
+      const pillWidth = Math.max(40, Math.ceil(promptLen * charAdvance) + 24);
 
       const shellHalfW = CLAM_LOGICAL_WIDTH_PX / 2;
       const shellHalfH = CLAM_LOGICAL_HEIGHT_PX / 2;
@@ -219,7 +245,7 @@ export function computeClamSeabedLayout(
 
 /**
  * Selects 5..7 pearl flags (`5 <= pearlCount <= 7`) and shuffles them uniformly
- * across all 30 clam indices.
+ * across all `BONUS_CLAM_COUNT` (24) clam indices.
  */
 export function rollClamPearls(rng: () => number): {
   pearlCount: number;
@@ -237,118 +263,61 @@ export function rollClamPearls(rng: () => number): {
   return { pearlCount, pearlFlags };
 }
 
-function getZoneWordPool(zoneNumber: 1 | 2 | 3 | 4 | 5 | 6): string[] {
-  switch (zoneNumber) {
-    case 1:
-      return [
-        ...MasterWordList.SHORT,
-        ...MasterWordList.MEDIUM.filter((w) => w.length === 5),
-      ];
-    case 2:
-      return [
-        ...MasterWordList.SHORT.filter((w) => w.length === 4),
-        ...MasterWordList.MEDIUM,
-      ];
-    case 3:
-      return [
-        ...MasterWordList.MEDIUM,
-        ...MasterWordList.LONG.filter((w) => w.length === 7),
-      ];
-    case 4:
-      return [
-        ...MasterWordList.MEDIUM.filter((w) => w.length === 6),
-        ...MasterWordList.LONG.filter((w) => w.length <= 8),
-      ];
-    case 5:
-      return [...MasterWordList.LONG];
-    case 6:
-      return [
-        ...MasterWordList.LONG.filter((w) => w.length >= 8),
-        ...MasterWordList.XLONG.filter((w) => w.length === 10),
-      ];
-  }
-}
-
-function hasSubstringPrefixTrap(word: string, chosen: readonly string[]): boolean {
-  for (const existing of chosen) {
-    if (word.startsWith(existing) || existing.startsWith(word)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
- * Picks 30 distinct lowercase `[a-z]+` words matched to the zone's depth tier,
- * guaranteeing zero duplicate words and zero full-word prefix traps (`"cat"` vs `"catch"`).
+ * Picks `count` (`<= 26`, default 24) distinct single lowercase characters (`a`–`z`),
+ * guaranteeing zero duplicate characters across all clams on the seabed.
  */
-export function pickBonusWordsForZone(
-  zoneNumber: 1 | 2 | 3 | 4 | 5 | 6,
+export function pickBonusLetters(
   rng: () => number,
-  customWords?: readonly string[],
+  count: number = BONUS_CLAM_COUNT,
+  customLetters?: readonly string[],
 ): string[] {
+  const safeCount = Math.max(1, Math.min(ALPHABET.length, Math.round(count)));
   const selected: string[] = [];
   const used = new Set<string>();
 
   const tryAdd = (raw: string): boolean => {
     const clean = raw.trim().toLowerCase();
-    if (!/^[a-z]{3,13}$/.test(clean)) return false;
+    if (!/^[a-z]$/.test(clean)) return false;
     if (used.has(clean)) return false;
-    if (hasSubstringPrefixTrap(clean, selected)) return false;
     used.add(clean);
     selected.push(clean);
     return true;
   };
 
-  if (customWords && customWords.length > 0) {
-    for (const w of customWords) {
-      if (selected.length >= BONUS_CLAM_COUNT) break;
-      tryAdd(w);
+  if (customLetters && customLetters.length > 0) {
+    for (const item of customLetters) {
+      if (selected.length >= safeCount) break;
+      tryAdd(item);
     }
   }
 
-  if (selected.length < BONUS_CLAM_COUNT) {
-    const pool = shuffleInPlace([...getZoneWordPool(zoneNumber)], rng);
-    // Pass 1: diversify starting letters across the first 26 picks before allowing shared initials
-    const seenInitials = new Set(selected.map((w) => w[0]));
-    const deferred: string[] = [];
-
-    for (const candidate of pool) {
-      if (selected.length >= BONUS_CLAM_COUNT) break;
-      if (used.has(candidate)) continue;
-      if (!seenInitials.has(candidate[0])) {
-        if (tryAdd(candidate)) {
-          seenInitials.add(candidate[0]);
-        }
-      } else {
-        deferred.push(candidate);
-      }
-    }
-
-    for (const candidate of deferred) {
-      if (selected.length >= BONUS_CLAM_COUNT) break;
-      tryAdd(candidate);
+  if (selected.length < safeCount) {
+    const shuffled = shuffleInPlace([...ALPHABET], rng);
+    for (const letter of shuffled) {
+      if (selected.length >= safeCount) break;
+      tryAdd(letter);
     }
   }
 
-  // Fallback across full MasterWordList if custom words exhausted a narrow pool
-  if (selected.length < BONUS_CLAM_COUNT) {
-    const fallbackPool = shuffleInPlace(
-      [...MasterWordList.SHORT, ...MasterWordList.MEDIUM, ...MasterWordList.LONG],
-      rng,
-    );
-    for (const candidate of fallbackPool) {
-      if (selected.length >= BONUS_CLAM_COUNT) break;
-      tryAdd(candidate);
-    }
-  }
-
-  return selected.slice(0, BONUS_CLAM_COUNT);
+  return selected.slice(0, safeCount);
 }
 
 /**
- * Builds a spatially balanced initial reveal priority across the 5x6 grid
- * (checkerboard slots first so active pills spread evenly across all 5 terraces).
+ * Picks `BONUS_CLAM_COUNT` (24) distinct single lowercase characters (`a`–`z`)
+ * for the zone's Clam & Pearl Bonus Stage.
+ */
+export function pickBonusWordsForZone(
+  _zoneNumber: 1 | 2 | 3 | 4 | 5 | 6,
+  rng: () => number,
+  customWords?: readonly string[],
+): string[] {
+  return pickBonusLetters(rng, BONUS_CLAM_COUNT, customWords);
+}
+
+/**
+ * Builds a spatially balanced initial reveal priority across the 4x6 grid
+ * (checkerboard slots first if `maxActiveWords < BONUS_CLAM_COUNT`).
  */
 function buildBalancedSlotOrder(rng: () => number): number[] {
   const parityZero: number[] = [];
@@ -378,7 +347,6 @@ export class ClamBonusSession {
   private remainingSec: number;
   private clamsOpenedCount = 0;
   private pearlsFoundCount = 0;
-  private shellPointsTotal = 0;
   private pearlBonusPointsTotal = 0;
   private paused = false;
   private endReason: BonusEndReason = 'in_progress';
@@ -404,8 +372,8 @@ export class ClamBonusSession {
     const { pearlCount, pearlFlags } = rollClamPearls(rng);
     this.totalPearls = pearlCount;
 
-    const words = pickBonusWordsForZone(clampedZone, rng, options.words);
-    const layout = computeClamSeabedLayout(options.viewportW, options.viewportH, words);
+    const letters = pickBonusWordsForZone(clampedZone, rng, options.words);
+    const layout = computeClamSeabedLayout(options.viewportW, options.viewportH, letters);
 
     this.clams = layout.map((slot, idx) => ({
       id: idx + 1,
@@ -414,7 +382,7 @@ export class ClamBonusSession {
       col: slot.col,
       x: slot.x,
       y: slot.y,
-      word: words[idx],
+      word: letters[idx],
       hasPearl: pearlFlags[idx],
       status: 'queued' as ClamStatus,
       pointsAwarded: 0,
@@ -466,8 +434,8 @@ export class ClamBonusSession {
   }
 
   updateViewport(viewportW: number, viewportH: number): ClamLayoutSlot[] {
-    const words = this.clams.map((c) => c.word);
-    const layout = computeClamSeabedLayout(viewportW, viewportH, words);
+    const letters = this.clams.map((c) => c.word);
+    const layout = computeClamSeabedLayout(viewportW, viewportH, letters);
     for (let i = 0; i < this.clams.length; i++) {
       this.clams[i].x = layout[i].x;
       this.clams[i].y = layout[i].y;
@@ -493,20 +461,17 @@ export class ClamBonusSession {
     }
 
     target.status = 'opened';
-    const shellPts = CLAM_SHELL_POINTS;
-    const pearlPts = target.hasPearl ? CLAM_PEARL_EXTRA_POINTS : 0;
-    const earned = shellPts + pearlPts;
-    target.pointsAwarded = earned;
+    const pearlPts = target.hasPearl ? CLAM_PEARL_POINTS : 0;
+    target.pointsAwarded = pearlPts;
 
     this.clamsOpenedCount += 1;
-    this.shellPointsTotal += shellPts;
     if (target.hasPearl) {
       this.pearlsFoundCount += 1;
       this.pearlBonusPointsTotal += pearlPts;
     }
 
     const newlyActivatedClamId = this.revealNextQueuedClam();
-    const allOpened = this.clamsOpenedCount >= BONUS_CLAM_COUNT;
+    const allOpened = this.clamsOpenedCount >= this.clams.length;
     if (allOpened) {
       this.endReason = 'all_opened';
     }
@@ -515,8 +480,8 @@ export class ClamBonusSession {
       kind: 'opened',
       clam: target,
       hasPearl: target.hasPearl,
-      pointsEarned: earned,
-      shellPoints: shellPts,
+      pointsEarned: pearlPts,
+      shellPoints: 0,
       pearlBonusPoints: pearlPts,
       newlyActivatedClamId,
       allOpened,
@@ -552,13 +517,13 @@ export class ClamBonusSession {
     return {
       zoneNumber: this.zoneNumber,
       zoneName: this.zoneName,
-      totalClams: BONUS_CLAM_COUNT,
+      totalClams: this.clams.length,
       clamsOpened: this.clamsOpenedCount,
       totalPearls: this.totalPearls,
       pearlsFound: this.pearlsFoundCount,
-      shellPoints: this.shellPointsTotal,
+      shellPoints: 0,
       pearlBonusPoints: this.pearlBonusPointsTotal,
-      totalBonusPoints: this.shellPointsTotal + this.pearlBonusPointsTotal,
+      totalBonusPoints: this.pearlBonusPointsTotal,
       durationSec: this.durationSec,
       remainingSec: this.remainingSec,
       endReason: this.endReason,
@@ -568,17 +533,16 @@ export class ClamBonusSession {
   private revealNextQueuedClam(): number | null {
     if (this.revealQueue.length === 0) return null;
 
-    const activeInitials = new Set(
+    const activeLetters = new Set(
       this.clams
         .filter((c) => c.status === 'active')
-        .map((c) => c.word[0]),
+        .map((c) => c.word),
     );
 
-    // Prefer a queued clam whose initial letter is not currently on screen
     let pickQueuePos = this.revealQueue.findIndex(
       (clamIdx) =>
         this.clams[clamIdx].status === 'queued' &&
-        !activeInitials.has(this.clams[clamIdx].word[0]),
+        !activeLetters.has(this.clams[clamIdx].word),
     );
 
     if (pickQueuePos < 0) {

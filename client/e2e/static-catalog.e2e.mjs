@@ -91,17 +91,19 @@ async function main() {
     const baseUrl = `http://127.0.0.1:${port}/Typing-Shark/`;
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
-    // 1. Menu renders 30 levels, High Scores section, and NO Ping server button
+    // 1. Menu renders 30 levels, High Scores section, and NO Ping server or Bonus Stage button
     await page.waitForSelector('button[title="Surface Shallows 1"]');
     const pingButtons = await page.locator('button', { hasText: /ping server/i }).count();
     assert(pingButtons === 0, 'Obsolete "Ping server" button must not exist');
+    const bonusButtons = await page.locator('button', { hasText: /bonus/i }).count();
+    assert(bonusButtons === 0, 'Standalone "Bonus Stage" button must not exist on Menu');
 
     const levelButtons = await page.locator('button').all();
-    // New Run + Bonus Stage + Sound toggle + 30 level tiles = 33 buttons on prod Menu
-    assert(levelButtons.length === 33, `Expected 33 buttons on prod Menu, got ${levelButtons.length}`);
+    // New Run + Sound toggle + 30 level tiles = 32 buttons on prod Menu
+    assert(levelButtons.length === 32, `Expected 32 buttons on prod Menu, got ${levelButtons.length}`);
 
-    const l11Title = await page.locator('button').nth(13).getAttribute('title');
-    const l21Title = await page.locator('button').nth(23).getAttribute('title');
+    const l11Title = await page.locator('button').nth(12).getAttribute('title');
+    const l21Title = await page.locator('button').nth(22).getAttribute('title');
     assert(l11Title?.includes('Locked'), 'Level 11 should start locked');
     assert(l21Title?.includes('Locked'), 'Level 21 should start locked');
 

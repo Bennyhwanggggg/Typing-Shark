@@ -1362,10 +1362,29 @@ export function paintAtlas(ctx: CanvasRenderingContext2D, layout: AtlasLayout = 
   }
 }
 
+let cachedMasterAtlasCanvas: HTMLCanvasElement | null = null;
+
+function getOrBuildMasterAtlasCanvas(layout: AtlasLayout): HTMLCanvasElement | null {
+  if (cachedMasterAtlasCanvas && cachedMasterAtlasCanvas.width === layout.width && cachedMasterAtlasCanvas.height === layout.height) {
+    return cachedMasterAtlasCanvas;
+  }
+  const master = document.createElement('canvas');
+  master.width = layout.width;
+  master.height = layout.height;
+  const masterCtx = master.getContext('2d');
+  if (!masterCtx) {
+    return null;
+  }
+  paintAtlas(masterCtx, layout);
+  cachedMasterAtlasCanvas = master;
+  return cachedMasterAtlasCanvas;
+}
+
 /**
  * Synchronously builds and registers `creatures_atlas` on `scene.textures` if
  * not already present. Safe to call on every `PreloadScene` / `BossScene` boot
- * (idempotent: warm cache returns immediately).
+ * (idempotent: warm cache returns immediately, and cross-instance mounts blit
+ * from `cachedMasterAtlasCanvas` instead of re-rasterizing 4096x4096 paths).
  */
 export function ensureCreatureAtlas(scene: Phaser.Scene): AtlasLayout {
   const layout = getAtlasLayout();
@@ -1389,7 +1408,114 @@ export function ensureCreatureAtlas(scene: Phaser.Scene): AtlasLayout {
     Boolean(window.navigator?.userAgent?.includes('jsdom'));
   const ctx = isJsdom ? null : canvas.getContext('2d');
   if (ctx) {
-    paintAtlas(ctx, layout);
+    const master = getOrBuildMasterAtlasCanvas(layout);
+    if (master && typeof ctx.drawImage === 'function') {
+      ctx.drawImage(master, 0, 0);
+    } else {
+      paintAtlas(ctx, layout);
+    }
+  }
+
+  if (typeof texManager.addCanvas === 'function') {
+    const atlasTex = texManager.addCanvas(CREATURES_ATLAS_KEY, canvas);
+    if (atlasTex) {
+      for (const [frameName, rect] of Object.entries(layout.byName)) {
+        if (!atlasTex.has(frameName)) {
+          atlasTex.add(frameName, 0, rect.x, rect.y, rect.w, rect.h);
+        }
+      }
+    }
+  }
+
+  return layout;
+}
+
+let cachedDiverFxCanvas: HTMLCanvasElement | null = null;
+let cachedDiverFxLayout: AtlasLayout | null = null;
+
+function getDiverAndFxLayout(): AtlasLayout {
+  if (cachedDiverFxLayout) return cachedDiverFxLayout;
+  const full = getAtlasLayout();
+  const subset = full.frames.filter(
+    (f) => f.kind === 'diverPart' || f.kind === 'fx',
+  );
+  const atlasW = 512;
+  const atlasH = 256;
+  const pad = ATLAS_PADDING;
+  let curX = pad;
+  let curY = pad;
+  let rowH = 0;
+  const frames: AtlasFrameRect[] = [];
+  const byName: Record<string, AtlasFrameRect> = {};
+
+  for (const src of subset) {
+    if (curX + src.w + pad > atlasW) {
+      curX = pad;
+      curY += rowH + pad;
+      rowH = 0;
+    }
+    const rect: AtlasFrameRect = {
+      ...src,
+      x: curX,
+      y: curY,
+    };
+    frames.push(rect);
+    byName[rect.name] = rect;
+    curX += src.w + pad;
+    if (src.h > rowH) rowH = src.h;
+  }
+
+  cachedDiverFxLayout = {
+    width: atlasW,
+    height: atlasH,
+    dpr: ATLAS_DPR,
+    frames,
+    byName,
+  };
+  return cachedDiverFxLayout;
+}
+
+/**
+ * Registers a compact 512x256 `creatures_atlas` containing strictly `DIVER_PART_FRAMES`
+ * and `SHARED_FX_FRAMES` for scenes like `BonusScene` that render `DiverRig` without
+ * sea creatures (128x smaller WebGL texture upload than the 4096x4096 creature sheet).
+ */
+export function ensureDiverAndFxAtlas(scene: Phaser.Scene): AtlasLayout {
+  const layout = getDiverAndFxLayout();
+  const texManager = scene.textures;
+  if (!texManager || typeof texManager.exists !== 'function') {
+    return layout;
+  }
+  if (texManager.exists(CREATURES_ATLAS_KEY)) {
+    return layout;
+  }
+  if (typeof document === 'undefined') {
+    return layout;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = layout.width;
+  canvas.height = layout.height;
+  const isJsdom =
+    typeof window !== 'undefined' &&
+    Boolean(window.navigator?.userAgent?.includes('jsdom'));
+  const ctx = isJsdom ? null : canvas.getContext('2d');
+  if (ctx) {
+    if (!cachedDiverFxCanvas) {
+      const master = document.createElement('canvas');
+      master.width = layout.width;
+      master.height = layout.height;
+      const mCtx = master.getContext('2d');
+      if (mCtx) {
+        paintAtlas(mCtx, layout);
+        cachedDiverFxCanvas = master;
+      }
+    }
+    if (cachedDiverFxCanvas && typeof ctx.drawImage === 'function') {
+      ctx.drawImage(cachedDiverFxCanvas, 0, 0);
+    } else {
+      paintAtlas(ctx, layout);
+    }
   }
 
   if (typeof texManager.addCanvas === 'function') {

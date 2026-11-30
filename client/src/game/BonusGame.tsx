@@ -88,12 +88,16 @@ export function BonusGame({
 
     const game = new Phaser.Game(config);
     gameRef.current = game;
-    if (typeof window !== 'undefined') {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
     }
 
     // R2 guard: wait for READY, stop any auto-started BonusScene, then start cleanly with payload
     game.events.once(Phaser.Core.Events.READY, () => {
+      if (gameRef.current !== game) return;
+      if (import.meta.env.DEV && typeof window !== 'undefined') {
+        (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
+      }
       if (game.scene.isActive('BonusScene')) {
         game.scene.stop('BonusScene');
       }
@@ -119,8 +123,21 @@ export function BonusGame({
       eventBus.off('bonus:stateChanged', onStateChanged);
       eventBus.off('match:paused', onPaused);
       eventBus.off('bonus:ended', onBonusEnded);
-      gameRef.current?.destroy(true);
+      const dyingGame = gameRef.current;
       gameRef.current = null;
+      if (dyingGame) {
+        const gl = (dyingGame.renderer as { gl?: WebGLRenderingContext | null } | undefined)?.gl;
+        if (dyingGame.events?.once && Phaser.Core?.Events?.DESTROY) {
+          dyingGame.events.once(Phaser.Core.Events.DESTROY, () => {
+            try {
+              gl?.getExtension('WEBGL_lose_context')?.loseContext();
+            } catch {
+              // ignore
+            }
+          });
+        }
+        dyingGame.destroy(true);
+      }
     };
   }, [zoneNumber, runNonce, seed, setPaused]);
 

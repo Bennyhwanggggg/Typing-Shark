@@ -63,11 +63,13 @@ describe('<Menu />', () => {
     });
   });
 
-  it('renders level tiles with 3★ par clear-time hint and without obsolete "Ping server" or WPM text', async () => {
+  it('renders level tiles with 3★ par clear-time hint and without Bonus Stage button, "Ping server", or WPM text', async () => {
     const { Menu } = await import('./Menu');
     const { container } = render(<Menu onPlay={vi.fn()} />);
     await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
     expect(screen.getByTestId('level-par-1')).toHaveTextContent('3★ ≤0:23');
+    expect(screen.queryByTestId('menu-bonus-stage')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /bonus/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
