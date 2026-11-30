@@ -50,9 +50,11 @@
 │       └── game/                    ← Phaser scenes, entities, sprites, pure systems
 │
 ├── scripts/
+│   ├── run-client.mjs               ← one-command root/client Yarn 1 bootstrapper & runner
 │   ├── agent-context.sh             ← session-start context digest
 │   └── recent-changes.sh            ← regenerates docs/RECENT_CHANGES.md
 │
+├── DEVELOPMENT.md                   ← component-by-component local dev & persistence guide
 ├── docs/
 │   └── RECENT_CHANGES.md            ← GENERATED last-20 digest (do not hand-edit)
 │
@@ -93,6 +95,7 @@
 | **High-score leaderboard & async `LeaderboardRepository` seam** | `client/src/leaderboard/` & `architecture/deployment/Deployment_Plan.md` | §3.1 |
 | **Phase 2 serverless edge backend (Cloudflare Workers + D1 + Durable Objects)** | `architecture/backend/Backend_Architecture.md` | §1–§4 |
 | **GitHub Pages static deployment + Phase 2 Cloudflare plan** | `architecture/deployment/Deployment_Plan.md` | all |
+| **Local developer setup (`FE`, `BE`/persistence, static preview, E2E, troubleshooting)** | `DEVELOPMENT.md` | all |
 | **GitHub Actions CI/CD workflows** | `CI_CD.md` | all |
 
 ---

@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "frontend",
-      "runtimeExecutable": "yarn",
-      "runtimeArgs": ["--cwd", "client", "dev"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/run-client.mjs", "dev"],
       "port": 5173
     }
   ]

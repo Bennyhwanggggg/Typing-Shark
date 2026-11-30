@@ -7,3 +7,9 @@ dist-*
 .vite
 coverage
 *.log
+*.tsbuildinfo
+tmp_rovodev_*
+package-lock.json
+pnpm-lock.yaml
+.env*
+!.env.example

@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0045-one-command-local-dev-onboarding`](../change_log/0045-one-command-local-dev-onboarding/change_summary.md) — 0045 — One-Command Root Local Dev Bootstrap, Developer Guide & Repo Hygiene
 - [`0044-fuzz-testing-and-user-journeys`](../change_log/0044-fuzz-testing-and-user-journeys/change_summary.md) — 0044 — Comprehensive Deterministic Fuzz Suites, Full WebGL User Journeys & Edge-Case Hardening
 - [`0043-mandatory-single-char-clam-bonus`](../change_log/0043-mandatory-single-char-clam-bonus/change_summary.md) — 0043 — Mandatory Zone-End Single-Character Clam & Pearl Bonus Rules
 - [`0042-species-accurate-swim-animations`](../change_log/0042-species-accurate-swim-animations/change_summary.md) — 0042 — Species-Accurate Multi-Frame Sprite Sheets & Marine Locomotion
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
 - [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
 - [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
-- [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 
 ## Git commits (last 20)
 
@@ -37,6 +37,7 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+364a8d5  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 1704265  2026-11-30  Merge pull request #41 from Bennyhwanggggg/cursor/fuzz-testing-user-journeys-376e
 b28249c  2026-11-30  fix(fuzz,lifecycle): use multi-listener scene mocks, seed Math.random, and dev-gate __phaserGame
 183894e  2026-11-30  test(fuzz,e2e): add deterministic fuzz suites, WebGL user journeys & edge-case fixes
@@ -56,5 +57,4 @@ e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 04a8ada  2026-11-29  feat(bonus): add 30-clam & pearl bonus stage with seabed visuals, SFX, and E2E suite
 d32cb0a  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 30abf28  2026-11-29  Merge pull request #37 from Bennyhwanggggg/cursor/creature-vertical-bounds-7a85
-fba1f38  2026-11-29  fix(gameplay): enforce HUD-safe vertical playable bounds across all creatures and Boss helpers
 ```
