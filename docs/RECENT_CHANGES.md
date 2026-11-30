@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0043-mandatory-single-char-clam-bonus`](../change_log/0043-mandatory-single-char-clam-bonus/change_summary.md) — 0043 — Mandatory Zone-End Single-Character Clam & Pearl Bonus Rules
 - [`0042-species-accurate-swim-animations`](../change_log/0042-species-accurate-swim-animations/change_summary.md) — 0042 — Species-Accurate Multi-Frame Sprite Sheets & Marine Locomotion
 - [`0041-clear-time-and-precision-stars`](../change_log/0041-clear-time-and-precision-stars/change_summary.md) — 0041 — Clear-Time + Precision 1–3 Star Mastery & WPM Removal
 - [`0040-creature-vertical-bounds-enforcement`](../change_log/0040-creature-vertical-bounds-enforcement/change_summary.md) — 0040 — Deterministic Creature Vertical Bounds Enforcement
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
 - [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
 - [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
-- [`0023-frame-based-swim-animation`](../change_log/0023-frame-based-swim-animation/change_summary.md) — 0023 — Frame-based swim animation (no more head-wobble)
 
 ## Git commits (last 20)
 
@@ -37,6 +37,10 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+5fee896  2026-11-30  Merge pull request #40 from Bennyhwanggggg/cursor/clam-bonus-rules-update-0bff
+48e000a  2026-11-30  perf(bonus,rendering): guard StrictMode Phaser READY race and use compact diver atlas in BonusScene
+1ec8492  2026-11-30  feat(bonus): enforce mandatory zone-end clam bonus, single-letter clams, and zero empty points
+abdc32b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 f3076d7  2026-11-29  Merge pull request #39 from Bennyhwanggggg/cursor/species-swim-locomotion-016e
 cb16ddb  2026-11-29  feat(rendering): add 6-frame species-accurate swim sprite sheets and marine locomotion profiles
 0bf6889  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
@@ -53,8 +57,4 @@ d5a3b5b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 1576f09  2026-11-29  Merge pull request #35 from Bennyhwanggggg/cursor/github-pages-cicd-pipeline-dd29
 99a0ec9  2026-11-29  fix(audio,e2e): eliminate Web Audio mute quantum race and unify browser launcher
 ad6b02b  2026-11-29  fix(e2e): stabilize headless WebGL Chromium flags and 2-vCPU CI concurrency
-1167415  2026-11-29  fix(ci): pin ubuntu-24.04 runner for Playwright 1.59.1 Chromium install
-ac97f46  2026-11-29  ci(pages): configure gated automatic CI/CD and /Typing-Shark/ SPA build
-863f8cf  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-86f5a48  2026-11-29  Merge pull request #32 from Bennyhwanggggg/cursor/larger-text-creature-scale-652b
 ```
