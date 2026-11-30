@@ -366,8 +366,14 @@ let fallbackAudioCtx: AudioContext | null = null;
 
 function isPersistedAudioMuted(): boolean {
   try {
-    if (typeof localStorage === 'undefined') return false;
-    const raw = localStorage.getItem(AUDIO_STORAGE_KEY);
+    const storage =
+      typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage
+        : typeof localStorage !== 'undefined'
+          ? localStorage
+          : null;
+    if (!storage) return false;
+    const raw = storage.getItem(AUDIO_STORAGE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { muted?: boolean };
     return Boolean(parsed?.muted);
@@ -1364,7 +1370,7 @@ export class DiverRig {
    * jump whenever `GameScene` is paused.
    */
   tick(dtSec: number): void {
-    if (dtSec <= 0) return;
+    if (!Number.isFinite(dtSec) || dtSec <= 0) return;
 
     this.kickPhase = (this.kickPhase + dtSec * Math.PI * 2 * 3.1) % (Math.PI * 64);
     this.floatPhase = (this.floatPhase + dtSec * Math.PI * 2 * 0.65) % (Math.PI * 64);

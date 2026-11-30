@@ -5,6 +5,10 @@ import { BootScene } from './scenes/BootScene';
 import { PreloadScene } from './scenes/PreloadScene';
 import { GameScene } from './scenes/GameScene';
 import { eventBus } from './eventBus';
+import {
+  destroyPhaserGameCleanly,
+  exposePhaserGameForDiagnostics,
+} from './phaserLifecycle';
 import { useMatchStore } from '../state/matchStore';
 
 export interface MatchEndPayload {
@@ -68,19 +72,16 @@ export function PhaserGame({
       scene: [BootScene, PreloadScene, GameScene],
     };
 
+    let disposed = false;
     const game = new Phaser.Game(config);
     gameRef.current = game;
-    if (import.meta.env.DEV) {
-      (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = game;
-    }
+    exposePhaserGameForDiagnostics(game);
 
     // R2: wait for READY, stop any auto-started scenes, then start BootScene once with payload.
-    // Guard against React StrictMode's discarded first mount (`gameRef.current !== game`).
-    game.events.once(Phaser.Core.Events.READY, () => {
-      if (gameRef.current !== game) return;
-      if (import.meta.env.DEV) {
-        (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = game;
-      }
+    // Guard against React StrictMode's discarded first mount (`disposed || gameRef.current !== game`).
+    const onReady = () => {
+      if (disposed || gameRef.current !== game) return;
+      exposePhaserGameForDiagnostics(game);
       readyRef.current = true;
       const initialLevel = latestLevelRef.current;
       lastStartedKeyRef.current = `${initialLevel.id}:${matchKey}`;
@@ -90,7 +91,8 @@ export function PhaserGame({
       if (activeRef.current) {
         game.scene.start('BootScene', { level: initialLevel });
       }
-    });
+    };
+    game.events.once(Phaser.Core.Events.READY, onReady);
 
     const onScoreChanged = (payload: {
       score: number;
@@ -99,7 +101,7 @@ export function PhaserGame({
       combo: number;
       multiplier: number;
     }) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       setStats(payload);
     };
 
@@ -113,27 +115,27 @@ export function PhaserGame({
       totalThreats: number;
       descending: boolean;
     }) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       setWaveInfo(payload);
     };
 
     const onLivesChanged = (payload: { lives: number }) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       setLives(payload.lives);
     };
 
     const onZapperChanged = (payload: { chargePct: number }) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       setZapper(payload.chargePct);
     };
 
     const onPaused = (payload: { paused: boolean }) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       setPaused(payload.paused);
     };
 
     const onEnded = (payload: MatchEndPayload) => {
-      if (!activeRef.current) return;
+      if (disposed || !activeRef.current) return;
       end(payload.won);
       onEndRef.current(payload);
     };
@@ -146,6 +148,8 @@ export function PhaserGame({
     eventBus.on('match:ended', onEnded);
 
     return () => {
+      disposed = true;
+      game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('match:scoreChanged', onScoreChanged);
       eventBus.off('match:waveChanged', onWaveChanged);
       eventBus.off('match:livesChanged', onLivesChanged);
@@ -155,19 +159,7 @@ export function PhaserGame({
       readyRef.current = false;
       const dyingGame = gameRef.current;
       gameRef.current = null;
-      if (dyingGame) {
-        const gl = (dyingGame.renderer as { gl?: WebGLRenderingContext | null } | undefined)?.gl;
-        if (dyingGame.events?.once && Phaser.Core?.Events?.DESTROY) {
-          dyingGame.events.once(Phaser.Core.Events.DESTROY, () => {
-            try {
-              gl?.getExtension('WEBGL_lose_context')?.loseContext();
-            } catch {
-              // ignore
-            }
-          });
-        }
-        dyingGame.destroy(true);
-      }
+      destroyPhaserGameCleanly(dyingGame);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

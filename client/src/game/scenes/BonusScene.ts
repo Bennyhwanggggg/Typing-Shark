@@ -922,8 +922,10 @@ export class BonusScene extends Phaser.Scene {
 
   private handleResize(width: number, height: number): void {
     if (!this.session) return;
-    const safeW = Math.max(640, width);
-    const safeH = Math.max(480, height);
+    const safeW =
+      Number.isFinite(width) && width > 0 ? Math.min(15360, Math.max(640, width)) : 1280;
+    const safeH =
+      Number.isFinite(height) && height > 0 ? Math.min(8640, Math.max(480, height)) : 720;
 
     this.session.updateViewport(safeW, safeH);
     this.reefBgImage?.setDisplaySize?.(safeW, safeH);

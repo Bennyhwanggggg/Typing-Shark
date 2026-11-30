@@ -99,12 +99,17 @@ function resolveBucketMeanLength(
   return fallbackMean;
 }
 
+const MAX_DISPLAY_SECONDS = 359_999.9;
+
 /**
  * Formats an elapsed clear time in seconds as `M:SS.d` (e.g. `0:00.0`, `0:17.4`, `1:05.8`),
- * rounding in integer tenths so `59.96s` rolls cleanly to `1:00.0` (never `0:60.0`).
+ * rounding in integer tenths so `59.96s` rolls cleanly to `1:00.0` (never `0:60.0`),
+ * and clamping extreme finite values so `1e308` never overflows to `Infinity:NaN.NaN`.
  */
 export function formatClearTime(seconds: number): string {
-  const safeSec = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const safeSec = Number.isFinite(seconds)
+    ? Math.min(MAX_DISPLAY_SECONDS, Math.max(0, seconds))
+    : 0;
   const totalTenths = Math.round(safeSec * 10);
   const minutes = Math.floor(totalTenths / 600);
   const remTenths = totalTenths % 600;
@@ -117,7 +122,9 @@ export function formatClearTime(seconds: number): string {
  * Formats an integer par clear-time threshold in seconds as `M:SS` (e.g. `0:23`, `1:06`).
  */
 export function formatParTime(seconds: number): string {
-  const safeSec = Number.isFinite(seconds) ? Math.max(0, Math.round(seconds)) : 0;
+  const safeSec = Number.isFinite(seconds)
+    ? Math.min(359_999, Math.max(0, Math.round(seconds)))
+    : 0;
   const minutes = Math.floor(safeSec / 60);
   const remSeconds = safeSec % 60;
   return `${minutes}:${String(remSeconds).padStart(2, '0')}`;

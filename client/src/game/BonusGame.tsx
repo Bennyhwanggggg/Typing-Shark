@@ -7,6 +7,10 @@ import {
   BONUS_DEFAULT_DURATION_SEC,
 } from './systems/ClamBonus';
 import { eventBus } from './eventBus';
+import {
+  destroyPhaserGameCleanly,
+  exposePhaserGameForDiagnostics,
+} from './phaserLifecycle';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
@@ -86,31 +90,30 @@ export function BonusGame({
       scene: [BonusScene],
     };
 
+    let disposed = false;
     const game = new Phaser.Game(config);
     gameRef.current = game;
-    if (import.meta.env.DEV && typeof window !== 'undefined') {
-      (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
-    }
+    exposePhaserGameForDiagnostics(game);
 
     // R2 guard: wait for READY, stop any auto-started BonusScene, then start cleanly with payload
-    game.events.once(Phaser.Core.Events.READY, () => {
-      if (gameRef.current !== game) return;
-      if (import.meta.env.DEV && typeof window !== 'undefined') {
-        (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
-      }
+    const onReady = () => {
+      if (disposed || gameRef.current !== game) return;
+      exposePhaserGameForDiagnostics(game);
       if (game.scene.isActive('BonusScene')) {
         game.scene.stop('BonusScene');
       }
       game.scene.start('BonusScene', { zoneNumber, seed });
-    });
+    };
+    game.events.once(Phaser.Core.Events.READY, onReady);
 
     const onStateChanged = (next: BonusStageSummary) => {
-      setTelemetry(next);
+      if (!disposed) setTelemetry(next);
     };
     const onPaused = (p: { paused: boolean }) => {
-      setPaused(p.paused);
+      if (!disposed) setPaused(p.paused);
     };
     const onBonusEnded = (finalSummary: BonusStageSummary) => {
+      if (disposed) return;
       setTelemetry(finalSummary);
       onEndRef.current(finalSummary);
     };
@@ -120,24 +123,14 @@ export function BonusGame({
     eventBus.on('bonus:ended', onBonusEnded);
 
     return () => {
+      disposed = true;
+      game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('bonus:stateChanged', onStateChanged);
       eventBus.off('match:paused', onPaused);
       eventBus.off('bonus:ended', onBonusEnded);
       const dyingGame = gameRef.current;
       gameRef.current = null;
-      if (dyingGame) {
-        const gl = (dyingGame.renderer as { gl?: WebGLRenderingContext | null } | undefined)?.gl;
-        if (dyingGame.events?.once && Phaser.Core?.Events?.DESTROY) {
-          dyingGame.events.once(Phaser.Core.Events.DESTROY, () => {
-            try {
-              gl?.getExtension('WEBGL_lose_context')?.loseContext();
-            } catch {
-              // ignore
-            }
-          });
-        }
-        dyingGame.destroy(true);
-      }
+      destroyPhaserGameCleanly(dyingGame);
     };
   }, [zoneNumber, runNonce, seed, setPaused]);
 

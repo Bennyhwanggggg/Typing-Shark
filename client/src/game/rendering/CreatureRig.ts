@@ -468,7 +468,7 @@ export class WordPill {
   }
 
   tick(dtSec: number): void {
-    if (dtSec <= 0) return;
+    if (!Number.isFinite(dtSec) || dtSec <= 0) return;
 
     if (this.popScale > 1.001) {
       this.popScale = 1 + (this.popScale - 1) * Math.exp(-16 * dtSec);
@@ -714,12 +714,14 @@ export class CreatureRig {
    * buoyancy bob, flash decay, and phase-locked horizontal surge.
    */
   tick(rawOrClampedDtSec: number, currentSpeedPxPerSec: number, verticalVelPxPerSec = 0): { dx: number; dy: number } {
-    if (this.frozen || rawOrClampedDtSec <= 0) {
+    if (this.frozen || !Number.isFinite(rawOrClampedDtSec) || rawOrClampedDtSec <= 0) {
       return { dx: 0, dy: 0 };
     }
-    const dtSec = Math.min(Math.max(rawOrClampedDtSec, 0), MAX_DELTA_MS / 1000);
+    const safeSpeed = Number.isFinite(currentSpeedPxPerSec) ? Math.max(0, currentSpeedPxPerSec) : 0;
+    const safeVy = Number.isFinite(verticalVelPxPerSec) ? verticalVelPxPerSec : 0;
+    const dtSec = Math.min(rawOrClampedDtSec, MAX_DELTA_MS / 1000);
 
-    const omega = computeSwimOmega(currentSpeedPxPerSec, this.minSwimHz, this.maxSwimHz);
+    const omega = computeSwimOmega(safeSpeed, this.minSwimHz, this.maxSwimHz);
     this.swimPhase = (this.swimPhase + omega * dtSec) % (TAU * 64);
     this.bobPhase = (this.bobPhase + this.bobOmega * dtSec) % (TAU * 64);
 
@@ -748,7 +750,7 @@ export class CreatureRig {
     }
 
     const { dx, nextKnockbackVel } = computeSurgeDisplacement(
-      currentSpeedPxPerSec,
+      safeSpeed,
       dtSec,
       this.swimPhase,
       this.surgeAmp,
@@ -756,7 +758,7 @@ export class CreatureRig {
       this.locomotionProfile.surgeHarmonic,
     );
     this.knockbackVel = nextKnockbackVel;
-    const dy = verticalVelPxPerSec * dtSec;
+    const dy = safeVy * dtSec;
 
     // Buoyancy bob & gentle hydrodynamic pitch apply ONLY to `this.view`!
     const yBob = this.bobAmp * Math.sin(this.bobPhase);

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Level, LevelSummary } from '../types/dto';
 import { getLevel, getLevels } from '../net/api';
 import { leaderboardService, type LeaderboardEntry } from '../leaderboard';
@@ -71,6 +71,8 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
   const [summaries, setSummaries] = useState<LevelSummary[]>([]);
   const [topRuns, setTopRuns] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
+  const launchingTileRef = useRef(false);
 
   const highestUnlocked = useRunStore((s) => s.highestUnlocked);
   const levelStars = useRunStore((s) => s.levelStars) ?? {};
@@ -81,6 +83,7 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
 
   useEffect(() => {
     let active = true;
+    mountedRef.current = true;
     getLevels()
       .then((items) => {
         if (active) setSummaries(items);
@@ -103,6 +106,7 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
 
     return () => {
       active = false;
+      mountedRef.current = false;
     };
   }, []);
 
@@ -111,15 +115,21 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
     levelNum: number,
     locked: boolean,
   ) => {
-    if (locked) return;
-    setLevelIndex(levelNum);
-    let level: Level;
+    if (locked || launchingTileRef.current) return;
+    launchingTileRef.current = true;
     try {
-      level = await getLevel(summary.id);
-    } catch {
-      level = { ...FALLBACK_LEVEL, id: summary.id, name: summary.name };
+      setLevelIndex(levelNum);
+      let level: Level;
+      try {
+        level = await getLevel(summary.id);
+      } catch {
+        level = { ...FALLBACK_LEVEL, id: summary.id, name: summary.name };
+      }
+      if (!mountedRef.current) return;
+      onPlay(level);
+    } finally {
+      launchingTileRef.current = false;
     }
-    onPlay(level);
   };
 
   const handleNewRun = () => {

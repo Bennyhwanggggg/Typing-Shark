@@ -8,6 +8,10 @@ import type {
 export const LEADERBOARD_STORAGE_KEY = 'typing_shark_leaderboard_v1';
 export const DEFAULT_MAX_STORED_RUNS = 10;
 
+const MAX_SAFE_SCORE = 1_000_000_000;
+const MAX_SAFE_CLEAR_SEC = 359_999.9;
+const MAX_PLAYER_NAME_LENGTH = 64;
+
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -66,20 +70,20 @@ function parseStoredEntry(raw: unknown): LeaderboardEntry | null {
     typeof candidate.clearTimeSec === 'number' &&
     Number.isFinite(candidate.clearTimeSec) &&
     candidate.clearTimeSec >= 0
-      ? Number(candidate.clearTimeSec.toFixed(1))
+      ? Number(Math.min(MAX_SAFE_CLEAR_SEC, candidate.clearTimeSec).toFixed(1))
       : undefined;
 
   const entry: LeaderboardEntry = {
-    runId: candidate.runId,
+    runId: candidate.runId.slice(0, 128),
     playerName:
       typeof candidate.playerName === 'string' && candidate.playerName.trim().length > 0
-        ? candidate.playerName.trim()
+        ? candidate.playerName.trim().slice(0, MAX_PLAYER_NAME_LENGTH)
         : 'Diver',
-    score: Math.max(0, Math.round(candidate.score)),
+    score: Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(candidate.score))),
     accuracy: Math.min(1, Math.max(0, candidate.accuracy)),
     maxLevel: Math.min(30, Math.max(1, Math.round(candidate.maxLevel))),
     defeatedBoss: Boolean(candidate.defeatedBoss),
-    date: candidate.date,
+    date: candidate.date.slice(0, 64),
   };
   if (clearTimeSec !== undefined) {
     entry.clearTimeSec = clearTimeSec;
@@ -88,21 +92,44 @@ function parseStoredEntry(raw: unknown): LeaderboardEntry | null {
 }
 
 function normalizeEntry(input: NewLeaderboardEntry): LeaderboardEntry {
+  const safeScore = Number.isFinite(input.score)
+    ? Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(input.score)))
+    : 0;
+  const safeAccuracy = Number.isFinite(input.accuracy)
+    ? Math.min(1, Math.max(0, input.accuracy))
+    : 0;
+  const safeMaxLevel = Number.isFinite(input.maxLevel)
+    ? Math.min(30, Math.max(1, Math.round(input.maxLevel)))
+    : 1;
+  const safeDate =
+    typeof input.date === 'string' && input.date.trim().length > 0
+      ? input.date.trim().slice(0, 64)
+      : new Date().toISOString();
+
   const entry: LeaderboardEntry = {
-    runId: input.runId && input.runId.trim().length > 0 ? input.runId : createRunId(),
-    playerName: input.playerName?.trim() || 'Diver',
-    score: Math.max(0, Math.round(input.score)),
-    accuracy: Math.min(1, Math.max(0, input.accuracy)),
-    maxLevel: Math.min(30, Math.max(1, Math.round(input.maxLevel))),
+    runId:
+      typeof input.runId === 'string' && input.runId.trim().length > 0
+        ? input.runId.trim().slice(0, 128)
+        : createRunId(),
+    playerName:
+      (typeof input.playerName === 'string' ? input.playerName.trim() : '').slice(
+        0,
+        MAX_PLAYER_NAME_LENGTH,
+      ) || 'Diver',
+    score: safeScore,
+    accuracy: safeAccuracy,
+    maxLevel: safeMaxLevel,
     defeatedBoss: Boolean(input.defeatedBoss),
-    date: input.date ?? new Date().toISOString(),
+    date: safeDate,
   };
   if (
     typeof input.clearTimeSec === 'number' &&
     Number.isFinite(input.clearTimeSec) &&
     input.clearTimeSec >= 0
   ) {
-    entry.clearTimeSec = Number(input.clearTimeSec.toFixed(1));
+    entry.clearTimeSec = Number(
+      Math.min(MAX_SAFE_CLEAR_SEC, input.clearTimeSec).toFixed(1),
+    );
   }
   return entry;
 }
@@ -171,7 +198,9 @@ export class LocalStorageLeaderboardRepository implements LeaderboardRepository 
   }
 
   async listTopRuns(limit: number = this.maxEntries): Promise<LeaderboardEntry[]> {
-    const safeLimit = Math.max(0, Math.floor(limit));
+    const safeLimit = Number.isFinite(limit)
+      ? Math.max(0, Math.floor(limit))
+      : this.maxEntries;
     return this.readAll()
       .slice(0, safeLimit)
       .map((entry) => ({ ...entry }));

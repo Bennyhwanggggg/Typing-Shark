@@ -3,6 +3,23 @@ import { create } from 'zustand';
 export const STARS_STORAGE_KEY = 'typing_shark_stars_v1';
 export const LEGACY_RUN_STORAGE_KEY = 'typing_shark_run_v1';
 
+const MAX_SAFE_SCORE = 1_000_000_000;
+const MAX_SAFE_CLEAR_SEC = 359_999.9;
+
+function resolveRunStorage(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage;
+    }
+  } catch {
+    // Blocked storage (e.g. SecurityError in sandboxed/private contexts) falls back to memory.
+  }
+  return null;
+}
+
 export function generateRunId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -17,10 +34,11 @@ function sanitizeStarsMap(raw: unknown): Record<number, 1 | 2 | 3> {
   }
   const out: Record<number, 1 | 2 | 3> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const lv = Number.parseInt(k, 10);
-    const num = typeof v === 'number' ? Math.round(v) : Number.NaN;
+    if (!/^\d+$/.test(k)) continue;
+    const lv = Number(k);
+    const num = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : Number.NaN;
     if (Number.isInteger(lv) && lv >= 1 && lv <= 30 && num >= 1 && num <= 3) {
-      out[lv] = num as 1 | 2 | 3;
+      out[lv] = Math.max(out[lv] ?? 0, num) as 1 | 2 | 3;
     }
   }
   return out;
@@ -29,7 +47,7 @@ function sanitizeStarsMap(raw: unknown): Record<number, 1 | 2 | 3> {
 /**
  * Backward-compatibly loads persisted `levelStars` (and optional `highestUnlocked`
  * from `typing_shark_run_v1` if present, ignoring obsolete legacy fields such as `bestWpm`)
- * without failing on legacy or malformed JSON.
+ * without failing on legacy, malformed, or blocked storage.
  */
 export function loadPersistedRunMeta(): {
   levelStars: Record<number, 1 | 2 | 3>;
@@ -38,23 +56,31 @@ export function loadPersistedRunMeta(): {
   let stars: Record<number, 1 | 2 | 3> = {};
   let highestUnlocked = 1;
 
-  if (typeof localStorage === 'undefined') {
+  const storage = resolveRunStorage();
+  if (!storage) {
     return { levelStars: stars, highestUnlocked };
   }
 
   try {
-    const legacyRaw = localStorage.getItem(LEGACY_RUN_STORAGE_KEY);
+    const legacyRaw = storage.getItem(LEGACY_RUN_STORAGE_KEY);
     if (legacyRaw) {
       const parsed = JSON.parse(legacyRaw) as {
         state?: { levelStars?: unknown; highestUnlocked?: unknown };
         levelStars?: unknown;
         highestUnlocked?: unknown;
       };
-      const container = parsed?.state && typeof parsed.state === 'object' ? parsed.state : parsed;
-      stars = { ...stars, ...sanitizeStarsMap(container?.levelStars) };
-      const hu = Number(container?.highestUnlocked);
-      if (Number.isInteger(hu) && hu >= 1 && hu <= 30) {
-        highestUnlocked = hu;
+      const container =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed.state && typeof parsed.state === 'object' && !Array.isArray(parsed.state)
+            ? parsed.state
+            : parsed
+          : null;
+      if (container) {
+        stars = { ...stars, ...sanitizeStarsMap(container.levelStars) };
+        const hu = Number(container.highestUnlocked);
+        if (Number.isInteger(hu) && hu >= 1 && hu <= 30) {
+          highestUnlocked = hu;
+        }
       }
     }
   } catch {
@@ -62,11 +88,11 @@ export function loadPersistedRunMeta(): {
   }
 
   try {
-    const starsRaw = localStorage.getItem(STARS_STORAGE_KEY);
+    const starsRaw = storage.getItem(STARS_STORAGE_KEY);
     if (starsRaw) {
       const parsed = JSON.parse(starsRaw) as { levelStars?: unknown } | Record<string, unknown>;
       const source =
-        parsed && typeof parsed === 'object' && 'levelStars' in parsed
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'levelStars' in parsed
           ? (parsed as { levelStars?: unknown }).levelStars
           : parsed;
       const loaded = sanitizeStarsMap(source);
@@ -84,9 +110,10 @@ export function loadPersistedRunMeta(): {
 }
 
 function savePersistedStars(levelStars: Record<number, 1 | 2 | 3>): void {
-  if (typeof localStorage === 'undefined') return;
+  const storage = resolveRunStorage();
+  if (!storage) return;
   try {
-    localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify(levelStars));
+    storage.setItem(STARS_STORAGE_KEY, JSON.stringify(levelStars));
   } catch {
     // Ignore quota/security storage errors
   }
@@ -107,6 +134,7 @@ export interface RunState {
 
   startRun: () => void;                       // resets run stats & mints fresh runId (keeps levelStars)
   resetStars: () => void;                     // clears persisted levelStars (used by tests)
+  hydrateFromStorage: () => void;             // safely reloads persisted levelStars & highestUnlocked
   recordLevelWin: (
     earned: number,
     clearTimeSec: number,
@@ -147,14 +175,23 @@ export const useRunStore = create<RunState>((set, get) => ({
     set((state) => createInitialRunData(state.levelStars, 1)),
 
   resetStars: () => {
-    if (typeof localStorage !== 'undefined') {
+    const storage = resolveRunStorage();
+    if (storage) {
       try {
-        localStorage.removeItem(STARS_STORAGE_KEY);
+        storage.removeItem(STARS_STORAGE_KEY);
       } catch {
         // ignore
       }
     }
     set({ levelStars: {} });
+  },
+
+  hydrateFromStorage: () => {
+    const meta = loadPersistedRunMeta();
+    set({
+      levelStars: { ...meta.levelStars },
+      highestUnlocked: meta.highestUnlocked,
+    });
   },
 
   recordLevelWin: (
@@ -165,11 +202,16 @@ export const useRunStore = create<RunState>((set, get) => ({
     stars: 1 | 2 | 3 = 1,
   ) =>
     set((state) => {
+      const safeEarned = Number.isFinite(earned)
+        ? Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(earned)))
+        : 0;
       const prevBest = state.levelBestScores[state.levelIndex] ?? 0;
-      const nextBest = Math.max(prevBest, earned);
+      const nextBest = Math.max(prevBest, safeEarned);
       const scoreDelta = nextBest - prevBest;
 
-      const safeClearSec = Number.isFinite(clearTimeSec) ? Math.max(0, clearTimeSec) : 0;
+      const safeClearSec = Number.isFinite(clearTimeSec)
+        ? Math.min(MAX_SAFE_CLEAR_SEC, Math.max(0, clearTimeSec))
+        : 0;
       const prevClearTime = state.levelBestClearTimes[state.levelIndex];
       const nextBestClearTime =
         prevClearTime === undefined ? safeClearSec : Math.min(prevClearTime, safeClearSec);
@@ -182,7 +224,8 @@ export const useRunStore = create<RunState>((set, get) => ({
         0,
       );
 
-      const clampedStars = Math.min(3, Math.max(1, Math.round(stars))) as 1 | 2 | 3;
+      const safeStarsInput = Number.isFinite(stars) ? Math.round(stars) : 1;
+      const clampedStars = Math.min(3, Math.max(1, safeStarsInput)) as 1 | 2 | 3;
       const prevStars = state.levelStars[state.levelIndex] ?? 0;
       const nextStars = Math.max(prevStars, clampedStars) as 1 | 2 | 3;
       const nextLevelStars: Record<number, 1 | 2 | 3> = {
@@ -191,8 +234,18 @@ export const useRunStore = create<RunState>((set, get) => ({
       };
       savePersistedStars(nextLevelStars);
 
+      const safeKeystrokes = Number.isFinite(keystrokes)
+        ? Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(keystrokes)))
+        : 0;
+      const safeCorrect = Math.min(
+        safeKeystrokes,
+        Number.isFinite(correctChars)
+          ? Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(correctChars)))
+          : 0,
+      );
+
       return {
-        score: state.score + scoreDelta,
+        score: Math.min(MAX_SAFE_SCORE, state.score + scoreDelta),
         levelBestScores: {
           ...state.levelBestScores,
           [state.levelIndex]: nextBest,
@@ -200,24 +253,31 @@ export const useRunStore = create<RunState>((set, get) => ({
         levelBestClearTimes: nextLevelBestClearTimes,
         totalClearTimeSec,
         levelStars: nextLevelStars,
-        totalCorrectChars: state.totalCorrectChars + correctChars,
-        totalKeystrokes: state.totalKeystrokes + keystrokes,
+        totalCorrectChars: state.totalCorrectChars + safeCorrect,
+        totalKeystrokes: state.totalKeystrokes + safeKeystrokes,
         highestUnlocked: Math.min(30, Math.max(state.highestUnlocked, state.levelIndex + 1)),
       };
     }),
 
-  setLevelIndex: (n: number) => set({ levelIndex: n }),
+  setLevelIndex: (n: number) =>
+    set({
+      levelIndex: Number.isFinite(n) ? Math.min(30, Math.max(1, Math.round(n))) : 1,
+    }),
 
   recordBonusScore: (zoneNumber: number, earned: number) => {
-    const safeZone = Math.max(1, Math.min(6, Math.round(zoneNumber || 1)));
-    const safeEarned = Math.max(0, Math.round(earned || 0));
+    const safeZone = Number.isFinite(zoneNumber)
+      ? Math.max(1, Math.min(6, Math.round(zoneNumber)))
+      : 1;
+    const safeEarned = Number.isFinite(earned)
+      ? Math.min(MAX_SAFE_SCORE, Math.max(0, Math.round(earned)))
+      : 0;
     let delta = 0;
     set((state) => {
       const prevBest = state.bonusBestScores[safeZone] ?? 0;
       const nextBest = Math.max(prevBest, safeEarned);
       delta = nextBest - prevBest;
       return {
-        score: state.score + delta,
+        score: Math.min(MAX_SAFE_SCORE, state.score + delta),
         bonusBestScores: {
           ...state.bonusBestScores,
           [safeZone]: nextBest,
@@ -229,8 +289,9 @@ export const useRunStore = create<RunState>((set, get) => ({
 
   cumulativeAccuracy: () => {
     const { totalCorrectChars, totalKeystrokes } = get();
-    if (totalKeystrokes === 0) return 1;
-    return totalCorrectChars / totalKeystrokes;
+    if (!Number.isFinite(totalKeystrokes) || totalKeystrokes <= 0) return 1;
+    const ratio = totalCorrectChars / totalKeystrokes;
+    return Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 1;
   },
 }));
 

@@ -51,9 +51,10 @@ Merge / push to main (or manual workflow_dispatch)
 | Lint | `yarn lint` | ESLint over `client/src` (`.ts`, `.tsx`) |
 | Type-check | `yarn tsc --noEmit` | Full TypeScript verification |
 | Unit tests | `yarn test` | Vitest suite (catalog invariants, leaderboard, systems, UI) |
+| Deterministic fuzz suites | `yarn test:fuzz` | Seeded Vitest fuzz & property suites (`client/src/fuzz/`: typing/input, simulation/bounds/clock, `localStorage` corruption & quota/SecurityError) |
 | Root build + budget | `yarn build && node scripts/check-bundle-size.mjs dist` | Verifies portable `./` build and `<= 1.6 MB` gzipped chunk cap |
 | Pages build + budget | `VITE_BASE_PATH=/Typing-Shark/ yarn build && node scripts/check-bundle-size.mjs dist` | Verifies `/Typing-Shark/` subpath bundle, `404.html`, and `.nojekyll` |
-| Playwright WebGL E2E | `npx playwright install --with-deps chromium && yarn test:e2e` | Runs all 11 headless WebGL E2E suites including `vite preview` at `/Typing-Shark/` |
+| Playwright WebGL E2E & User Journeys | `npx playwright install --with-deps chromium && yarn test:e2e` | Runs all 15 headless WebGL E2E suites including `/Typing-Shark/` preview, 6 full user journeys, and browser chaos-monkey fuzzing (`user-journeys-and-fuzz.e2e.mjs`) |
 | Upload artifact | `actions/upload-artifact@v4` | Retains `client/dist` for 14 days |
 
 ---
@@ -63,7 +64,7 @@ Merge / push to main (or manual workflow_dispatch)
 **File:** `.github/workflows/deploy-pages.yml`
 **Trigger:** `push` to `main` or manual `workflow_dispatch`.
 
-- **Job 1 (`verify-and-build`):** Runs `lint`, `tsc --noEmit`, `vitest`, `VITE_BASE_PATH=/Typing-Shark/ yarn build`, `check-bundle-size.mjs dist`, and `yarn test:e2e`, then archives `client/dist` via `actions/upload-pages-artifact@v3`.
+- **Job 1 (`verify-and-build`):** Runs `lint`, `tsc --noEmit`, `yarn test`, `yarn test:fuzz`, `VITE_BASE_PATH=/Typing-Shark/ yarn build`, `check-bundle-size.mjs dist`, and `yarn test:e2e`, then archives `client/dist` via `actions/upload-pages-artifact@v3`.
 - **Job 2 (`deploy`, `needs: verify-and-build`):** Runs `actions/configure-pages@v5` and `actions/deploy-pages@v4` against the `github-pages` environment.
 - **Interaction with `update-recent-changes.yml`:** Automated `chore(docs): regenerate recent-changes digest [skip ci]` commits are ignored by both `[skip ci]` and job `if:` guards, and `cancel-in-progress: false` ensures an active Pages deployment is never aborted.
 
