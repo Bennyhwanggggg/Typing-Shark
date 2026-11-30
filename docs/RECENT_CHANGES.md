@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+2c54e27  2026-11-30  Merge pull request #42 from Bennyhwanggggg/cursor/one-command-local-dev-39bf
+dc95aef  2026-11-30  feat(dx,docs): add one-command root dev bootstrapper, DEVELOPMENT.md guide, and repo hygiene guards
 364a8d5  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 1704265  2026-11-30  Merge pull request #41 from Bennyhwanggggg/cursor/fuzz-testing-user-journeys-376e
 b28249c  2026-11-30  fix(fuzz,lifecycle): use multi-listener scene mocks, seed Math.random, and dev-gate __phaserGame
@@ -55,6 +57,4 @@ df5eacc  2026-11-29  fix(mastery,scenes): calibrate L12-30 maxActive par times a
 e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 5161d08  2026-11-29  Merge pull request #38 from Bennyhwanggggg/cursor/clam-pearl-bonus-level-8710
 04a8ada  2026-11-29  feat(bonus): add 30-clam & pearl bonus stage with seabed visuals, SFX, and E2E suite
-d32cb0a  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-30abf28  2026-11-29  Merge pull request #37 from Bennyhwanggggg/cursor/creature-vertical-bounds-7a85
 ```
