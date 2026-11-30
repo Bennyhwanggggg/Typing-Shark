@@ -29,9 +29,12 @@ Full detail + expected output in
 [`.agents/guidelines/VERIFICATION.md`](.agents/guidelines/VERIFICATION.md).
 
 ```bash
-# Static TypeScript frontend (run in client/)
-cd client && yarn lint && yarn tsc --noEmit && yarn test && yarn build \
-  && node scripts/check-bundle-size.mjs dist && yarn test:e2e
+# Quick local dev server from repo root (auto-bootstraps client/ via Yarn 1):
+npm start
+
+# Canonical verification (run in client/, or via root `npm run ...` scripts):
+cd client && yarn lint && yarn tsc --noEmit && yarn test && yarn test:fuzz \
+ && yarn build && node scripts/check-bundle-size.mjs dist && yarn test:e2e
 ```
 
 Green unit tests do **not** prove gameplay works — Phaser renders to `<canvas>`.

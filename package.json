@@ -1,0 +1,30 @@
+{
+  "name": "typing-shark",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Typing Shark Web Edition — root developer launcher delegating to client/",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24",
+    "yarn": ">=1.22.0"
+  },
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "start": "node scripts/run-client.mjs dev",
+    "dev": "node scripts/run-client.mjs dev",
+    "install:client": "node scripts/run-client.mjs install",
+    "postinstall": "node scripts/run-client.mjs install",
+    "build": "node scripts/run-client.mjs build",
+    "build:pages": "node scripts/run-client.mjs build:pages",
+    "check:bundle": "node scripts/run-client.mjs check:bundle",
+    "preview": "node scripts/run-client.mjs preview",
+    "lint": "node scripts/run-client.mjs lint",
+    "typecheck": "node scripts/run-client.mjs typecheck",
+    "test": "node scripts/run-client.mjs test",
+    "test:unit": "node scripts/run-client.mjs test:unit",
+    "test:fuzz": "node scripts/run-client.mjs test:fuzz",
+    "test:watch": "node scripts/run-client.mjs test:watch",
+    "test:e2e": "node scripts/run-client.mjs test:e2e",
+    "test:e2e:journeys": "node scripts/run-client.mjs test:e2e:journeys"
+  }
+}

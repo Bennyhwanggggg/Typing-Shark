@@ -76,6 +76,8 @@ Merge / push to main (or manual workflow_dispatch)
 
 ## 5. Reproducing CI Locally
 
+From `client/` (matching `.github/workflows/frontend-ci.yml`, or via the root `npm run <script>` wrappers in `package.json`):
+
 ```bash
 cd client
 corepack enable
@@ -83,6 +85,7 @@ yarn install --frozen-lockfile
 yarn lint
 yarn tsc --noEmit
 yarn test
+yarn test:fuzz
 yarn build
 node scripts/check-bundle-size.mjs dist
 VITE_BASE_PATH=/Typing-Shark/ yarn build
