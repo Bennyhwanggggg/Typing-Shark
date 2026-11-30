@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { assertFiniteNumber, createSeededRng } from './prng';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertFiniteNumber, createMockEventBus, createSeededRng } from './prng';
 
 vi.mock('phaser', () => {
   class FakeScene {
@@ -128,14 +128,22 @@ const CHAOS_KEY_CORPUS: readonly string[] = [
 
 function makeMockSceneHarness(viewportW = 1280, viewportH = 720) {
   let fakeNow = 1000;
-  let keyHandler: ((ev: KeyboardEvent) => void) | undefined;
-  let shutdownHandler: (() => void) | undefined;
+  const scaleBus = createMockEventBus();
+  const eventsBus = createMockEventBus();
+  const keyboardBus = createMockEventBus();
 
   const scaleState = {
     width: viewportW,
     height: viewportH,
-    on: vi.fn(),
-    off: vi.fn(),
+    on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.on(ev, cb, ctx);
+    }),
+    once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.once(ev, cb, ctx);
+    }),
+    off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.off(ev, cb, ctx);
+    }),
   };
 
   const sceneProps = {
@@ -163,19 +171,26 @@ function makeMockSceneHarness(viewportW = 1280, viewportH = 720) {
     cameras: { main: { shake: vi.fn() } },
     input: {
       keyboard: {
-        on: vi.fn((ev: string, cb: (e: KeyboardEvent) => void, ctx?: unknown) => {
-          if (ev === 'keydown') {
-            keyHandler = ctx ? cb.bind(ctx) : cb;
-          }
+        on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.on(ev, cb, ctx);
         }),
-        off: vi.fn((ev: string) => {
-          if (ev === 'keydown') keyHandler = undefined;
+        once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.once(ev, cb, ctx);
+        }),
+        off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.off(ev, cb, ctx);
         }),
       },
     },
     events: {
-      once: vi.fn((ev: string, cb: () => void) => {
-        if (ev === 'shutdown') shutdownHandler = cb;
+      on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.on(ev, cb, ctx);
+      }),
+      once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.once(ev, cb, ctx);
+      }),
+      off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.off(ev, cb, ctx);
       }),
     },
     textures: {
@@ -421,14 +436,19 @@ function makeMockSceneHarness(viewportW = 1280, viewportH = 720) {
         shiftKey: Boolean(modifiers?.shiftKey),
         preventDefault: vi.fn(),
       } as unknown as KeyboardEvent;
-      keyHandler?.(ev);
+      keyboardBus.emit('keydown', ev);
       return ev;
     },
     fireSameEventInstance(ev: KeyboardEvent) {
-      keyHandler?.(ev);
+      keyboardBus.emit('keydown', ev);
+    },
+    resize(w: number, h: number) {
+      if (Number.isFinite(w) && w > 0) scaleState.width = w;
+      if (Number.isFinite(h) && h > 0) scaleState.height = h;
+      scaleBus.emit('resize', { width: w, height: h });
     },
     shutdown() {
-      shutdownHandler?.();
+      eventsBus.emit('shutdown');
     },
   };
 }
@@ -457,6 +477,14 @@ function assertTypingSystemInvariants(
 }
 
 describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzzer', () => {
+  beforeEach(() => {
+    const mathRng = createSeededRng(0x71f0e9d2);
+    vi.spyOn(Math, 'random').mockImplementation(() => mathRng.nextFloat());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('maintains strict prefix-lock, proximity-order, and numeric invariants across 8,000+ seeded chaos keystrokes on TypingSystem + ScoringSystem + ZapperSystem', () => {
     const wordPool = [
       'a',

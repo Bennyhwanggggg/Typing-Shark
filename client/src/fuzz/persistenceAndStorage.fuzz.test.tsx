@@ -144,6 +144,8 @@ const CORRUPTED_STORAGE_PAYLOADS: readonly string[] = [
 
 describe('Deterministic Fuzz Suite 3 — Persistence, Corrupted localStorage & Quota/Security Errors', () => {
   beforeEach(() => {
+    const mathRng = createSeededRng(0x9a8b7c6d);
+    vi.spyOn(Math, 'random').mockImplementation(() => mathRng.nextFloat());
     window.localStorage.clear();
     useRunStore.getState().resetStars();
     useRunStore.getState().startRun();

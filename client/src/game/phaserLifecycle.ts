@@ -11,13 +11,13 @@ interface InternalWebGLRenderer {
 }
 
 export function exposePhaserGameForDiagnostics(game: Phaser.Game): void {
-  if (typeof window !== 'undefined') {
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
     (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
   }
 }
 
 export function clearExposedPhaserGame(game: Phaser.Game | null): void {
-  if (!game || typeof window === 'undefined') return;
+  if (!import.meta.env.DEV || !game || typeof window === 'undefined') return;
   const win = window as unknown as { __phaserGame?: Phaser.Game };
   if (win.__phaserGame === game) {
     delete win.__phaserGame;

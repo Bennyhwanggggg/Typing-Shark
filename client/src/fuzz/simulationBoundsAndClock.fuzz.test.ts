@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import { describe, expect, it, vi } from 'vitest';
-import { assertFiniteNumber, createSeededRng } from './prng';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertFiniteNumber, createMockEventBus, createSeededRng } from './prng';
 
 vi.mock('phaser', () => {
   class FakeScene {
@@ -77,16 +77,22 @@ const FUZZ_VIEWPORTS: ReadonlyArray<readonly [number, number]> = [
 
 function createSimSceneHarness(initialW = 1280, initialH = 720) {
   let fakeNow = 500;
-  let resizeCb: ((gs: { width: number; height: number }) => void) | undefined;
-  let shutdownCb: (() => void) | undefined;
+  const scaleBus = createMockEventBus();
+  const eventsBus = createMockEventBus();
+  const keyboardBus = createMockEventBus();
 
   const scaleState = {
     width: initialW,
     height: initialH,
-    on: vi.fn((ev: string, cb: (gs: { width: number; height: number }) => void) => {
-      if (ev === 'resize') resizeCb = cb;
+    on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.on(ev, cb, ctx);
     }),
-    off: vi.fn(),
+    once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.once(ev, cb, ctx);
+    }),
+    off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+      scaleBus.off(ev, cb, ctx);
+    }),
   };
 
   const sceneProps = {
@@ -107,10 +113,28 @@ function createSimSceneHarness(initialW = 1280, initialH = 720) {
     },
     anims: { pauseAll: vi.fn(), resumeAll: vi.fn() },
     cameras: { main: { shake: vi.fn() } },
-    input: { keyboard: { on: vi.fn(), off: vi.fn() } },
+    input: {
+      keyboard: {
+        on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.on(ev, cb, ctx);
+        }),
+        once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.once(ev, cb, ctx);
+        }),
+        off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+          keyboardBus.off(ev, cb, ctx);
+        }),
+      },
+    },
     events: {
-      once: vi.fn((ev: string, cb: () => void) => {
-        if (ev === 'shutdown') shutdownCb = cb;
+      on: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.on(ev, cb, ctx);
+      }),
+      once: vi.fn((ev: string, cb: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.once(ev, cb, ctx);
+      }),
+      off: vi.fn((ev: string, cb?: (...args: never[]) => void, ctx?: unknown) => {
+        eventsBus.off(ev, cb, ctx);
       }),
     },
     textures: {
@@ -349,15 +373,23 @@ function createSimSceneHarness(initialW = 1280, initialH = 720) {
     resize(w: number, h: number) {
       if (Number.isFinite(w) && w > 0) scaleState.width = w;
       if (Number.isFinite(h) && h > 0) scaleState.height = h;
-      resizeCb?.({ width: w, height: h });
+      scaleBus.emit('resize', { width: w, height: h });
     },
     shutdown() {
-      shutdownCb?.();
+      eventsBus.emit('shutdown');
     },
   };
 }
 
 describe('Deterministic Fuzz Suite 2 — Simulation, Bounds, Viewport & Clock Fuzzer', () => {
+  beforeEach(() => {
+    const mathRng = createSeededRng(0x51a2b3c4);
+    vi.spyOn(Math, 'random').mockImplementation(() => mathRng.nextFloat());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('fuzzes all 30 campaign levels across hostile dt values (0, negative, NaN, 0.001ms, 500ms, 60_000ms) and rapid 320x480..3840x2160 mid-wave resizes', () => {
     const rng = createSeededRng(31415926);
     const allLevels = levelCatalog.findAll();
@@ -473,7 +505,21 @@ describe('Deterministic Fuzz Suite 2 — Simulation, Bounds, Viewport & Clock Fu
       expect(e.x).toBeLessThanOrEqual(388);
     }
     expect(spawnedOn4K[0].x).toBeLessThanOrEqual(320);
+
+    // Regression check: triggering a diver bite registers CombatFx's own
+    // `scene.events.once('shutdown', ...)` listener; `shutdown()` MUST still invoke
+    // BOTH `CombatFx`'s listener AND `GameScene`'s listener so 0 enemies or FX leak!
+    if (gameScene.getEnemiesForTest().length >= 2) {
+      const biter = gameScene.getEnemiesForTest()[0];
+      biter.visual.x = 90;
+      biter.x = 90;
+      gameScene.update(gHarness.stepClock(20), 20);
+      expect(gameScene.getActiveCombatFxCountsForTest().total).toBeGreaterThanOrEqual(1);
+      expect(gameScene.getEnemiesForTest().length).toBeGreaterThanOrEqual(1);
+    }
     gHarness.shutdown();
+    expect(gameScene.getEnemiesForTest()).toHaveLength(0);
+    expect(gameScene.getActiveCombatFxCountsForTest().total).toBe(0);
 
     // 2. BossScene clock + viewport fuzzing (320x480 .. 3840x2160 + NaN/negative/60s dt)
     const bossScene = new BossScene();

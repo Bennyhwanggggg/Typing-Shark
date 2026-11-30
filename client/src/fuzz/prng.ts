@@ -62,3 +62,68 @@ export function assertFiniteNumber(value: unknown, label: string): asserts value
     throw new Error(`Expected finite number for ${label}, got ${String(value)}`);
   }
 }
+
+type AnyListener = (...args: never[]) => void;
+
+interface ListenerEntry {
+  readonly fn: AnyListener;
+  readonly ctx: unknown;
+  readonly once: boolean;
+}
+
+/**
+ * Multi-listener EventEmitter for mock Phaser `scene.events`, `scene.scale`,
+ * and `scene.input.keyboard` so subsystems registering additional listeners
+ * (e.g. `CombatFx` calling `scene.events.once('shutdown', ...)`) never overwrite
+ * scene-level `SHUTDOWN` or `RESIZE` handlers.
+ */
+export function createMockEventBus() {
+  const map = new Map<string, ListenerEntry[]>();
+
+  const add = (ev: string, fn: AnyListener, ctx: unknown, once: boolean) => {
+    if (typeof fn !== 'function') return;
+    const list = map.get(ev) ?? [];
+    list.push({ fn, ctx, once });
+    map.set(ev, list);
+  };
+
+  const off = (ev: string, fn?: AnyListener, ctx?: unknown) => {
+    if (!fn) {
+      map.delete(ev);
+      return;
+    }
+    const list = map.get(ev);
+    if (!list) return;
+    const remaining = list.filter(
+      (entry) => !(entry.fn === fn && (ctx === undefined || entry.ctx === ctx)),
+    );
+    if (remaining.length > 0) {
+      map.set(ev, remaining);
+    } else {
+      map.delete(ev);
+    }
+  };
+
+  const emit = (ev: string, ...args: unknown[]) => {
+    const list = map.get(ev);
+    if (!list || list.length === 0) return;
+    const snapshot = [...list];
+    const kept = list.filter((entry) => !entry.once);
+    if (kept.length > 0) {
+      map.set(ev, kept);
+    } else {
+      map.delete(ev);
+    }
+    for (const entry of snapshot) {
+      (entry.fn as (...a: unknown[]) => void).apply(entry.ctx, args);
+    }
+  };
+
+  return {
+    on: (ev: string, fn: AnyListener, ctx?: unknown) => add(ev, fn, ctx, false),
+    once: (ev: string, fn: AnyListener, ctx?: unknown) => add(ev, fn, ctx, true),
+    off,
+    emit,
+    listenerCount: (ev: string) => map.get(ev)?.length ?? 0,
+  };
+}
