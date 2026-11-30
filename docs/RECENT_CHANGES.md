@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0044-fuzz-testing-and-user-journeys`](../change_log/0044-fuzz-testing-and-user-journeys/change_summary.md) — 0044 — Comprehensive Deterministic Fuzz Suites, Full WebGL User Journeys & Edge-Case Hardening
 - [`0043-mandatory-single-char-clam-bonus`](../change_log/0043-mandatory-single-char-clam-bonus/change_summary.md) — 0043 — Mandatory Zone-End Single-Character Clam & Pearl Bonus Rules
 - [`0042-species-accurate-swim-animations`](../change_log/0042-species-accurate-swim-animations/change_summary.md) — 0042 — Species-Accurate Multi-Frame Sprite Sheets & Marine Locomotion
 - [`0041-clear-time-and-precision-stars`](../change_log/0041-clear-time-and-precision-stars/change_summary.md) — 0041 — Clear-Time + Precision 1–3 Star Mastery & WPM Removal
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
 - [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
 - [`0025-deploy-ready-config`](../change_log/0025-deploy-ready-config/change_summary.md) — 0025 — Deploy-ready config (Vercel + Cloud Run)
-- [`0024-deployment-plan`](../change_log/0024-deployment-plan/change_summary.md) — 0024 — Deployment plan (Vercel + Google Cloud Run)
 
 ## Git commits (last 20)
 
@@ -37,6 +37,10 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+1704265  2026-11-30  Merge pull request #41 from Bennyhwanggggg/cursor/fuzz-testing-user-journeys-376e
+b28249c  2026-11-30  fix(fuzz,lifecycle): use multi-listener scene mocks, seed Math.random, and dev-gate __phaserGame
+183894e  2026-11-30  test(fuzz,e2e): add deterministic fuzz suites, WebGL user journeys & edge-case fixes
+a8c84ad  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 5fee896  2026-11-30  Merge pull request #40 from Bennyhwanggggg/cursor/clam-bonus-rules-update-0bff
 48e000a  2026-11-30  perf(bonus,rendering): guard StrictMode Phaser READY race and use compact diver atlas in BonusScene
 1ec8492  2026-11-30  feat(bonus): enforce mandatory zone-end clam bonus, single-letter clams, and zero empty points
@@ -53,8 +57,4 @@ e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 d32cb0a  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 30abf28  2026-11-29  Merge pull request #37 from Bennyhwanggggg/cursor/creature-vertical-bounds-7a85
 fba1f38  2026-11-29  fix(gameplay): enforce HUD-safe vertical playable bounds across all creatures and Boss helpers
-d5a3b5b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-1576f09  2026-11-29  Merge pull request #35 from Bennyhwanggggg/cursor/github-pages-cicd-pipeline-dd29
-99a0ec9  2026-11-29  fix(audio,e2e): eliminate Web Audio mute quantum race and unify browser launcher
-ad6b02b  2026-11-29  fix(e2e): stabilize headless WebGL Chromium flags and 2-vCPU CI concurrency
 ```
