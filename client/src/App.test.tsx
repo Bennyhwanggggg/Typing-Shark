@@ -63,6 +63,52 @@ vi.mock('./game/BossGame', () => ({
   ),
 }));
 
+vi.mock('./game/BonusGame', () => ({
+  BonusGame: ({
+    zoneNumber,
+    onEnd,
+  }: {
+    zoneNumber: number;
+    onEnd: (s: {
+      zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
+      zoneName: string;
+      totalClams: number;
+      clamsOpened: number;
+      totalPearls: number;
+      pearlsFound: number;
+      shellPoints: number;
+      pearlBonusPoints: number;
+      totalBonusPoints: number;
+      durationSec: number;
+      remainingSec: number;
+      endReason: 'all_opened';
+    }) => void;
+  }) => (
+    <div data-testid="bonus-game-active" data-zone={zoneNumber}>
+      <button
+        onClick={() =>
+          onEnd({
+            zoneNumber: zoneNumber as 1 | 2 | 3 | 4 | 5 | 6,
+            zoneName: 'Hadal Trench',
+            totalClams: 24,
+            clamsOpened: 24,
+            totalPearls: 6,
+            pearlsFound: 6,
+            shellPoints: 0,
+            pearlBonusPoints: 900,
+            totalBonusPoints: 900,
+            durationSec: 30,
+            remainingSec: 5.0,
+            endReason: 'all_opened',
+          })
+        }
+      >
+        Trigger Bonus Complete
+      </button>
+    </div>
+  ),
+}));
+
 afterEach(async () => {
   cleanup();
   await leaderboardService.clear();
@@ -96,6 +142,8 @@ describe('<App /> smoke render', () => {
       expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
     );
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('menu-bonus-stage')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /bonus/i })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /high scores/i })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
@@ -252,7 +300,7 @@ describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run l
     expect(afterRun2.map((r) => r.score)).toEqual([1100, 500]);
   });
 
-  it('transitions from Level 30 WinScreen -> BossGame -> Boss Champion with ★★★ Boss Mastery and Clear Time', async () => {
+  it('transitions from Level 30 WinScreen -> Zone 6 Bonus -> BossGame -> Boss Champion with ★★★ Boss Mastery and Clear Time', async () => {
     const { App } = await import('./App');
     for (let lv = 1; lv < 30; lv++) {
       useRunStore.getState().setLevelIndex(lv);
@@ -274,7 +322,14 @@ describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run l
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/you pass level 30/i),
     );
-    const descendBtn = screen.getByRole('button', { name: /descend to ocean floor/i });
+    await userEvent.click(screen.getByTestId('win-zone6-bonus-btn'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('bonus-game-active')).toHaveAttribute('data-zone', '6'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /trigger bonus complete/i }));
+
+    const descendBtn = await screen.findByRole('button', { name: /descend to ocean floor/i });
     await userEvent.click(descendBtn);
 
     await waitFor(() =>

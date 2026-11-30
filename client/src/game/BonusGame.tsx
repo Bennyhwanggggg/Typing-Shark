@@ -88,7 +88,7 @@ export function BonusGame({
 
     const game = new Phaser.Game(config);
     gameRef.current = game;
-    if (typeof window !== 'undefined') {
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
     }
 

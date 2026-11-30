@@ -2,12 +2,12 @@
  * BonusScene — Phaser 3 Clam & Pearl Bonus Stage.
  *
  * Gameplay & Visual Highlights:
- * - Spawns exact 30 HiDPI clam shells nestled across 5 sunlit-to-abyssal sandy reef terraces,
- *   with 5..7 hidden glowing pearls shuffled fairly across all 30 shells.
- * - Uses `TypingSystem` multi-word prefix matching & candidate narrowing with stationary
- *   high-contrast `WordPill` labels and instant synchronous reveal of queued closed clams.
- * - Zero HP damage pure speed-reward stage: brisk countdown timer (`30s` default) ending
- *   early with a reef-wide celebration if all 30/30 clams are opened!
+ * - Spawns exact 24 HiDPI clam shells (`4 rows x 6 cols`) nestled across 4 sandy reef terraces,
+ *   with 5..7 hidden glowing pearls shuffled fairly across all 24 shells.
+ * - Assigns a distinct single lowercase character (`a`–`z`) to each clam so pressing that
+ *   character key unambiguously opens that exact clam in one keystroke.
+ * - Empty clams award `0` points (with zero `+pts` score popups); only pearl clams award
+ *   `+150` points with a golden `+150 PEARL!` popup, radiant pearl orb, and F-Lydian chime.
  * - Respects R1 (`-1` clock sentinel / clamped frame deltas), R3 (registered `clam_*` keys),
  *   R5 (`WeakSet<object>` duplicate keydown guard), and R6 (`WordPill` empty-text visibility).
  */
@@ -36,6 +36,7 @@ import {
   type OceanZoneIndex,
 } from '../rendering/UnderwaterBackdrop';
 import {
+  BONUS_GRID_ROWS,
   CLAM_PILL_FONT_PX,
   CLAM_PILL_OFFSET_Y_PX,
   ClamBonusSession,
@@ -129,7 +130,7 @@ export class BonusScene extends Phaser.Scene {
 
   init(data?: BonusSceneInitData): void {
     const winOverride =
-      typeof window !== 'undefined'
+      import.meta.env.DEV && typeof window !== 'undefined'
         ? (
             window as unknown as {
               __TYPING_SHARK_TEST_BONUS__?: Partial<BonusSceneInitData>;
@@ -186,7 +187,7 @@ export class BonusScene extends Phaser.Scene {
     const shutdownEv = Phaser.Scenes?.Events?.SHUTDOWN ?? 'shutdown';
     this.events?.once?.(shutdownEv, () => this.cleanupScene());
 
-    // Emit initial telemetry snapshot so BonusHUD renders 0/30 & 0/totalPearls immediately
+    // Emit initial telemetry snapshot so BonusHUD renders 0/24 & 0/totalPearls immediately
     eventBus.emit('bonus:stateChanged', this.session.getSummary());
   }
 
@@ -237,7 +238,7 @@ export class BonusScene extends Phaser.Scene {
     }
   }
 
-  // ── Input & Prefix Matching ────────────────────────────────────────────────
+  // ── Input & Single-Key Clam Opening ────────────────────────────────────────
 
   public onKey(ev: KeyboardEvent): void {
     if (!ev || typeof ev !== 'object') return;
@@ -309,7 +310,7 @@ export class BonusScene extends Phaser.Scene {
 
         if (res.allOpened) {
           this.showStageEndBanner(
-            '✨ ALL 30 CLAMS OPENED! PERFECT REEF SWEEP! ✨',
+            `✨ ALL ${this.session.clams.length} CLAMS OPENED! PERFECT REEF SWEEP! ✨`,
             '#5ffbf1',
           );
         }
@@ -382,15 +383,15 @@ export class BonusScene extends Phaser.Scene {
       }
 
       this.spawnBubbleBurst(clam.x, clam.y - 6, hasPearl ? 7 : 4);
-      if (hasPearl) {
+      if (hasPearl && pointsEarned > 0) {
         this.spawnPearlSparkleBurst(clam.x, clam.y - 6, 10);
+        this.spawnScorePopup(
+          clam.x,
+          clam.y - 22,
+          `+${pointsEarned} PEARL!`,
+          true,
+        );
       }
-      this.spawnScorePopup(
-        clam.x,
-        clam.y - 22,
-        hasPearl ? `+${pointsEarned} PEARL!` : `+${pointsEarned}`,
-        hasPearl,
-      );
     }
 
     if (newlyActivatedClamId !== null) {
@@ -468,7 +469,6 @@ export class BonusScene extends Phaser.Scene {
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
 
-    // Brighter lagoon-meets-sandy-reef water column so all 30 seabed clams pop warmly
     const topWater = lerpRgbColor(stops[0], 0x22d3ee, 0.38);
     const midWater = lerpRgbColor(stops[1], 0x0284c7, 0.34);
     const reefSlope = lerpRgbColor(stops[2], 0x0e7490, 0.35);
@@ -495,10 +495,11 @@ export class BonusScene extends Phaser.Scene {
     if (!g) return;
     g.clear();
 
-    // 5 terraced sandy coral shelves aligned beneath each row of 6 clams
-    const rowYs = [0, 1, 2, 3, 4].map((r) => {
+    const rowYs = Array.from({ length: BONUS_GRID_ROWS }, (_, r) => {
       const rowClam = this.session.clams.find((c) => c.row === r);
-      return rowClam ? rowClam.y : Math.round(height * (0.26 + r * 0.16));
+      return rowClam
+        ? rowClam.y
+        : Math.round(height * (0.28 + r * (0.6 / Math.max(1, BONUS_GRID_ROWS - 1))));
     });
 
     const sandColors = [0xd97706, 0xb45309, 0x92400e, 0x78350f, 0x451a03];
@@ -506,8 +507,9 @@ export class BonusScene extends Phaser.Scene {
 
     for (let r = 0; r < rowYs.length; r++) {
       const shelfY = rowYs[r] - 8;
-      const sandFill = lerpRgbColor(sandColors[r], 0x0f4c5c, 0.42 + r * 0.06);
-      const crestStroke = lerpRgbColor(crestColors[r], 0x67e8f9, 0.25 + r * 0.08);
+      const colorIdx = Math.min(r, sandColors.length - 1);
+      const sandFill = lerpRgbColor(sandColors[colorIdx], 0x0f4c5c, 0.42 + r * 0.07);
+      const crestStroke = lerpRgbColor(crestColors[colorIdx], 0x67e8f9, 0.25 + r * 0.08);
 
       g.fillStyle(sandFill, 0.62);
       g.beginPath();
@@ -538,7 +540,6 @@ export class BonusScene extends Phaser.Scene {
       g.strokePath();
     }
 
-    // Decorative coral outcrops & sea stars along left/right reef margins (outside clam columns)
     const coralSpots = [
       { x: 34, y: height * 0.42, c: 0xf472b6 },
       { x: width - 36, y: height * 0.38, c: 0xfb923c },
@@ -565,7 +566,6 @@ export class BonusScene extends Phaser.Scene {
     const height = this.scale?.height || 720;
     const t = Math.max(0, this.elapsedSceneSec);
 
-    // Shimmering lagoon sunbeams filtering down onto the pearl bed
     const rayCount = 6;
     for (let i = 0; i < rayCount; i++) {
       const ox = width * (0.12 + (i / (rayCount - 1)) * 0.76);
@@ -581,7 +581,6 @@ export class BonusScene extends Phaser.Scene {
       g.fillPath();
     }
 
-    // Gentle swaying kelp fronds on far left & right reef walls
     const stalks = [
       { x: 20, y: height - 8, h: 135, phase: 0.3 },
       { x: width - 22, y: height - 8, h: 145, phase: 1.9 },
@@ -624,7 +623,7 @@ export class BonusScene extends Phaser.Scene {
         .text(
           width / 2,
           104,
-          'Type clam words fast! Hidden pearls award +150 extra bonus points!',
+          'Press any clam letter to open it — hidden pearls award +150 pts (empty shells = 0 pts)!',
           {
             fontSize: '13px',
             fontFamily:
@@ -810,19 +809,16 @@ export class BonusScene extends Phaser.Scene {
           actor.openingActive = false;
         }
       } else if (actor.state.status !== 'opened' && actor.closedShell) {
-        // Subtle living bivalve breathing on the sandy reef
         const breathe =
           1 + 0.022 * Math.sin(t * 2.1 + actor.state.id * 0.73);
         actor.closedShell.setScale?.(invScale, invScale * breathe);
       } else if (actor.state.status === 'opened' && actor.state.hasPearl) {
-        // Shimmering iridescent pearl aura pulse once revealed
         const pulse = 0.88 + 0.16 * Math.sin(t * 4.2 + actor.state.id);
         actor.pearlHalo?.setScale?.(pulse);
         actor.pearlHalo?.setAlpha?.(0.22 + 0.12 * Math.sin(t * 3.4 + actor.state.id));
       }
     }
 
-    // Step rising bubbles & pearl sparkles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.elapsedSec += dtSec;
@@ -839,7 +835,6 @@ export class BonusScene extends Phaser.Scene {
       p.sprite.setAlpha?.(Math.max(0, 1 - k * k));
     }
 
-    // Step floating +points popups
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.elapsedSec += dtSec;
@@ -1009,6 +1004,7 @@ export class BonusScene extends Phaser.Scene {
       paused: this.session.isPaused(),
       typedPrefix: this.session.typing.typedPrefix,
       matchedIds: [...this.session.typing.matchedIds],
+      activePopups: this.popups.map((p) => String(p.text.text ?? '')),
       clams,
     };
   }

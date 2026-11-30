@@ -259,7 +259,7 @@ async function run() {
       `Level 15 (${level15Stats.avgLuminance.toFixed(1)}) must be substantially brighter than Level 28 (${level28Stats.avgLuminance.toFixed(1)})`,
     );
 
-    // ── 4. Level 30 Win -> "DESCENDING TO THE OCEAN FLOOR..." -> Boss Seabed ─
+    // ── 4. Level 30 Win -> Zone 6 Bonus -> "DESCENDING TO THE OCEAN FLOOR..." -> Boss Seabed ─
     await page.getByRole('button', { name: /quit/i }).click();
     await page.getByTitle('Surface Shallows 1').waitFor({ state: 'visible' });
 
@@ -289,6 +289,34 @@ async function run() {
       return s.getEnemiesForTest()[0].word;
     });
     await typeWordOnCanvas(page, lv30Word);
+
+    const zone6BonusBtn = page.getByTestId('win-zone6-bonus-btn');
+    await zone6BonusBtn.waitFor({ state: 'visible' });
+    await zone6BonusBtn.click();
+
+    await page.waitForFunction(
+      () => {
+        const g = window.__phaserGame;
+        return Boolean(g?.scene?.isActive('BonusScene'));
+      },
+      { timeout: 10000 },
+    );
+
+    const zone6Letters = await page.evaluate(() => {
+      const bs = window.__phaserGame.scene.getScene('BonusScene');
+      return bs.getBonusSnapshotForTest().clams.map((c) => c.word);
+    });
+    for (const ch of zone6Letters) {
+      await page.keyboard.press(ch);
+    }
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      let t = g.loop.now || performance.now();
+      for (let i = 0; i < 45; i++) {
+        t += 25;
+        g.loop.step(t);
+      }
+    });
 
     const descendBtn = page.getByRole('button', { name: /descend to ocean floor/i });
     await descendBtn.waitFor({ state: 'visible' });

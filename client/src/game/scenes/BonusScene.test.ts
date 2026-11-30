@@ -5,8 +5,8 @@ vi.mock('phaser', () => {
     const obj: Record<string, unknown> = {
       x: 0,
       y: 0,
-      width: 60,
-      height: 28,
+      width: 40,
+      height: 33,
       visible: true,
       alpha: 1,
       scaleX: 1,
@@ -52,7 +52,7 @@ vi.mock('phaser', () => {
       }),
       setText: vi.fn((s: string) => {
         obj.text = s;
-        obj.width = s.length * 11.4;
+        obj.width = s.length * 12.6;
         return obj;
       }),
       setColor: vi.fn(() => obj),
@@ -100,7 +100,7 @@ vi.mock('phaser', () => {
         makeMockDisplayObj({ x, y, width: r * 2, height: r * 2 }),
       ),
       text: vi.fn((x: number, y: number, str: string) =>
-        makeMockDisplayObj({ x, y, text: str, width: str.length * 11.4 }),
+        makeMockDisplayObj({ x, y, text: str, width: str.length * 12.6 }),
       ),
       container: vi.fn((x: number, y: number, list: unknown[] = []) =>
         makeMockDisplayObj({
@@ -145,7 +145,11 @@ import {
   CLAM_OPEN_ANIM_DURATION_SEC,
   evaluateClamOpenPose,
 } from '../rendering/ClamSprites';
-import type { BonusStageSummary } from '../systems/ClamBonus';
+import {
+  BONUS_CLAM_COUNT,
+  CLAM_PEARL_POINTS,
+  type BonusStageSummary,
+} from '../systems/ClamBonus';
 import { BonusScene } from './BonusScene';
 
 describe('ClamSprites — hinged opening pose & registered texture keys', () => {
@@ -172,53 +176,61 @@ describe('ClamSprites — hinged opening pose & registered texture keys', () => 
   });
 });
 
-describe('BonusScene — 30 clams, R5 keydown dedup, SFX, pause & completion', () => {
+describe('BonusScene — 24 single-letter clams, R5 keydown dedup, 0 empty pts & pearl popups', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('opens clams via real KeyboardEvents, deduplicates replayed events (R5), and emits clam_open + pearl_found SFX', () => {
+  it('opens empty clams with 0 pts and NO +pts popup, and opens pearl clams with +150 PEARL! popup & SFX', () => {
     const sfxEvents: string[] = [];
     const onSfx = (p: { sfx: string }) => sfxEvents.push(p.sfx);
     eventBus.on('audio:sfx', onSfx);
 
     try {
       const scene = new BonusScene();
-      scene.init({ zoneNumber: 2, seed: 2026, maxActiveWords: 12 });
+      scene.init({ zoneNumber: 2, seed: 2026 });
       scene.create();
 
       const snap0 = scene.getBonusSnapshotForTest();
-      expect(snap0.totalClams).toBe(30);
+      expect(snap0.totalClams).toBe(BONUS_CLAM_COUNT);
       expect(snap0.totalPearls).toBeGreaterThanOrEqual(5);
       expect(snap0.totalPearls).toBeLessThanOrEqual(7);
-      expect(snap0.clams.filter((c) => c.pillVisible)).toHaveLength(12);
-
-      // Find an active pearl clam (or open until we hit a pearl clam)
-      let openedPearl = false;
-      for (let round = 0; round < 20 && !openedPearl; round++) {
-        const snap = scene.getBonusSnapshotForTest();
-        const activeClams = snap.clams.filter((c) => c.status === 'active');
-        const target = activeClams.find((c) => c.hasPearl) ?? activeClams[0];
-
-        for (let i = 0; i < target.word.length; i++) {
-          const ev = { key: target.word[i] } as KeyboardEvent;
-          // Replay the exact same KeyboardEvent object twice to verify R5 WeakSet guard
-          scene.onKey(ev);
-          scene.onKey(ev);
-        }
-
-        if (target.hasPearl) {
-          openedPearl = true;
-        }
+      expect(snap0.clams.filter((c) => c.pillVisible)).toHaveLength(BONUS_CLAM_COUNT);
+      expect(new Set(snap0.clams.map((c) => c.word)).size).toBe(BONUS_CLAM_COUNT);
+      for (const c of snap0.clams) {
+        expect(c.word).toMatch(/^[a-z]$/);
       }
 
-      expect(openedPearl).toBe(true);
-      expect(sfxEvents).toContain('clam_open');
-      expect(sfxEvents).toContain('pearl_found');
+      // 1. Open an empty clam in one keystroke (replaying exact KeyboardEvent twice for R5 check)
+      const emptyTarget = snap0.clams.find((c) => c.status === 'active' && !c.hasPearl)!;
+      const emptyEv = { key: emptyTarget.word } as KeyboardEvent;
+      scene.onKey(emptyEv);
+      scene.onKey(emptyEv);
 
-      const snapAfter = scene.getBonusSnapshotForTest();
-      expect(snapAfter.pearlsFound).toBeGreaterThanOrEqual(1);
-      expect(snapAfter.totalBonusPoints).toBeGreaterThanOrEqual(175);
+      const snapAfterEmpty = scene.getBonusSnapshotForTest();
+      expect(snapAfterEmpty.clamsOpened).toBe(1);
+      expect(snapAfterEmpty.pearlsFound).toBe(0);
+      expect(snapAfterEmpty.shellPoints).toBe(0);
+      expect(snapAfterEmpty.totalBonusPoints).toBe(0);
+      expect(snapAfterEmpty.activePopups).toEqual([]);
+      expect(sfxEvents).toEqual(['clam_open']);
+
+      // 2. Open a pearl clam in one keystroke -> +150 pts + "+150 PEARL!" popup + pearl_found SFX
+      const pearlTarget = snapAfterEmpty.clams.find(
+        (c) => c.status === 'active' && c.hasPearl,
+      )!;
+      const pearlEv = { key: pearlTarget.word } as KeyboardEvent;
+      scene.onKey(pearlEv);
+      scene.onKey(pearlEv);
+
+      const snapAfterPearl = scene.getBonusSnapshotForTest();
+      expect(snapAfterPearl.clamsOpened).toBe(2);
+      expect(snapAfterPearl.pearlsFound).toBe(1);
+      expect(snapAfterPearl.shellPoints).toBe(0);
+      expect(snapAfterPearl.pearlBonusPoints).toBe(CLAM_PEARL_POINTS);
+      expect(snapAfterPearl.totalBonusPoints).toBe(CLAM_PEARL_POINTS);
+      expect(snapAfterPearl.activePopups).toEqual([`+${CLAM_PEARL_POINTS} PEARL!`]);
+      expect(sfxEvents).toEqual(['clam_open', 'clam_open', 'pearl_found']);
     } finally {
       eventBus.off('audio:sfx', onSfx);
     }
@@ -236,14 +248,12 @@ describe('BonusScene — 30 clams, R5 keydown dedup, SFX, pause & completion', (
       scene.init({ zoneNumber: 1, seed: 88, durationSec: 5 });
       scene.create();
 
-      // Pause via Escape -> advancing update frames must NOT consume remainingSec
       scene.onKey({ key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
       expect(scene.getBonusSnapshotForTest().paused).toBe(true);
       scene.update(100, 50);
       scene.update(150, 50);
       expect(scene.getBonusSnapshotForTest().remainingSec).toBe(5);
 
-      // Unpause via Escape and step past 5s + hold beat (note MAX_DELTA_MS clamps per-frame delta to 50ms)
       scene.onKey({ key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
       expect(scene.getBonusSnapshotForTest().paused).toBe(false);
 

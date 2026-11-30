@@ -73,6 +73,10 @@ export interface LevelSummary {
 
 export type BonusEndReason = 'in_progress' | 'all_opened' | 'timeout';
 
+export type BonusContinuation =
+  | { kind: 'next_level'; levelNumber: number }
+  | { kind: 'final_boss' };
+
 export interface BonusStageSummary {
   zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
   zoneName: string;

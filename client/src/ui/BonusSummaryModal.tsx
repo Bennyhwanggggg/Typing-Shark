@@ -1,37 +1,32 @@
 import { useEffect } from 'react';
-import type { BonusStageSummary } from '../types/dto';
+import type { BonusContinuation, BonusStageSummary } from '../types/dto';
 
 export interface BonusSummaryModalProps {
   summary: BonusStageSummary;
   runTotalScore: number;
-  nextLevelNumber: number | null;
-  onContinueCampaign?: () => void;
-  onReplayBonus?: () => void;
+  continuation: BonusContinuation;
+  onContinueCampaign: () => void;
   onMenu: () => void;
 }
 
 export function BonusSummaryModal({
   summary,
   runTotalScore,
-  nextLevelNumber,
+  continuation,
   onContinueCampaign,
-  onReplayBonus,
   onMenu,
 }: BonusSummaryModalProps) {
   const isPerfectSweep = summary.clamsOpened >= summary.totalClams;
   const heading = isPerfectSweep
-    ? '🦪✨ Perfect 30/30 Clam Sweep!'
+    ? `🦪✨ Perfect ${summary.totalClams}/${summary.totalClams} Clam Sweep!`
     : '🦪 Clam & Pearl Bonus Complete!';
+  const isBossNext = continuation.kind === 'final_boss';
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (nextLevelNumber !== null && onContinueCampaign) {
-          onContinueCampaign();
-        } else if (onReplayBonus) {
-          onReplayBonus();
-        }
+        onContinueCampaign();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         onMenu();
@@ -39,7 +34,7 @@ export function BonusSummaryModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [nextLevelNumber, onContinueCampaign, onReplayBonus, onMenu]);
+  }, [onContinueCampaign, onMenu]);
 
   return (
     <div
@@ -108,7 +103,7 @@ export function BonusSummaryModal({
           >
             {isPerfectSweep
               ? `Opened every shell with ${summary.remainingSec.toFixed(1)}s to spare!`
-              : 'Every pearl discovered adds extra treasure points to your run.'}
+              : 'Only hidden pearls award points — empty shells grant 0 pts.'}
           </p>
         </div>
 
@@ -142,7 +137,7 @@ export function BonusSummaryModal({
               {summary.clamsOpened} / {summary.totalClams}
             </div>
             <div style={{ fontSize: '0.74rem', color: '#7dd3fc' }}>
-              +{summary.shellPoints} shell pts
+              Empty clams: 0 pts
             </div>
           </div>
 
@@ -169,7 +164,7 @@ export function BonusSummaryModal({
               {summary.pearlsFound} / {summary.totalPearls}
             </div>
             <div style={{ fontSize: '0.74rem', color: '#f9a8d4' }}>
-              +{summary.pearlBonusPoints} pearl bonus
+              +{summary.pearlBonusPoints} pearl pts
             </div>
           </div>
 
@@ -227,35 +222,20 @@ export function BonusSummaryModal({
             marginTop: '0.2rem',
           }}
         >
-          {nextLevelNumber !== null && onContinueCampaign ? (
-            <button
-              type="button"
-              data-testid="bonus-continue-btn"
-              onClick={onContinueCampaign}
-              style={{
-                fontWeight: 'bold',
-                background: '#0e7490',
-                borderColor: '#67e8f9',
-              }}
-            >
-              Continue to Level {nextLevelNumber}
-            </button>
-          ) : (
-            onReplayBonus && (
-              <button
-                type="button"
-                data-testid="bonus-replay-btn"
-                onClick={onReplayBonus}
-                style={{
-                  fontWeight: 'bold',
-                  background: '#0e7490',
-                  borderColor: '#67e8f9',
-                }}
-              >
-                Play Bonus Again
-              </button>
-            )
-          )}
+          <button
+            type="button"
+            data-testid="bonus-continue-btn"
+            onClick={onContinueCampaign}
+            style={{
+              fontWeight: 'bold',
+              background: isBossNext ? '#9a3412' : '#0e7490',
+              borderColor: isBossNext ? '#fb923c' : '#67e8f9',
+            }}
+          >
+            {isBossNext
+              ? 'Descend to Ocean Floor (Final Boss)'
+              : `Continue to Level ${continuation.levelNumber}`}
+          </button>
 
           <button
             type="button"
