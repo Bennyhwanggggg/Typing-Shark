@@ -299,7 +299,8 @@ async function run() {
         const g = window.__phaserGame;
         return Boolean(g?.scene?.isActive('BonusScene'));
       },
-      { timeout: 10000 },
+      undefined,
+      { timeout: 15000 },
     );
 
     const zone6Letters = await page.evaluate(() => {

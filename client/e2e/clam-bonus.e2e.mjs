@@ -185,7 +185,8 @@ async function run() {
         const s = g?.scene?.getScene('GameScene');
         return Boolean(g?.scene?.isActive('GameScene') && s?.getEnemiesForTest()?.length >= 1);
       },
-      { timeout: 10000 },
+      undefined,
+      { timeout: 15000 },
     );
 
     const lv5Word = await page.evaluate(
@@ -194,7 +195,7 @@ async function run() {
     await typeWord(page, lv5Word);
 
     // WinScreen on Level 5 has Next Level + Zone Cleared hint, and ZERO skip-bonus buttons
-    await page.getByTestId('win-bonus-milestone-hint').waitFor({ state: 'visible', timeout: 6000 });
+    await page.getByTestId('win-bonus-milestone-hint').waitFor({ state: 'visible', timeout: 8000 });
     assert.equal(
       await page.getByRole('button', { name: /skip/i }).count(),
       0,
@@ -207,7 +208,8 @@ async function run() {
         const g = window.__phaserGame;
         return Boolean(g?.scene?.isActive('BonusScene'));
       },
-      { timeout: 10000 },
+      undefined,
+      { timeout: 15000 },
     );
 
     await stepPhaserFrames(page, 8, 16.67);
@@ -409,8 +411,9 @@ async function run() {
     assert.match(await continueBtn.innerText(), /Continue to Level 6/i);
     await continueBtn.click();
 
-    await page.getByTestId('dive-transition').waitFor({ state: 'visible', timeout: 6000 });
-    await page.keyboard.press('Enter');
+    const diveOverlay = page.getByTestId('dive-transition');
+    await diveOverlay.waitFor({ state: 'visible', timeout: 8000 });
+    await diveOverlay.click();
 
     await page.waitForFunction(
       () => {
@@ -418,7 +421,8 @@ async function run() {
         const s = g?.scene?.getScene('GameScene');
         return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-6');
       },
-      { timeout: 8000 },
+      undefined,
+      { timeout: 20000 },
     );
 
     const bankedRunScore = await page.evaluate(async () => {

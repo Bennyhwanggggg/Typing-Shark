@@ -75,7 +75,12 @@ export function PhaserGame({
     }
 
     // R2: wait for READY, stop any auto-started scenes, then start BootScene once with payload.
+    // Guard against React StrictMode's discarded first mount (`gameRef.current !== game`).
     game.events.once(Phaser.Core.Events.READY, () => {
+      if (gameRef.current !== game) return;
+      if (import.meta.env.DEV) {
+        (window as unknown as { __phaserGame: Phaser.Game }).__phaserGame = game;
+      }
       readyRef.current = true;
       const initialLevel = latestLevelRef.current;
       lastStartedKeyRef.current = `${initialLevel.id}:${matchKey}`;
@@ -148,8 +153,21 @@ export function PhaserGame({
       eventBus.off('match:paused', onPaused);
       eventBus.off('match:ended', onEnded);
       readyRef.current = false;
-      gameRef.current?.destroy(true);
+      const dyingGame = gameRef.current;
       gameRef.current = null;
+      if (dyingGame) {
+        const gl = (dyingGame.renderer as { gl?: WebGLRenderingContext | null } | undefined)?.gl;
+        if (dyingGame.events?.once && Phaser.Core?.Events?.DESTROY) {
+          dyingGame.events.once(Phaser.Core.Events.DESTROY, () => {
+            try {
+              gl?.getExtension('WEBGL_lose_context')?.loseContext();
+            } catch {
+              // ignore
+            }
+          });
+        }
+        dyingGame.destroy(true);
+      }
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -14,7 +14,7 @@
 
 import Phaser from 'phaser';
 import { eventBus, type AudioSfxName } from '../eventBus';
-import { ensureCreatureAtlas } from '../rendering/AtlasBuilder';
+import { ensureDiverAndFxAtlas } from '../rendering/AtlasBuilder';
 import { DiverRig } from '../rendering/CombatFx';
 import {
   WordPill,
@@ -158,7 +158,7 @@ export class BonusScene extends Phaser.Scene {
     const width = this.scale?.width || 1280;
     const height = this.scale?.height || 720;
 
-    ensureCreatureAtlas(this);
+    ensureDiverAndFxAtlas(this);
     this.texturesReady = ensureClamTextures(this);
 
     const opts: ClamBonusOptions = {
