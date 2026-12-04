@@ -10,6 +10,8 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0047-laser-energy-and-enter-pause`](../change_log/0047-laser-energy-and-enter-pause/change_summary.md) — 0047 — Reliable laser controls and Enter pause
+- [`0046-visible-pause-controls`](../change_log/0046-visible-pause-controls/change_summary.md) — 0046 — Visible pause and resume controls
 - [`0045-one-command-local-dev-onboarding`](../change_log/0045-one-command-local-dev-onboarding/change_summary.md) — 0045 — One-Command Root Local Dev Bootstrap, Developer Guide & Repo Hygiene
 - [`0044-fuzz-testing-and-user-journeys`](../change_log/0044-fuzz-testing-and-user-journeys/change_summary.md) — 0044 — Comprehensive Deterministic Fuzz Suites, Full WebGL User Journeys & Edge-Case Hardening
 - [`0043-mandatory-single-char-clam-bonus`](../change_log/0043-mandatory-single-char-clam-bonus/change_summary.md) — 0043 — Mandatory Zone-End Single-Character Clam & Pearl Bonus Rules
@@ -28,8 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
 - [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
 - [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
-- [`0027-static-typescript-catalog-and-leaderboard`](../change_log/0027-static-typescript-catalog-and-leaderboard/change_summary.md) — 0027 — Migrate 30-level catalog to static TypeScript, add localStorage leaderboard, and retire Spring Boot backend
-- [`0026-multi-word-prefix-matching`](../change_log/0026-multi-word-prefix-matching/change_summary.md) — 0026 — Multi-word prefix matching
 
 ## Git commits (last 20)
 
@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+d83f584  2026-12-04  fix: preserve laser energy and add Enter pause controls
+13750ae  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 2c54e27  2026-11-30  Merge pull request #42 from Bennyhwanggggg/cursor/one-command-local-dev-39bf
 dc95aef  2026-11-30  feat(dx,docs): add one-command root dev bootstrapper, DEVELOPMENT.md guide, and repo hygiene guards
 364a8d5  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
@@ -55,6 +57,4 @@ c81dab8  2026-11-29  Merge pull request #36 from Bennyhwanggggg/cursor/clear-tim
 df5eacc  2026-11-29  fix(mastery,scenes): calibrate L12-30 maxActive par times and harden battle clocks against hidden-tab jumps
 8768e87  2026-11-29  feat(mastery,ui): replace WPM with calibrated Clear-Time + Precision 1-3 Star system
 e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-5161d08  2026-11-29  Merge pull request #38 from Bennyhwanggggg/cursor/clam-pearl-bonus-level-8710
-04a8ada  2026-11-29  feat(bonus): add 30-clam & pearl bonus stage with seabed visuals, SFX, and E2E suite
 ```
