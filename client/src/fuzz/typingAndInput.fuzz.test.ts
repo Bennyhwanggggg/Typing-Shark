@@ -84,7 +84,7 @@ const CHAOS_KEY_CORPUS: readonly string[] = [
   '9',
   // Control & navigation keys
   'Backspace',
-  'Escape',
+  'Enter',
   'Enter',
   'Tab',
   'Shift',
@@ -712,7 +712,7 @@ describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzze
     }
 
     // Blast a continuous 750-keystroke burst mixing valid completions, rapid target switches,
-    // emoji/IME/punctuation, Escape pause toggles, Backspace, Tab, and Space zapper!
+    // emoji/IME/punctuation, Enter pause toggles, Backspace, Tab, and Space zapper!
     for (let k = 0; k < 750; k++) {
       if (k % 15 === 0) {
         now = harness.advanceClock(25);
@@ -731,7 +731,7 @@ describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzze
 
       // Ensure we unpause periodically so active simulation also gets fuzzed
       if (scene.isPausedForTest() && rng.chance(0.5)) {
-        harness.fireKey('Escape');
+        harness.fireKey('Enter');
       }
 
       const curPrefix = scene.getTypedPrefixForTest();
@@ -762,15 +762,15 @@ describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzze
     Object.assign(bossScene, harness.sceneProps);
     bossScene.create();
 
-    // Blast random keys during intro (before Enter skip)
+    // Blast random keys during intro (before Space skip)
     for (let i = 0; i < 60; i++) {
-      const k = rng.pick(CHAOS_KEY_CORPUS.filter((c) => c !== 'Enter' && c !== 'Escape'));
+      const k = rng.pick(CHAOS_KEY_CORPUS.filter((c) => c !== ' ' && c !== 'Enter'));
       harness.fireKey(k);
     }
     expect(bossScene.getPhaseForTest()).toBe('intro');
 
-    // Skip intro via Enter
-    harness.fireKey('Enter');
+    // Skip intro via Space
+    harness.fireKey(' ');
     expect(bossScene.getPhaseForTest()).toBe('battle');
 
     let now = harness.advanceClock(16.67);
@@ -799,7 +799,7 @@ describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzze
         bossScene.update(now, 30);
       }
       if (bossScene.isPausedForTest() && rng.chance(0.6)) {
-        harness.fireKey('Escape');
+        harness.fireKey('Enter');
       }
 
       const targets = bossScene.getUnifiedTargets();
@@ -849,7 +849,7 @@ describe('Deterministic Fuzz Suite 1 — Typing, Target Lock & Chaos Input Fuzze
       for (let step = 0; step < 260; step++) {
         const snapBefore = bonusScene.getBonusSnapshotForTest();
         if (snapBefore.paused && rng.chance(0.6)) {
-          harness.fireKey('Escape');
+          harness.fireKey('Enter');
         }
 
         const activeClams = snapBefore.clams.filter((c) => c.status === 'active');

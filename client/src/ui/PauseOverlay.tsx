@@ -1,3 +1,4 @@
+import { PauseButton } from './PauseButton';
 import { useMatchStore } from '../state/matchStore';
 
 /**
@@ -12,9 +13,11 @@ export function PauseOverlay() {
   return (
     <div
       style={{
-        position: 'absolute',
+        position: 'fixed',
         inset: 0,
         display: 'flex',
+        flexDirection: 'column',
+        gap: '1.5rem',
         alignItems: 'center',
         justifyContent: 'center',
         background: 'rgba(0, 0, 0, 0.55)',
@@ -31,8 +34,9 @@ export function PauseOverlay() {
           margin: 0,
         }}
       >
-        Paused — press Esc to resume
+        Paused — press Enter to resume
       </p>
+      <PauseButton />
     </div>
   );
 }

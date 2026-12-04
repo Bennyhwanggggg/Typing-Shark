@@ -5,7 +5,7 @@
  * - Stationary `WordPill` integer Y & fixed-left-anchor X invariance across keystrokes
  * - Hard 50 ms `dt` clamping under a synthetic 250 ms hitch (zero teleport)
  * - Bounded frame-to-frame PNG pixel diff across consecutive 16.67 ms ticks
- * - `Escape` pause phase invariance across tweens, time, backdrop, diver, and rigs
+ * - `Enter` pause phase invariance across tweens, time, backdrop, diver, and rigs
  * - Distinct rendered ocean palettes across Zones 1, 3, 5 + 3-tick X-ray zap strobe
  *
  * Works seamlessly against both mocked `/api/levels` AND the pure static
@@ -271,8 +271,8 @@ async function run() {
       `250ms hitch teleported ${hitchCheck.movedPx.toFixed(2)}px > capped ${hitchCheck.maxAllowed.toFixed(2)}px`,
     );
 
-    // 4. Verify Escape pause phase invariance
-    await page.keyboard.press('Escape');
+    // 4. Verify HUD pause / overlay resume and pause phase invariance
+    await page.getByRole('button', { name: 'Pause game', exact: true }).click();
     const pausedSnapA = await page.evaluate(() => {
       const s = window.__phaserGame.scene.getScene('GameScene');
       const e = s.getEnemiesForTest()[0];
@@ -299,7 +299,7 @@ async function run() {
     assert.equal(pausedSnapB.phase, pausedSnapA.phase, 'Swim phase must freeze while paused');
     assert.equal(pausedSnapB.x, pausedSnapA.x, 'Enemy X must freeze while paused');
     assert.equal(pausedSnapB.backdropTime, pausedSnapA.backdropTime, 'Backdrop must freeze while paused');
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Resume game', exact: true }).last().click();
 
     // 5. Verify vibrant ocean zone palette transitions (Zone 1 -> Zone 3 -> Zone 5) & X-ray zap
     const zone1Shot = await page.screenshot({ type: 'png' });

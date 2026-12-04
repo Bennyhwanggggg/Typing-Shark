@@ -2,12 +2,12 @@
  * Playwright real-canvas WebGL E2E suite for the Colossal Megalodon Boss Overhaul:
  *   1. Cinematic 2.9s Boss Intro (`'intro'` -> `'battle'`, distant giant shark
  *      silhouette pass, `"MEGALODON — APEX OF THE TRENCH"` surge, zero premature spawns)
- *   2. Instant `Enter` intro skip
+ *   2. Instant `Space` intro skip
  *   3. Colossal `400 × 200 px` Megalodon WebGL 16-slice `Rope` render (`>= 3.5x` diver)
  *      + 12-segment Boss HP HUD bar + bold `21px` WordPills
  *   4. Helper sea creature zaps (`piranha` pack clear, `electric_jellyfish` `-1` bonus
  *      Boss HP overload + `0.8s` threat stun, 2-word `hammerhead` `[● ○]` -> `[✓ ●]`)
- *   5. Word-torpedo deflection damage, `Escape` pause invariance, and Boss defeat -> `'champion'`!
+ *   5. Word-torpedo deflection damage, `Enter` pause invariance, and Boss defeat -> `'champion'`!
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -194,8 +194,8 @@ async function run() {
 
       await openBossEncounter(page, baseUrl);
 
-      // 1. Skip intro immediately via Enter and wait for first 21px torpedo!
-      await page.keyboard.press('Enter');
+      // 1. Skip intro immediately via Space and wait for first 21px torpedo!
+      await page.keyboard.press('Space');
       await page.evaluate(() => {
         const g = window.__phaserGame;
         const s = g?.scene?.getScene('BossScene');
@@ -322,9 +322,9 @@ async function run() {
       assert.equal(postJelly.shocked, true, 'Surviving helper must be stunned/slowed for 0.8s');
       assert.match(postJelly.banner, /JELLYFISH OVERLOAD! -1 BOSS HP/);
 
-      // 5. Verify Escape pause freezes BossScene & shows PauseOverlay
-      await page.keyboard.press('Escape');
-      await page.getByText(/Paused — press Esc to resume/i).waitFor({ state: 'visible', timeout: 3000 });
+      // 5. Verify Enter pause freezes BossScene & shows PauseOverlay
+      await page.keyboard.press('Enter');
+      await page.getByText(/Paused — press Enter to resume/i).waitFor({ state: 'visible', timeout: 3000 });
       const pauseSnap1 = await page.evaluate(() => {
         const s = window.__phaserGame.scene.getScene('BossScene');
         return {
@@ -345,7 +345,7 @@ async function run() {
       });
       assert.equal(pauseSnap2.bossSwimPhase, pauseSnap1.bossSwimPhase);
       assert.equal(pauseSnap2.helperX, pauseSnap1.helperX);
-      await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
 
       // 6. Phase 3 Final Stand (HP = 1): crack 2-word Hammerhead, then finish Megalodon -> CHAMPION!
       const finalSetup = await page.evaluate(() => {
@@ -436,7 +436,7 @@ async function run() {
     }
 
     console.log(
-      'PASS e2e/boss-intro-helpers.e2e.mjs — Colossal 400px Megalodon intro, Enter skip, 21px pills, helper zaps, Jellyfish -1 HP overload, Escape pause & Champion victory verified on WebGL canvas',
+      'PASS e2e/boss-intro-helpers.e2e.mjs — Colossal 400px Megalodon intro, Space skip, 21px pills, helper zaps, Jellyfish -1 HP overload, Enter pause & Champion victory verified on WebGL canvas',
     );
   } finally {
     await browser.close();

@@ -52,6 +52,8 @@ export type GameEvents = {
   };
   'match:livesChanged': { lives: number };
   'match:zapperChanged': { chargePct: number };
+  'match:zapperRequested': undefined;
+  'match:pauseRequested': undefined;
   'match:paused': { paused: boolean };
   'match:ended': {
     won: boolean;

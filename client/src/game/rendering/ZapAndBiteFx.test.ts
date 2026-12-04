@@ -442,7 +442,7 @@ describe('Zap Skeleton Vibrate-Shrink-Vanish & Creature Bite + Wounded Diver FX'
     }
     expect(sawVibration).toBe(true);
 
-    // 4. Pause invariance on Escape: stepping scene.update while paused does NOT advance shrink
+    // 4. Pause invariance on Enter: stepping scene.update while paused does NOT advance shrink
     const scaleBeforePause = (shark.visual as unknown as { scaleX: number }).scaleX;
     scene.togglePause();
     scene.update(5500, 50);

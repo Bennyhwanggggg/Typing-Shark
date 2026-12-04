@@ -439,7 +439,7 @@ async function run() {
         { timeout: 10000 },
       );
 
-      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
 
       const bossAudit = await page.evaluate(() => {
         const g = window.__phaserGame;

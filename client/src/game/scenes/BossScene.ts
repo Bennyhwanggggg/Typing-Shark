@@ -7,7 +7,7 @@
  *    abyssal battle-scar fissures & predator eye glare.
  * 2. Crisp, bold `21px` stationary `WordPill` labels on all word-torpedoes and
  *    helper sea creatures.
- * 3. Exciting `2.9s` cinematic intro (`phase === 'intro'`, skippable via `Enter`):
+ * 3. Exciting `2.9s` cinematic intro (`phase === 'intro'`, skippable via `Space`):
  *    - `0.0s–1.0s`: Diver swims in on left, trench water darkens & trembles, and a
  *      giant `520 px` abyssal shark silhouette sweeps left-to-right across the deep
  *      background kicking up rising bubble curtains.
@@ -833,7 +833,12 @@ export class BossScene extends Phaser.Scene {
 
     this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
+    const onPauseRequested = () => {
+      if (!this.gameEnded) this.togglePause();
+    };
+    eventBus.on('match:pauseRequested', onPauseRequested);
     this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
+      eventBus.off('match:pauseRequested', onPauseRequested);
       this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
       this.cleanupAllSceneObjects();
@@ -948,7 +953,7 @@ export class BossScene extends Phaser.Scene {
       this.introSubtitleText.setVisible?.(false);
 
       this.introSkipHintText = this.add
-        .text(0, 74, '[Press ENTER to skip]', {
+        .text(0, 74, '[Press SPACE to skip]', {
           fontSize: '12px',
           fontFamily: monoFont,
           color: '#94A3B8',
@@ -1012,7 +1017,7 @@ export class BossScene extends Phaser.Scene {
     this.nextHelperAt = 1250;
   }
 
-  /** @testOnly — skips intro programmatically (same path as pressing Enter). */
+  /** @testOnly — skips intro programmatically (same path as pressing Space). */
   public skipIntro(): void {
     if (this.phase === 'intro' && !this.gameEnded && !this.paused) {
       this.enterBattlePhase();
@@ -1763,14 +1768,16 @@ export class BossScene extends Phaser.Scene {
     this.seenKeyEvents.add(event);
     if (event.ctrlKey || event.altKey || event.metaKey) return;
 
-    if (event.key === 'Escape') {
+    if (event.key === 'Enter') {
+      event.preventDefault?.();
+      if (event.repeat) return;
       this.togglePause();
       return;
     }
     if (this.paused) return;
 
     if (this.phase === 'intro') {
-      if (event.key === 'Enter') {
+      if (event.key === ' ') {
         event.preventDefault?.();
         this.enterBattlePhase();
       }

@@ -236,7 +236,7 @@ describe('BonusScene — 24 single-letter clams, R5 keydown dedup, 0 empty pts &
     }
   });
 
-  it('halts timer on Escape pause and dispatches bonus:ended on timer expiry', () => {
+  it('halts timer on Enter pause and dispatches bonus:ended on timer expiry', () => {
     let endedSummary: BonusStageSummary | null = null;
     const onEnded = (s: BonusStageSummary) => {
       endedSummary = s;
@@ -248,13 +248,13 @@ describe('BonusScene — 24 single-letter clams, R5 keydown dedup, 0 empty pts &
       scene.init({ zoneNumber: 1, seed: 88, durationSec: 5 });
       scene.create();
 
-      scene.onKey({ key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
+      scene.onKey({ key: 'Enter', preventDefault: vi.fn() } as unknown as KeyboardEvent);
       expect(scene.getBonusSnapshotForTest().paused).toBe(true);
       scene.update(100, 50);
       scene.update(150, 50);
       expect(scene.getBonusSnapshotForTest().remainingSec).toBe(5);
 
-      scene.onKey({ key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent);
+      scene.onKey({ key: 'Enter', preventDefault: vi.fn() } as unknown as KeyboardEvent);
       expect(scene.getBonusSnapshotForTest().paused).toBe(false);
 
       for (let frame = 0; frame < 130; frame++) {

@@ -175,6 +175,32 @@ describe('GameScene — multi-word prefix highlight synchronization', () => {
     expect(e3.highlightedLength).toBe(0);
   });
 
+  it('preserves full energy on an empty screen and suppresses Space browser actions', () => {
+    const scene = setupGameScene([]);
+    setZapperCharge(scene, 100);
+    const space = key(' ');
+    sendKey(scene, space);
+    expect(space.preventDefault).toHaveBeenCalled();
+    expect(scene.getZapperChargeForTest()).toBe(100);
+  });
+
+  it('ignores held Space and Enter, pauses on Enter, and preserves energy while paused', () => {
+    const scene = setupGameScene([makeFakeEnemy(1, 'shark', 240)]);
+    setZapperCharge(scene, 100);
+    sendKey(scene, { ...key(' '), repeat: true });
+    expect(scene.getZapperChargeForTest()).toBe(100);
+    sendKey(scene, key('Enter'));
+    expect(scene.isPausedForTest()).toBe(true);
+    sendKey(scene, { ...key('Enter'), repeat: true });
+    expect(scene.isPausedForTest()).toBe(true);
+    sendKey(scene, key(' '));
+    expect(scene.getZapperChargeForTest()).toBe(100);
+    sendKey(scene, key('Enter'));
+    sendKey(scene, key(' '));
+    expect(scene.getZapperChargeForTest()).toBe(0);
+    expect(scene.getEnemiesForTest()).toHaveLength(0);
+  });
+
   it('Shark Zapper discharge at 100% clears typedPrefix and zaps all enemies', () => {
     const e1 = makeFakeEnemy(1, 'shark', 240);
     const e2 = makeFakeEnemy(2, 'shell', 300);

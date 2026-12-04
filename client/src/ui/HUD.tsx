@@ -1,3 +1,5 @@
+import { eventBus } from '../game/eventBus';
+import { PauseButton } from './PauseButton';
 import { formatClearTime } from '../catalog/starTargets';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
@@ -16,6 +18,7 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
   const lives = useMatchStore((s) => s.lives);
   const combo = useMatchStore((s) => s.combo);
   const multiplier = useMatchStore((s) => s.multiplier);
+  const paused = useMatchStore((s) => s.paused);
   const zapperPct = useMatchStore((s) => s.zapperPct);
   const storeFishProcessed = useMatchStore((s) => s.fishProcessed);
   const waveIndex = useMatchStore((s) => s.waveIndex);
@@ -97,10 +100,24 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
         {hearts || '💀'}
       </span>
 
-      <span className={`hud-pill hud-zapper${zapperReady ? ' hud-zapper-ready' : ''}`}>
-        <span className="hud-zapper-icon" aria-hidden="true">
-          ⚡
-        </span>
+      <span
+        className={`hud-pill hud-zapper${zapperReady ? ' hud-zapper-ready' : ''}`}
+        title={zapperReady ? 'Fire laser: Space or click' : 'Type creature words to charge the laser'}
+        onClick={() => {
+          if (zapperReady && !paused) eventBus.emit('match:zapperRequested', undefined);
+        }}
+      >
+        <button
+          type="button"
+          className="hud-zapper-fire"
+          aria-label={zapperReady ? 'Fire laser (Space)' : `Laser charging: ${Math.round(clampedZapper)}%`}
+          aria-disabled={!zapperReady || paused}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => e.currentTarget.blur()}
+        >
+          <span className="hud-zapper-icon" aria-hidden="true">⚡</span>
+        </button>
         <span
           className="hud-zapper-track"
           role="progressbar"
@@ -140,6 +157,8 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
       >
         {muted ? '🔇 Muted' : '🔊 Sound On'}
       </button>
+
+      <PauseButton />
 
       <button
         type="button"

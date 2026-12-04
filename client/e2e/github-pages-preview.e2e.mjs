@@ -12,7 +12,7 @@
  *      `404.html` SPA fallback matching `index.html`, and `.nojekyll`.
  *   3. Serving that build via real `vite preview` at `/Typing-Shark/` boots the
  *      30-level Menu and live WebGL Phaser `<canvas>` + `.hud` (`Surface Shallows 1`,
- *      `Wave 1/4`, `Escape` pause/resume), renders multi-tone underwater + creature
+ *      `Wave 1/4`, `Enter` pause/resume), renders multi-tone underwater + creature
  *      pixels on `<canvas>`, and records `0` failed network requests, `0` HTTP >= 400
  *      responses, `0` `/api` or `/ws` calls, and `0` runtime errors.
  */
@@ -244,10 +244,10 @@ async function main() {
       `Expected rich rendered WebGL scene (>=15 color buckets), got ${sampledBuckets.size}`,
     );
 
-    // Verify Escape pause overlay mounts & resumes cleanly on production build
-    await page.keyboard.press('Escape');
+    // Verify Enter pause overlay mounts & resumes cleanly on production build
+    await page.keyboard.press('Enter');
     await page.getByText(/paused/i).first().waitFor({ state: 'visible', timeout: 5000 });
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
 
     assert.equal(backendRequests.length, 0, `Expected 0 /api or /ws calls, got: ${backendRequests.join('; ')}`);
     assert.equal(failedRequests.length, 0, `Expected 0 failed network requests, got: ${failedRequests.join('; ')}`);

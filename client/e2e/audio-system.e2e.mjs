@@ -6,7 +6,7 @@
  *   2. HUD Mute focus safety (`Space` after clicking HUD Mute never re-toggles the button),
  *   3. Web Audio gesture unlock + active node scheduling during Adventure gameplay
  *      (ambience, ascending typing match pings, miss buzz, Backspace tick, harpoon word zap),
- *   4. Clean silence on `Escape` Pause and `Quit to menu`, and
+ *   4. Clean silence on `Enter` Pause and `Quit to menu`, and
  *   5. Boss Battle Music active step scheduling, torpedo launch/deflect/impact SFX,
  *      phase tempo escalation (`HP > 8` -> `5..8` -> `<= 4`), and clean stop on Quit.
  */
@@ -212,8 +212,8 @@ async function run() {
     assert.equal(state.diag.muted, false);
     assert.ok(state.diag.masterGainValue > 0);
 
-    // 4. Escape Pause -> clean silence (zero new scheduled nodes while paused)
-    await page.keyboard.press('Escape');
+    // 4. Enter Pause -> clean silence (zero new scheduled nodes while paused)
+    await page.keyboard.press('Enter');
     await page.getByText(/Paused/i).waitFor({ state: 'visible' });
     state = await readAudioDiag(page);
     assert.equal(state.diag.paused, true);
@@ -227,7 +227,7 @@ async function run() {
     );
 
     // Resume then Quit to Menu -> ambience stops cleanly
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(50);
     await page.getByRole('button', { name: /Quit to menu/i }).click();
     await page.getByTestId('menu-mute-toggle').waitFor({ state: 'visible' });

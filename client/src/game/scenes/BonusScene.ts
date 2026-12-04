@@ -184,8 +184,13 @@ export class BonusScene extends Phaser.Scene {
     };
     this.scale?.on?.('resize', this.onResizeBound);
 
+    const onPauseRequested = () => this.togglePause();
+    eventBus.on('match:pauseRequested', onPauseRequested);
     const shutdownEv = Phaser.Scenes?.Events?.SHUTDOWN ?? 'shutdown';
-    this.events?.once?.(shutdownEv, () => this.cleanupScene());
+    this.events?.once?.(shutdownEv, () => {
+      eventBus.off('match:pauseRequested', onPauseRequested);
+      this.cleanupScene();
+    });
 
     // Emit initial telemetry snapshot so BonusHUD renders 0/24 & 0/totalPearls immediately
     eventBus.emit('bonus:stateChanged', this.session.getSummary());
@@ -240,6 +245,13 @@ export class BonusScene extends Phaser.Scene {
 
   // ── Input & Single-Key Clam Opening ────────────────────────────────────────
 
+  private togglePause(): void {
+    if (!this.session || this.finishDispatched) return;
+    const nextPaused = !this.session.isPaused();
+    this.session.setPaused(nextPaused);
+    eventBus.emit('match:paused', { paused: nextPaused });
+  }
+
   public onKey(ev: KeyboardEvent): void {
     if (!ev || typeof ev !== 'object') return;
     // R5 guard: deduplicate Phaser 3.85+ intra-frame KeyboardManager queue replays
@@ -249,11 +261,10 @@ export class BonusScene extends Phaser.Scene {
     if (!this.session || this.finishDispatched) return;
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
 
-    if (ev.key === 'Escape') {
+    if (ev.key === 'Enter') {
       ev.preventDefault?.();
-      const nextPaused = !this.session.isPaused();
-      this.session.setPaused(nextPaused);
-      eventBus.emit('match:paused', { paused: nextPaused });
+      if (ev.repeat) return;
+      this.togglePause();
       return;
     }
 

@@ -49,8 +49,8 @@ Open **http://localhost:5173** in a desktop browser and select Level **1 (`Surfa
 - **`a–z`**: Dynamically prefix-match **all** matching creatures on screen simultaneously (completing an exact word — including 1-letter piranhas and zone-end bonus clams — harpoons/opens the closest matching target immediately).
 - **`Backspace`**: Remove the last typed character, progressively widening the active candidate set.
 - **`Tab`**: Clear the entire active typed prefix immediately.
-- **`Space`**: Fire the full-screen **Shark Zapper** when charged to `100%`.
-- **`Escape`**: Pause / resume gameplay.
+- **`Space`** (or click the charged energy meter): Fire the full-screen **Shark Zapper** when charged to `100%`.
+- **`Enter`**: Pause / resume gameplay.
 - **`🔊 Sound On` / `🔇 Muted` button**: Toggle procedural underwater ambience, typing/zap SFX, and Megalodon boss music in the Menu or HUD.
 
 ---

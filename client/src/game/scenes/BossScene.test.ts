@@ -397,7 +397,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     expect(dims.bossWidth).toBeGreaterThanOrEqual(3.5 * dims.diverWidth);
 
     // Skip intro, fire 1 torpedo + 1 helper, and verify crisp 21px WordPill font size
-    sendKey(scene, 'Enter');
+    sendKey(scene, ' ');
     h.step(700);
     const spawned = scene.spawnHelperWave('reef_shark');
     expect(scene.getProjectilesForTest().length).toBeGreaterThanOrEqual(1);
@@ -476,7 +476,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     }
   });
 
-  it('skips intro instantly on Enter, snapping diver & Megalodon into battle stance with zero delay', () => {
+  it('skips intro instantly on Space, snapping diver & Megalodon into battle stance with zero delay', () => {
     const scene = new BossScene();
     const h = attachFakePhaserToBossScene(scene);
     scene.create();
@@ -485,7 +485,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     expect(scene.getPhaseForTest()).toBe('intro');
     expect(scene.getIntroElapsedSecForTest()).toBeCloseTo(0.3, 2);
 
-    sendKey(scene, 'Enter');
+    sendKey(scene, ' ');
     expect(scene.getPhaseForTest()).toBe('battle');
     expect(scene.getDiverForTest()!.container.x).toBe(DIVER_X);
     expect(scene.getBossContainerForTest()!.alpha).toBe(1);
@@ -505,7 +505,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     const scene = new BossScene();
     attachFakePhaserToBossScene(scene);
     scene.create();
-    sendKey(scene, 'Enter');
+    sendKey(scene, ' ');
 
     // Phase 1 (HP = 12): Piranha pair/trio + Reef Shark escort
     const p1WaveA = scene.spawnHelperWave();
@@ -553,7 +553,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     const scene = new BossScene();
     const h = attachFakePhaserToBossScene(scene);
     scene.create();
-    sendKey(scene, 'Enter');
+    sendKey(scene, ' ');
     h.step(650); // spawns 1 torpedo
 
     const torpedo = scene.getProjectilesForTest()[0];
@@ -598,7 +598,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     const scene = new BossScene();
     const h = attachFakePhaserToBossScene(scene);
     scene.create();
-    sendKey(scene, 'Enter');
+    sendKey(scene, ' ');
     scene.setBossHpForTest(8);
     h.step(650);
 
@@ -662,7 +662,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       const scene = new BossScene();
       const h = attachFakePhaserToBossScene(scene);
       scene.create();
-      sendKey(scene, 'Enter');
+      sendKey(scene, ' ');
       scene.setBossHpForTest(4);
       h.step(650);
 
@@ -699,7 +699,7 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
     }
   });
 
-  it('freezes all phases on Escape pause, deduplicates R5 KeyboardEvents, defeats Megalodon at 0 HP, and cleans up on SHUTDOWN', () => {
+  it('freezes all phases on Enter pause, deduplicates R5 KeyboardEvents, defeats Megalodon at 0 HP, and cleans up on SHUTDOWN', () => {
     const endedEvents: Array<{
       won: boolean;
       score: number;
@@ -714,15 +714,15 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       const scene = new BossScene();
       const h = attachFakePhaserToBossScene(scene);
       scene.create();
-      sendKey(scene, 'Enter');
+      sendKey(scene, ' ');
       h.step(700);
       scene.spawnHelperWave('reef_shark');
 
       // R5: duplicate KeyboardEvent reference must be ignored on replay
-      const dupEscape = { key: 'Escape', preventDefault: vi.fn() };
+      const dupEnter = { key: 'Enter', preventDefault: vi.fn() };
       const rawOnKey = (scene as unknown as { onKey: (e: unknown) => void }).onKey;
-      rawOnKey(dupEscape);
-      rawOnKey(dupEscape); // Replayed same event object must NOT unpause!
+      rawOnKey(dupEnter);
+      rawOnKey(dupEnter); // Replayed same event object must NOT unpause!
       expect(scene.isPausedForTest()).toBe(true);
 
       const projBefore = scene.getProjectilesForTest()[0].x;
@@ -737,10 +737,10 @@ describe('BossScene — Colossal Megalodon Intro, Helper Sea Creatures & Unified
       expect(scene.getBackdropForTest()!.getTimeSec()).toBe(backdropBefore);
 
       // Resume from pause
-      sendKey(scene, 'Escape');
+      sendKey(scene, 'Enter');
       expect(scene.isPausedForTest()).toBe(false);
 
-      // Simulate a +15,000ms hidden-tab performance.now() jump without pressing Escape:
+      // Simulate a +15,000ms hidden-tab performance.now() jump without pressing Enter:
       // must NOT inflate Boss clearTimeSec by +15s!
       const rawTimeObj = scene.time as unknown as { now: number };
       const jumpedNow = rawTimeObj.now + 15_016;

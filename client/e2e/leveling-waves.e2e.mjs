@@ -8,7 +8,7 @@
  *   1. Menu groups all 30 levels into 6 Depth Zones (`0–15 m` .. `1000–4000 m`) with star badges,
  *   2. Level 1 (`Surface Shallows 1`, `fishQuota === 5`, `[1, 1, 1, 2]`, `baseSpeed === 54`)
  *      spawns ONLY `3–4` letter `T1` words, updates live HUD `Wave X/4`, `Depth`, and `Cleared / Total`,
- *      and runs the `2.0s` Diver Descent breather after Wave 3 (halting cleanly under `Escape` pause!),
+ *      and runs the `2.0s` Diver Descent breather after Wave 3 (halting cleanly under `Enter` pause!),
  *   3. Clearing all 5 fish displays `WinScreen` 1–3 Star Mastery (`★★★`) + Precision/Speed Bonus breakdown,
  *      transitions into Level 2 (`fishQuota === 7`, `5`-letter words), and persists `★★★` on `Menu.tsx` across reload,
  *   4. Mid-campaign Level 15 and apex Level 30 (`Twilight Trench 10`, `Depth >= 3400m`, `78` fish, `208 px/s`)
@@ -136,7 +136,7 @@ export async function runLevelingWavesE2E() {
     // Prime first update() tick so startTime rebases from -1 cleanly
     await stepPhaserFrames(page, 2, 16.67);
 
-    // 3. Clear all 5 fish on Level 1 across the 4 waves, observing Diver Descent breather & Escape pause invariance
+    // 3. Clear all 5 fish on Level 1 across the 4 waves, observing Diver Descent breather & Enter pause invariance
     const clearedWords = [];
     let observedDiverDescent = false;
 
@@ -151,16 +151,16 @@ export async function runLevelingWavesE2E() {
       if (state.waveStatus.inDiverDescent && !observedDiverDescent) {
         observedDiverDescent = true;
         const breatherBeforePause = state.waveStatus.breatherRemainingMs;
-        await page.keyboard.press('Escape');
+        await page.keyboard.press('Enter');
         await stepPhaserFrames(page, 20, 16.67);
         const pausedState = await readSceneState(page);
         assert.equal(pausedState.paused, true);
         assert.equal(
           pausedState.waveStatus.breatherRemainingMs,
           breatherBeforePause,
-          'Escape pause must halt Diver Descent breather countdown',
+          'Enter pause must halt Diver Descent breather countdown',
         );
-        await page.keyboard.press('Escape');
+        await page.keyboard.press('Enter');
       }
 
       if (state.enemies.length === 0) continue;

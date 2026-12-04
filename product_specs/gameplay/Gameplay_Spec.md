@@ -38,7 +38,7 @@ Sea creatures unlock progressively across the 6 Depth Zones (`client/src/game/cr
 | `Backspace` | Remove the last character from `typedPrefix`, widening the candidate set back to all active enemies matching the shorter prefix (or clearing to `""` at length 0); not counted as a typed/missed character |
 | `Tab` | Clear the entire `typedPrefix` immediately without counting as a typed/missed character (`preventDefault` keeps keyboard focus on the canvas) |
 | `Space` | Fire the Shark Zapper (only when charge ≥ 100 %; also clears `typedPrefix`) |
-| `Escape` | Toggle pause |
+| `Enter` | Toggle pause |
 
 ---
 
@@ -55,11 +55,11 @@ Sea creatures unlock progressively across the 6 Depth Zones (`client/src/game/cr
 ## 5. Shark Zapper
 
 - A charge bar `0–100 %` fills as you type enemies correctly: `+word.length × 2` per zap (minimum +2 for single-letter piranhas).
-- When full, pressing **Space** fires the zapper: all visible enemies are destroyed simultaneously.
+- When full and enemies are present, pressing **Space** or clicking the energy meter fires the zapper: all visible enemies are destroyed simultaneously.
   - Each destroyed enemy awards base points (no multiplier), but combo increments per enemy.
   - Zapper charge resets to 0.
   - The Space keystroke is **not** counted in `charsTyped`/`charsCorrect`.
-- If the bar is not full, Space is silently ignored.
+- If the bar is not full, no enemies are present, or gameplay is paused, firing preserves the charge. Held Space is ignored and does not scroll the page. The energy meter remains visible at 0%.
 
 ---
 
@@ -120,9 +120,9 @@ base = 5                   (piranha)
 
 ## 11. Pause
 
-- `Escape` toggles `paused`.
+- `Enter` or the HUD **Pause / Resume** button toggles `paused` in Adventure, boss, and bonus stages.
 - While paused: the Phaser `update()` loop returns immediately (no movement, no spawning).
-- A translucent overlay reading **"Paused — press Esc to resume"** is rendered by `<PauseOverlay/>`.
+- A translucent overlay reading **"Paused — press Enter to resume"** with a clickable **Resume** button is rendered by `<PauseOverlay/>`.
 
 ---
 

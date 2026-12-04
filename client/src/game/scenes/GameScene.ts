@@ -228,7 +228,17 @@ export class GameScene extends Phaser.Scene {
 
     this.input.keyboard?.off('keydown', this.onKey, this);
     this.input.keyboard?.on('keydown', this.onKey, this);
+    const onPauseRequested = () => {
+      if (!this.gameEnded) this.togglePause();
+    };
+    const onZapperRequested = () => {
+      if (!this.gameEnded && !this.paused) this.handleSpace();
+    };
+    eventBus.on('match:zapperRequested', onZapperRequested);
+    eventBus.on('match:pauseRequested', onPauseRequested);
     this.events?.once?.(Phaser.Scenes.Events.SHUTDOWN, () => {
+      eventBus.off('match:pauseRequested', onPauseRequested);
+      eventBus.off('match:zapperRequested', onZapperRequested);
       this.scale.off?.(Phaser.Scale.Events.RESIZE, onResize);
       this.input.keyboard?.off('keydown', this.onKey, this);
       clearCombatFx(this);
@@ -451,12 +461,15 @@ export class GameScene extends Phaser.Scene {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
 
     switch (event.key) {
-      case 'Escape':
+      case 'Enter':
+        event.preventDefault?.();
+        if (event.repeat) return;
         this.togglePause();
         return;
 
       case ' ':
-        if (this.paused) return;
+        event.preventDefault?.();
+        if (event.repeat || this.paused) return;
         this.handleSpace();
         return;
 
@@ -717,7 +730,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleSpace(): void {
-    if (!this.zapperSystem.isFull()) return;
+    if (!this.zapperSystem.isFull() || this.enemies.length === 0) return;
 
     eventBus.emit('audio:sfx', { sfx: 'zapper_discharge' });
 

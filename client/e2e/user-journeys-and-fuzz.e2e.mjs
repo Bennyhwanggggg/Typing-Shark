@@ -394,9 +394,11 @@ async function run() {
 
     // Charge & fire Shark Zapper (`Space`) on Wave 2 threat
     await stepUntilGameEnemies(page, 1, 180, 40);
-    const zapBefore = await page.evaluate(() => {
+    const zapBefore = await page.evaluate(async () => {
       const s = window.__phaserGame.scene.getScene('GameScene');
       s.zapperSystem.gainAmount(100);
+      const { eventBus } = await import('/src/game/eventBus.ts');
+      eventBus.emit('match:zapperChanged', { chargePct: 100 });
       return {
         enemiesBefore: s.getEnemiesForTest().length,
         charge: s.getZapperChargeForTest(),
@@ -404,7 +406,19 @@ async function run() {
     });
     assert.equal(zapBefore.charge, 100);
     assert.ok(zapBefore.enemiesBefore >= 1);
-    await page.keyboard.press(' ');
+    const meter = page.getByRole('progressbar', { name: 'Shark Zapper charge' });
+    assert.equal(await meter.getAttribute('aria-valuenow'), '100');
+    const originalViewport = page.viewportSize();
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await meter.boundingBox();
+      assert.ok(bounds && bounds.width >= 50 && bounds.x >= 0 && bounds.x + bounds.width <= width,
+        'Energy meter must stay visible and retain its width');
+    }
+    await page.setViewportSize(originalViewport);
+    await page.getByRole('button', { name: 'Fire laser (Space)', exact: true }).click();
+    assert.equal(await meter.getAttribute('aria-valuenow'), '0');
+    assert.ok(await meter.isVisible(), 'Empty energy track must remain visible after firing');
     const zapAfter = await page.evaluate(() => {
       const s = window.__phaserGame.scene.getScene('GameScene');
       return {
@@ -432,15 +446,15 @@ async function run() {
     assert.equal(livesAfterBite, 2, 'Diver bite must decrement lives from 3 to 2');
     await page.locator('[aria-label="Lives: 2"]').waitFor({ state: 'visible' });
 
-    // Escape Pause & Resume
-    await page.keyboard.press('Escape');
-    await page.getByText(/Paused — press Esc to resume/i).waitFor({ state: 'visible' });
+    // Enter Pause & Resume
+    await page.keyboard.press('Enter');
+    await page.getByText(/Paused — press Enter to resume/i).waitFor({ state: 'visible' });
     assert.equal(
       await page.evaluate(() => window.__phaserGame.scene.getScene('GameScene').isPausedForTest()),
       true,
     );
-    await page.keyboard.press('Escape');
-    await page.getByText(/Paused — press Esc to resume/i).waitFor({ state: 'hidden' });
+    await page.keyboard.press('Enter');
+    await page.getByText(/Paused — press Enter to resume/i).waitFor({ state: 'hidden' });
 
     // Clear Level 1 -> WinScreen Modal -> Play Again (Restart reset check) -> Clear again -> Next Level -> Quit
     await clearRemainingLevelWavesByTyping(page);
@@ -466,7 +480,7 @@ async function run() {
     await page.getByRole('button', { name: /Next Level/i }).click();
     const diveScreen = page.getByTestId('dive-transition');
     if (await diveScreen.isVisible().catch(() => false)) {
-      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
     }
     await waitForActiveScene(page, 'GameScene');
     await page.locator('.hud', { hasText: '2/30' }).waitFor({ state: 'visible' });
@@ -747,7 +761,7 @@ async function run() {
 
     await page.getByTestId('bonus-continue-btn').click();
     await page.getByTestId('dive-transition').waitFor({ state: 'visible', timeout: 5000 });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await waitForActiveScene(page, 'GameScene');
     await page.locator('.hud', { hasText: '6/30' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Quit to menu/i }).click();
@@ -801,7 +815,7 @@ async function run() {
     assert.match(await bossContinueBtn.innerText(), /Descend to Ocean Floor/i);
     await bossContinueBtn.click();
     await page.getByTestId('dive-transition').waitFor({ state: 'visible' });
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
 
     await waitForActiveScene(page, 'BossScene');
     await page.waitForFunction(
@@ -816,8 +830,8 @@ async function run() {
       { polling: 40, timeout: 5000 },
     );
 
-    // Skip intro via Enter -> fight across Phases I, II (Jellyfish overload), and III -> Defeat Boss!
-    await page.keyboard.press('Enter');
+    // Skip intro via Space -> fight across Phases I, II (Jellyfish overload), and III -> Defeat Boss!
+    await page.keyboard.press('Space');
     await page.waitForFunction(
       () => {
         const s = window.__phaserGame?.scene?.getScene?.('BossScene');
@@ -906,10 +920,10 @@ async function run() {
     await waitForActiveScene(page, 'GameScene');
     await stepPhaserFrames(page, 30, 35);
 
-    // 6A. Real Playwright CDP chaos keystrokes (150 keys including modifiers, Escape, Space, Tab, emoji/IME)
+    // 6A. Real Playwright CDP chaos keystrokes (150 keys including modifiers, Enter, Space, Tab, emoji/IME)
     const cdpKeys = [
       'a', 'S', 'z', '1', '!', '@', '#', 'Backspace', 'Tab', ' ', 'Enter',
-      'ArrowLeft', 'ArrowUp', 'Shift', 'Escape', 'Escape', 'q', 'W', 'e', 'R',
+      'ArrowLeft', 'ArrowUp', 'Shift', 'Enter', 'Enter', 'q', 'W', 'e', 'R',
     ];
     for (let round = 0; round < 6; round++) {
       for (const k of cdpKeys) {
@@ -929,7 +943,7 @@ async function run() {
       s.lives = 99;
       const keys = [
         ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{};:,.<>/?'.split(''),
-        'Backspace', 'Tab', ' ', 'Enter', 'Escape', '🦈', '⚡', '鮫', '',
+        'Backspace', 'Tab', ' ', 'Enter', 'Enter', '🦈', '⚡', '鮫', '',
       ];
       let rng = 0x12345678;
       let dispatched = 0;
@@ -959,7 +973,7 @@ async function run() {
 
     // 6C. Rapid Pause/Resume (20x) + Rapid Mute/Unmute (20x) + Mid-Wave Viewport Resizes!
     for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
     }
     const hudMute = page.getByTestId('hud-mute-toggle');
     for (let i = 0; i < 20; i++) {
@@ -987,7 +1001,7 @@ async function run() {
     if (await devBossBtn.isVisible().catch(() => false)) {
       await devBossBtn.click();
       await waitForActiveScene(page, 'BossScene');
-      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
       for (const vp of chaosViewports) {
         await page.setViewportSize(vp);
         await stepPhaserFrames(page, 5, 20);

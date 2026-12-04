@@ -6,7 +6,7 @@
  * - Real WebGL canvas pixel scanline continuity from fin tips to spearhead tip
  * - Calm natural scuba cadence (`0.8 <= hz <= 1.15`) + S-wave pitch + `2*kickPhase` surge
  * - `playWoundedFlash()` real WebGL crimson tint pulse + `-7 px` recoil + 380 ms reset
- * - Hard `50 ms` `dt` hitch clamping and `Escape` pause phase invariance
+ * - Hard `50 ms` `dt` hitch clamping and `Enter` pause phase invariance
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -375,7 +375,7 @@ async function run() {
     assert.equal(afterWoundedReset.recoilPx, 0);
     assert.equal(afterWoundedReset.xAfter, 80);
 
-    // 5. Verify 50ms hitch clamping + Escape pause invariance on GameScene
+    // 5. Verify 50ms hitch clamping + Enter pause invariance on GameScene
     const hitchAndPause = await page.evaluate(() => {
       const s = window.__phaserGame.scene.getScene('GameScene');
       const d = s.getDiverForTest();

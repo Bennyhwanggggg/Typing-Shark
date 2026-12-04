@@ -437,18 +437,18 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
       expect(scene.getLastWaveBannerForTest()).toContain('DIVER DESCENT');
       expect(useMatchStore.getState().descending).toBe(true);
 
-      // Verify Escape pause halts BOTH breather timer and backdrop descent timer!
+      // Verify Enter pause halts BOTH breather timer and backdrop descent timer!
       const breatherBeforePause = scene.getWaveStatusForTest().breatherRemainingMs;
       const backdropDescentBeforePause =
         scene.getBackdropForTest()!.getDescentBoostRemainingSec();
-      sendKey(scene, 'Escape');
+      sendKey(scene, 'Enter');
       expect(scene.isPausedForTest()).toBe(true);
       h.advance(500);
       expect(scene.getWaveStatusForTest().breatherRemainingMs).toBe(breatherBeforePause);
       expect(scene.getBackdropForTest()!.getDescentBoostRemainingSec()).toBe(
         backdropDescentBeforePause,
       );
-      sendKey(scene, 'Escape');
+      sendKey(scene, 'Enter');
       expect(scene.isPausedForTest()).toBe(false);
 
       // Complete 2.0s Diver Descent breather and spawn Wave 4 Reef Shark
@@ -627,7 +627,7 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
         scene.update(fakeNow, 50);
       }
 
-      // Simulate user hiding browser tab for 15.0 seconds without pressing Escape:
+      // Simulate user hiding browser tab for 15.0 seconds without pressing Enter:
       // RAF freezes during hidden interval, then resumes with time.now jumping +15,016ms!
       fakeNow += 15_016;
       scene.update(fakeNow, 15_016);

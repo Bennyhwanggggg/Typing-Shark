@@ -1,3 +1,4 @@
+import { PauseButton } from '../ui/PauseButton';
 import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import type { BonusStageSummary } from '../types/dto';
@@ -231,6 +232,8 @@ export function BonusGame({
         >
           {muted ? '🔇 Muted' : '🔊 Sound On'}
         </button>
+
+        <PauseButton />
 
         <button
           type="button"
