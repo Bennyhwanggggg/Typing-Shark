@@ -17,7 +17,7 @@ Closing or reloading the browser — or clicking `Main Menu` after clearing or l
 - `DEVELOPMENT.md` & `.agents/guidelines/ARCHITECTURE_RULES.md`
 
 ## Testing / verification
-Passed ESLint, `tsc --noEmit`, 373 unit tests, 10 deterministic fuzz tests, production + `/Typing-Shark/` builds and bundle-size checks, and all 16 Playwright WebGL E2E suites (including `progress-persistence.e2e.mjs` covering reload/tab-reopen resume, `Game Over` dead-run cleanup, Menu tile life-refill/bonus-skip guards, and mid-bonus seed determinism).
+Passed ESLint, `tsc --noEmit`, 374 unit tests, 11 deterministic fuzz tests, production + `/Typing-Shark/` builds and bundle-size checks, and all 16 Playwright WebGL E2E suites (including `progress-persistence.e2e.mjs` covering reload/tab-reopen resume, `Game Over` dead-run cleanup, Menu tile life-refill/bonus-skip guards, and mid-bonus seed determinism).
 
 ## Follow-ups
 None (Phase 2 cloud sync can implement `ProgressRepository` alongside `LeaderboardRepository` when user accounts are introduced).

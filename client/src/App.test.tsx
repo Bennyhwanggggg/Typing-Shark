@@ -556,11 +556,11 @@ describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run l
 
     // 3. Mandatory Zone-End Clam Bonus gating & deterministic BonusGame seed across reload:
     //    Unlock through Level 5 (levels 1..4 cleared), beat Level 5 -> Level 6 MUST stay locked until Bonus finishes!
+    firstMount.unmount();
     for (let lv = 1; lv <= 4; lv++) {
       useRunStore.getState().setLevelIndex(lv);
       useRunStore.getState().recordLevelWin(150, 20.0, 40, 40, 3);
     }
-    firstMount.unmount();
     const secondMount = render(<App />);
 
     await userEvent.click(await screen.findByTitle('Surface Shallows 5'));

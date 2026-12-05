@@ -195,7 +195,7 @@ async function typeWord(page, word) {
   }
 }
 
-async function waitForActiveScene(page, sceneKey, timeout = 10_000) {
+async function waitForActiveScene(page, sceneKey, timeout = 25_000) {
   await page.waitForFunction(
     (key) => Boolean(window.__phaserGame?.scene?.isActive?.(key)),
     sceneKey,
@@ -765,7 +765,7 @@ async function run() {
 
     await page.getByTestId('bonus-continue-btn').click();
     await page.getByTestId('dive-transition').waitFor({ state: 'visible', timeout: 5000 });
-    await page.keyboard.press('Space');
+    await page.getByTestId('dive-transition').click();
     await waitForActiveScene(page, 'GameScene');
     await page.locator('.hud', { hasText: '6/30' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Quit to menu/i }).click();

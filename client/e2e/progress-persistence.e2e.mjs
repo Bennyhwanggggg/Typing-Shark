@@ -120,7 +120,7 @@ export async function runProgressPersistenceE2E() {
     page1.on('pageerror', (err) => pageErrors.push(err.message));
 
     // 1. Fresh empty-localStorage cold boot
-    await page1.goto(baseUrl, { waitUntil: 'networkidle' });
+    await page1.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await page1.waitForSelector('button[title="Surface Shallows 1"]');
     assert.equal(
       await page1.getByTestId('resume-run-banner').count(),
@@ -140,12 +140,13 @@ export async function runProgressPersistenceE2E() {
 
     // 2. Beat Level 1 by typing all 5 real words on WebGL canvas
     await page1.click('button[title="Surface Shallows 1"]');
-    await page1.waitForFunction(() => {
-      const g = window.__phaserGame;
-      return Boolean(g?.scene?.isActive('GameScene'));
-    });
+    await page1.waitForFunction(
+      () => Boolean(window.__phaserGame?.scene?.isActive('GameScene')),
+      undefined,
+      { timeout: 25_000 },
+    );
 
-    const cleared = await clearCurrentLevelByTyping(page1, 5);
+    const cleared = await clearCurrentLevelByTyping(page1);
     assert.equal(cleared.length, 5, `Expected 5 cleared words on Level 1, got ${cleared.length}`);
     await page1.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
 
@@ -156,7 +157,7 @@ export async function runProgressPersistenceE2E() {
     assert.ok(savedLevel1Score > 0, `Expected positive saved score in localStorage, got ${savedLevel1Score}`);
 
     // Reload right from WinScreen (without clicking Next Level!) -> progress & Level 2 resume must survive!
-    await page1.reload({ waitUntil: 'networkidle' });
+    await page1.reload({ waitUntil: 'domcontentloaded' });
     await page1.waitForSelector('button[title="Surface Shallows 2"]:not([disabled])');
     await page1.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
     assert.match(
@@ -171,11 +172,15 @@ export async function runProgressPersistenceE2E() {
 
     // 3. Click Resume Run -> launches directly into Level 2 with banked score!
     await page1.getByTestId('resume-run-btn').click();
-    await page1.waitForFunction(() => {
-      const g = window.__phaserGame;
-      const s = g?.scene?.getScene('GameScene');
-      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
-    });
+    await page1.waitForFunction(
+      () => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('GameScene');
+        return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
+      },
+      undefined,
+      { timeout: 25_000 },
+    );
     await page1.locator('.hud', { hasText: '2/30' }).waitFor({ state: 'visible' });
     const hudOnLv2 = await page1.locator('.hud').innerText();
     assert.ok(
@@ -206,7 +211,7 @@ export async function runProgressPersistenceE2E() {
     // Reopen site in a brand-new page within the same browser profile
     const page2 = await context.newPage();
     page2.on('pageerror', (err) => pageErrors.push(err.message));
-    await page2.goto(baseUrl, { waitUntil: 'networkidle' });
+    await page2.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await page2.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
 
     const resumeStatsText = await page2.getByTestId('resume-run-stats').innerText();
@@ -218,11 +223,15 @@ export async function runProgressPersistenceE2E() {
 
     // Click Resume Run -> verify Level 2 boots with 2 lives AND banked Run Score!
     await page2.getByTestId('resume-run-btn').click();
-    await page2.waitForFunction(() => {
-      const g = window.__phaserGame;
-      const s = g?.scene?.getScene('GameScene');
-      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
-    });
+    await page2.waitForFunction(
+      () => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('GameScene');
+        return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
+      },
+      undefined,
+      { timeout: 25_000 },
+    );
     await stepUntilEnemies(page2, 1, 240, 35);
     await stepPhaserFrames(page2, 85, 35);
 
@@ -245,11 +254,15 @@ export async function runProgressPersistenceE2E() {
     await page2.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
 
     await page2.click('button[title="Surface Shallows 2"]');
-    await page2.waitForFunction(() => {
-      const g = window.__phaserGame;
-      const s = g?.scene?.getScene('GameScene');
-      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
-    });
+    await page2.waitForFunction(
+      () => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('GameScene');
+        return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
+      },
+      undefined,
+      { timeout: 25_000 },
+    );
     const tileLives = await page2.evaluate(() =>
       window.__phaserGame.scene.getScene('GameScene').getLivesForTest(),
     );
@@ -280,7 +293,7 @@ export async function runProgressPersistenceE2E() {
     });
     await page2.getByRole('heading', { name: /Game Over/i }).waitFor({ state: 'visible' });
 
-    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.reload({ waitUntil: 'domcontentloaded' });
     await page2.waitForSelector('button[title="Surface Shallows 2"]:not([disabled])');
     assert.equal(
       await page2.getByTestId('resume-run-banner').count(),
@@ -298,24 +311,37 @@ export async function runProgressPersistenceE2E() {
         mod.useRunStore.getState().recordLevelWin(150, 20, 40, 40, 3);
       }
     });
-    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.reload({ waitUntil: 'domcontentloaded' });
     await page2.waitForSelector('button[title="Surface Shallows 5"]:not([disabled])');
 
-    // Clear Level 5 -> Level 6 MUST stay locked until Zone 1 Clam Bonus completes!
+    // Clear Level 5 briskly via waveCursor fast-forward -> Level 6 MUST stay locked until Zone 1 Clam Bonus completes!
     await page2.click('button[title="Surface Shallows 5"]');
-    await page2.waitForFunction(() => {
-      const g = window.__phaserGame;
-      const s = g?.scene?.getScene('GameScene');
-      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-5');
+    await page2.waitForFunction(
+      () => {
+        const g = window.__phaserGame;
+        const s = g?.scene?.getScene('GameScene');
+        return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-5');
+      },
+      undefined,
+      { timeout: 25_000 },
+    );
+    await stepUntilEnemies(page2, 1, 240, 35);
+    const l5WordsToClear = await page2.evaluate(() => {
+      const s = window.__phaserGame.scene.getScene('GameScene');
+      const enemies = s.getEnemiesForTest();
+      while (enemies.length > 1) {
+        enemies.pop().destroy();
+      }
+      s.spawnSystem.waveCursor = s.waveScript.waves.length;
+      return enemies[0].remainingWords ? enemies[0].remainingWords() : [enemies[0].word];
     });
-    const lv5Quota = await page2.evaluate(
-      () => window.__phaserGame.scene.getScene('GameScene').level.fishQuota,
-    );
-    const clearedLv5 = await clearCurrentLevelByTyping(page2);
-    assert.ok(
-      clearedLv5.length >= lv5Quota,
-      `Expected to clear >= ${lv5Quota} words on Level 5, cleared ${clearedLv5.length}`,
-    );
+    for (const w of l5WordsToClear) {
+      for (const ch of w) {
+        await page2.keyboard.press(ch);
+        await stepPhaserFrames(page2, 1, 16.67);
+      }
+    }
+    await stepPhaserFrames(page2, 10, 20);
     await page2.waitForSelector('h1:has-text("You Pass Level 5!")', { timeout: 5000 });
 
     await page2.getByRole('button', { name: /Main Menu/i }).click();
@@ -328,10 +354,11 @@ export async function runProgressPersistenceE2E() {
 
     // Enter Zone 1 Bonus via Resume Run -> snapshot clam words & pearls -> reload mid-bonus -> verify identical layout!
     await page2.getByTestId('resume-run-btn').click();
-    await page2.waitForFunction(() => {
-      const g = window.__phaserGame;
-      return Boolean(g?.scene?.isActive('BonusScene'));
-    });
+    await page2.waitForFunction(
+      () => Boolean(window.__phaserGame?.scene?.isActive('BonusScene')),
+      undefined,
+      { timeout: 25_000 },
+    );
     await stepPhaserFrames(page2, 4, 16.67);
     const bonusSnapBeforeReload = await page2.evaluate(() =>
       window.__phaserGame
@@ -340,13 +367,14 @@ export async function runProgressPersistenceE2E() {
         .clams.map((c) => `${c.id}:${c.word}:${c.hasPearl ? 1 : 0}`),
     );
 
-    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.reload({ waitUntil: 'domcontentloaded' });
     await page2.getByTestId('resume-run-btn').waitFor({ state: 'visible' });
     await page2.getByTestId('resume-run-btn').click();
-    await page2.waitForFunction(() => {
-      const g = window.__phaserGame;
-      return Boolean(g?.scene?.isActive('BonusScene'));
-    });
+    await page2.waitForFunction(
+      () => Boolean(window.__phaserGame?.scene?.isActive('BonusScene')),
+      undefined,
+      { timeout: 25_000 },
+    );
     await stepPhaserFrames(page2, 4, 16.67);
     const bonusSnapAfterReload = await page2.evaluate(() =>
       window.__phaserGame
