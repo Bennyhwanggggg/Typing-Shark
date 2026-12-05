@@ -8,7 +8,7 @@ Zones 3–5 previously stacked linear speed/spawn-rate increases (`104 → 178 p
 
 ## Files / areas affected
 - **Catalog, Waves & Par Times:** `client/src/catalog/{levelRepository,waveScripts,starTargets,index}.ts`, `client/src/game/systems/SpawnSystem.ts`, `client/src/ui/Menu.tsx`.
-- **Tests, Fuzzers & Specs:** `client/src/catalog/{catalog,levelRepository,waveScripts,starTargets}.test.ts`, `client/src/net/api.test.ts`, `client/src/fuzz/simulationBoundsAndClock.fuzz.test.ts`, `client/e2e/{leveling-waves,user-journeys-and-fuzz}.e2e.mjs`, `product_specs/levels_and_progression/Levels_And_Progression_Spec.md`, `product_specs/gameplay/Gameplay_Spec.md`.
+- **Tests, Fuzzers & Specs:** `client/src/catalog/{catalog,levelRepository,waveScripts,starTargets}.test.ts`, `client/src/net/api.test.ts`, `client/src/fuzz/simulationBoundsAndClock.fuzz.test.ts`, `client/e2e/{leveling-waves,boss-intro-helpers,user-journeys-and-fuzz}.e2e.mjs`, `product_specs/levels_and_progression/Levels_And_Progression_Spec.md`, `product_specs/gameplay/Gameplay_Spec.md`.
 
 ## Testing / verification
 `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:fuzz`, `npm run build`, `npm run check:bundle`, and `npm run test:e2e` pass cleanly.

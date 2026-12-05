@@ -822,9 +822,10 @@ async function run() {
       const g = window.__phaserGame;
       const s = g?.scene?.getScene?.('BossScene');
       if (!g || !s) return;
-      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
       for (let i = 0; i < 60 && !/ABYSSAL ANOMALY/i.test(s.getLastBannerTextForTest() || ''); i++) {
-        t += 16.67;
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+        t += 20;
         g.loop.step(t);
       }
     });
@@ -846,9 +847,13 @@ async function run() {
       const g = window.__phaserGame;
       const s = g?.scene?.getScene?.('BossScene');
       if (!g || !s) return;
-      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
-      for (let i = 0; i < 120 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
-        t += 16.67;
+      if (s.getPhaseForTest() === 'intro') {
+        s.skipIntro();
+      }
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+      for (let i = 0; i < 90 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+        t += 20;
         g.loop.step(t);
       }
     });
@@ -873,9 +878,10 @@ async function run() {
       const g = window.__phaserGame;
       const s = g?.scene?.getScene?.('BossScene');
       if (!g || !s) return;
-      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
       for (let i = 0; i < 60 && s.getBossHpForTest() > 11; i++) {
-        t += 16.67;
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+        t += 20;
         g.loop.step(t);
       }
     });
@@ -917,8 +923,9 @@ async function run() {
       s.bossStunMs = 0;
       s.nextFireAt = 0;
       let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
-      for (let i = 0; i < 20 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
-        t += 16.67;
+      for (let i = 0; i < 30 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+        t += 20;
         g.loop.step(t);
       }
     });
@@ -939,10 +946,11 @@ async function run() {
     await page.evaluate(() => {
       const g = window.__phaserGame;
       if (!g) return;
+      if (g.loop.raf) g.loop.raf.stop();
       let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 130; i++) {
         if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
-        t += 16.67;
+        t += 20;
         g.loop.step(t);
       }
     });
