@@ -1,8 +1,8 @@
-import { PauseButton } from './PauseButton';
+import { PAUSE_SHORTCUT_KEY, PauseButton } from './PauseButton';
 import { useMatchStore } from '../state/matchStore';
 
 /**
- * Translucent pause overlay.
+ * Underwater translucent pause modal overlay.
  * Reads `paused` from the Zustand store; renders only when true.
  */
 export function PauseOverlay() {
@@ -12,31 +12,27 @@ export function PauseOverlay() {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1.5rem',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.55)',
-        zIndex: 50,
-        pointerEvents: 'none',
-      }}
+      className="pause-overlay"
+      data-testid="pause-overlay"
+      role="region"
+      aria-label="Game pause menu"
     >
-      <p
-        style={{
-          color: '#ffffff',
-          fontSize: '2rem',
-          fontFamily: 'monospace',
-          textShadow: '0 2px 8px rgba(0,0,0,0.8)',
-          margin: 0,
-        }}
-      >
-        Paused — press Enter to resume
-      </p>
-      <PauseButton />
+      <div className="pause-overlay__card">
+        <p className="pause-overlay__title">
+          Paused — press{' '}
+          <kbd
+            className="pause-kbd pause-kbd--inline"
+            data-testid="pause-overlay-hint-kbd"
+          >
+            {PAUSE_SHORTCUT_KEY}
+          </kbd>{' '}
+          to resume
+        </p>
+        <p className="pause-overlay__hint">
+          All sea creatures, timers, and laser charge are safely frozen.
+        </p>
+        <PauseButton variant="overlay" />
+      </div>
     </div>
   );
 }

@@ -48,7 +48,11 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
   const effectiveCleared = totalThreats > 0 ? threatsCleared : fallbackProcessed;
 
   return (
-    <div className="hud" role="region" aria-label="Gameplay HUD">
+    <div
+      className={`hud${paused ? ' hud--paused' : ''}`}
+      role="region"
+      aria-label="Gameplay HUD"
+    >
       <span className="hud-pill">
         <span className="hud-label">Run Score:</span>{' '}
         <strong className="hud-value">{runTotal}</strong>
@@ -142,33 +146,35 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
         </span>
       )}
 
-      <button
-        type="button"
-        className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
-        data-testid="hud-mute-toggle"
-        aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
-        aria-pressed={muted}
-        tabIndex={-1}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => {
-          e.currentTarget.blur();
-          toggleMute();
-        }}
-      >
-        {muted ? '🔇 Muted' : '🔊 Sound On'}
-      </button>
+      <div className="hud-actions">
+        <button
+          type="button"
+          className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
+          data-testid="hud-mute-toggle"
+          aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+          aria-pressed={muted}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleMute();
+          }}
+        >
+          {muted ? '🔇 Muted' : '🔊 Sound On'}
+        </button>
 
-      <PauseButton />
+        <PauseButton />
 
-      <button
-        type="button"
-        className="hud-quit"
-        tabIndex={-1}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={handleQuit}
-      >
-        Quit to menu
-      </button>
+        <button
+          type="button"
+          className="hud-quit"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleQuit}
+        >
+          Quit to menu
+        </button>
+      </div>
     </div>
   );
 }

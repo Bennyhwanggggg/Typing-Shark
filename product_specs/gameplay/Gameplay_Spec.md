@@ -120,9 +120,8 @@ base = 5                   (piranha)
 
 ## 11. Pause
 
-- `Enter` or the HUD **Pause / Resume** button toggles `paused` in Adventure, boss, and bonus stages.
-- While paused: the Phaser `update()` loop returns immediately (no movement, no spawning).
-- A translucent overlay reading **"Paused — press Enter to resume"** with a clickable **Resume** button is rendered by `<PauseOverlay/>`.
+- `Enter` or the HUD **Pause / Resume** button (displaying an inline `Enter` `<kbd>` shortcut badge and tooltip) toggles `paused` in Adventure, boss, and bonus stages without retaining keyboard focus.
+- While paused: the Phaser `update()` loop returns immediately (no movement, no spawning), active `typedPrefix` and Shark Zapper energy charge are preserved, and a translucent underwater modal reading **"Paused — press Enter to resume"** with a clickable **Resume** (`Enter`) button is rendered by `<PauseOverlay/>` while keeping HUD controls interactive.
 
 ---
 
@@ -136,6 +135,8 @@ base = 5                   (piranha)
 | ❤❤❤ | Current lives as heart characters |
 | ⚡ bar | Zapper charge, 0–100 % |
 | x2 / x3 / x4 badge | Current combo multiplier (hidden at ×1) |
+| Sound On / Muted | Focus-safe audio toggle |
+| Pause / Resume (`Enter`) | Focus-safe pause toggle with `Enter` `<kbd>` shortcut keycap badge |
 
 ---
 

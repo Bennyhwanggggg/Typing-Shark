@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HUD } from './HUD';
 import { AUDIO_STORAGE_KEY, DEFAULT_MASTER_VOLUME, useAudioStore } from '../state/audioStore';
@@ -58,5 +58,19 @@ describe('<HUD /> sound toggle, focus safety & live wave/depth/cleared telemetry
     expect(screen.getByTestId('hud-wave')).toHaveTextContent('Wave 3/4 ⏬');
     expect(screen.getByTestId('hud-depth')).toHaveTextContent('Depth: 64m');
     expect(screen.getByTestId('hud-cleared')).toHaveTextContent('Cleared: 18/31');
+
+    // HUD exposes the Pause button + Enter shortcut badge and elevates z-index class when paused
+    const pauseBtn = screen.getByTestId('hud-pause-btn');
+    expect(pauseBtn).toHaveAttribute('aria-label', 'Pause game');
+    expect(pauseBtn).toHaveAttribute('title', 'Pause game (Enter)');
+    expect(screen.getByTestId('hud-pause-shortcut-kbd')).toHaveTextContent('Enter');
+
+    const hudRegion = screen.getByRole('region', { name: /gameplay hud/i });
+    expect(hudRegion).not.toHaveClass('hud--paused');
+    act(() => {
+      useMatchStore.getState().setPaused(true);
+    });
+    expect(hudRegion).toHaveClass('hud--paused');
+    expect(screen.getByTestId('hud-pause-btn')).toHaveTextContent('Resume Enter');
   });
 });
