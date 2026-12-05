@@ -62,15 +62,18 @@ describe('LevelRepository', () => {
     let prevQuota = 0;
     let prevSpeed = 0;
     let prevSpawnRate = 0;
+    let prevMaxActive = 0;
     for (let n = 1; n <= 30; n++) {
       const lvl = repository.findById(`level-${n}`)!;
       expect(lvl.fishQuota!).toBeGreaterThan(prevQuota);
       expect(lvl.baseSpeed!).toBeGreaterThan(prevSpeed);
       expect(lvl.spawnRate).toBeGreaterThan(prevSpawnRate);
       expect(Number.isInteger(lvl.maxActive)).toBe(true);
+      expect(lvl.maxActive!).toBeGreaterThanOrEqual(prevMaxActive);
       prevQuota = lvl.fishQuota!;
       prevSpeed = lvl.baseSpeed!;
       prevSpawnRate = lvl.spawnRate;
+      prevMaxActive = lvl.maxActive!;
     }
 
     const l1 = repository.findById('level-1')!;
@@ -90,12 +93,12 @@ describe('LevelRepository', () => {
     expect(l5.fishQuota).toBe(15);
     expect(l6.fishQuota).toBe(17);
     expect(l10.fishQuota).toBe(27);
-    expect(l11.fishQuota).toBe(29);
-    expect(l15.fishQuota).toBe(39);
-    expect(l16.fishQuota).toBe(41);
-    expect(l20.fishQuota).toBe(51);
-    expect(l21.fishQuota).toBe(53);
-    expect(l25.fishQuota).toBe(63);
+    expect(l11.fishQuota).toBe(28);
+    expect(l15.fishQuota).toBe(36);
+    expect(l16.fishQuota).toBe(38);
+    expect(l20.fishQuota).toBe(46);
+    expect(l21.fishQuota).toBe(48);
+    expect(l25.fishQuota).toBe(58);
     expect(l26.fishQuota).toBe(65);
     expect(l30.fishQuota).toBe(78);
 
@@ -103,21 +106,24 @@ describe('LevelRepository', () => {
     expect(l5.baseSpeed).toBe(72);
     expect(l6.baseSpeed).toBe(78);
     expect(l10.baseSpeed).toBe(98);
-    expect(l11.baseSpeed).toBe(104);
-    expect(l15.baseSpeed).toBe(124);
-    expect(l16.baseSpeed).toBe(130);
-    expect(l20.baseSpeed).toBe(150);
-    expect(l21.baseSpeed).toBe(156);
-    expect(l25.baseSpeed).toBe(178);
+    expect(l11.baseSpeed).toBe(101);
+    expect(l15.baseSpeed).toBe(113);
+    expect(l16.baseSpeed).toBe(117);
+    expect(l20.baseSpeed).toBe(133);
+    expect(l21.baseSpeed).toBe(138);
+    expect(l25.baseSpeed).toBe(160);
     expect(l26.baseSpeed).toBe(184);
     expect(l30.baseSpeed).toBe(208);
 
     expect(l1.maxActive).toBe(2);
     expect(l5.maxActive).toBe(4);
     expect(l10.maxActive).toBe(5);
+    expect(repository.findById('level-14')!.maxActive).toBe(5);
     expect(l15.maxActive).toBe(6);
-    expect(l20.maxActive).toBe(7);
-    expect(l25.maxActive).toBe(8);
+    expect(l20.maxActive).toBe(6);
+    expect(l21.maxActive).toBe(6);
+    expect(l25.maxActive).toBe(7);
+    expect(l26.maxActive).toBe(8);
     expect(l30.maxActive).toBe(10);
   });
 

@@ -586,12 +586,18 @@ export class SpawnSystem {
             return Math.max(0, greenShark * 0.65);
           case 'great_white':
             return Math.max(0, orangeShark * 0.55 + greenShark * 0.35);
-          case 'hammerhead':
-            return Math.max(0, greenShark * 0.5 + orangeShark * 0.35);
-          case 'tiger_shark':
-            return Math.max(0, orangeShark * 0.55);
-          case 'anglerfish':
-            return Math.max(0, orangeShark * 0.45 + jelly * 0.45);
+          case 'hammerhead': {
+            const scale = levelNum <= 15 ? 0.58 : levelNum <= 20 ? 0.72 : levelNum <= 25 ? 0.85 : 1.0;
+            return Math.max(0, (greenShark * 0.5 + orangeShark * 0.35) * scale);
+          }
+          case 'tiger_shark': {
+            const scale = levelNum <= 20 ? 0.55 : levelNum <= 25 ? 0.75 : 1.0;
+            return Math.max(0, orangeShark * 0.55 * scale);
+          }
+          case 'anglerfish': {
+            const scale = levelNum <= 25 ? 0.7 : 1.0;
+            return Math.max(0, (orangeShark * 0.45 + jelly * 0.45) * scale);
+          }
         }
       });
 

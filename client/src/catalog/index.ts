@@ -39,6 +39,7 @@ export {
 export {
   TWO_STAR_MIN_ACCURACY,
   THREE_STAR_MIN_ACCURACY,
+  getReferenceHumanWpm,
   formatClearTime,
   formatParTime,
   computeStarTargetsFromLevel,

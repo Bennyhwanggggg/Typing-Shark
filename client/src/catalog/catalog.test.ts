@@ -9,6 +9,7 @@ import {
   mulberry32,
   scoreWordComplexity,
 } from './index';
+import { BONUS_MILESTONE_LEVELS, shouldTriggerBonusAfterLevel } from '../game/systems/ClamBonus';
 import { SpawnSystem } from '../game/systems/SpawnSystem';
 
 describe('Campaign progression invariants (catalog.test.ts)', () => {
@@ -39,19 +40,25 @@ describe('Campaign progression invariants (catalog.test.ts)', () => {
       5, 7, 9, 12, 15,
       // Zone 2 (L6–10)
       17, 19, 22, 24, 27,
-      // Zone 3 (L11–15)
-      29, 31, 34, 36, 39,
-      // Zone 4 (L16–20)
-      41, 43, 46, 48, 51,
-      // Zone 5 (L21–25)
-      53, 55, 58, 60, 63,
-      // Zone 6 (L26–30)
+      // Zone 3 (L11–15 — gentler Kelp Forest step-up)
+      28, 30, 32, 34, 36,
+      // Zone 4 (L16–20 — gentler Twilight Drop-off step-up)
+      38, 40, 42, 44, 46,
+      // Zone 5 (L21–25 — smoother Midnight Abyss ramp)
+      48, 50, 52, 55, 58,
+      // Zone 6 (L26–30 — climatic Hadal Trench finale)
       65, 68, 71, 74, 78,
     ];
     expect(levels.map((l) => l.fishQuota)).toEqual(expectedQuotas);
 
     const expectedZ1MaxActive = [2, 3, 3, 4, 4];
     expect(levels.slice(0, 5).map((l) => l.maxActive)).toEqual(expectedZ1MaxActive);
+
+    // Mandatory Zone-End Clam & Pearl Bonus rounds stay strictly at [5, 10, 15, 20, 25, 30]
+    expect([...BONUS_MILESTONE_LEVELS]).toEqual([5, 10, 15, 20, 25, 30]);
+    for (let lv = 1; lv <= 30; lv++) {
+      expect(shouldTriggerBonusAfterLevel(lv)).toBe(lv % 5 === 0);
+    }
   });
 
   it('fishQuota, baseSpeed, and spawnRate are strictly increasing across all 30 levels (1..30)', () => {
@@ -60,17 +67,18 @@ describe('Campaign progression invariants (catalog.test.ts)', () => {
       const next = levels[i + 1];
       expect(next.fishQuota!).toBeGreaterThan(curr.fishQuota!);
       expect(next.baseSpeed!).toBeGreaterThan(curr.baseSpeed!);
-      expect(next.baseSpeed! - curr.baseSpeed!).toBeGreaterThanOrEqual(4.5);
+      expect(next.baseSpeed! - curr.baseSpeed!).toBeGreaterThanOrEqual(3.0);
       expect(next.spawnRate).toBeGreaterThan(curr.spawnRate);
+      expect(next.maxActive!).toBeGreaterThanOrEqual(curr.maxActive!);
     }
 
     // Check Zone 1–6 speed & spawnRate endpoints
     const zoneEndpoints: Array<[number, number, number, number, number]> = [
       [1, 5, 54, 72, 0.46],
       [6, 10, 78, 98, 0.68],
-      [11, 15, 104, 124, 0.92],
-      [16, 20, 130, 150, 1.16],
-      [21, 25, 156, 178, 1.40],
+      [11, 15, 101, 113, 0.89],
+      [16, 20, 117, 133, 1.05],
+      [21, 25, 138, 160, 1.24],
       [26, 30, 184, 208, 1.64],
     ];
     for (const [startLv, endLv, startSpeed, endSpeed, startRate] of zoneEndpoints) {
@@ -80,10 +88,46 @@ describe('Campaign progression invariants (catalog.test.ts)', () => {
     }
     expect(levels[4].spawnRate).toBeCloseTo(0.62, 4);
     expect(levels[9].spawnRate).toBeCloseTo(0.86, 4);
-    expect(levels[14].spawnRate).toBeCloseTo(1.10, 4);
-    expect(levels[19].spawnRate).toBeCloseTo(1.34, 4);
-    expect(levels[24].spawnRate).toBeCloseTo(1.58, 4);
+    expect(levels[14].spawnRate).toBeCloseTo(1.01, 4);
+    expect(levels[19].spawnRate).toBeCloseTo(1.19, 4);
+    expect(levels[24].spawnRate).toBeCloseTo(1.42, 4);
     expect(levels[29].spawnRate).toBeCloseTo(1.85, 4);
+
+    // Smooth step out of Zone 2 (L10 -> L11) and convex step-up across Zones 1..6
+    const l10 = levels[9];
+    const l11 = levels[10];
+    expect(l11.fishQuota! - l10.fishQuota!).toBeLessThanOrEqual(2);
+    expect(l11.baseSpeed! - l10.baseSpeed!).toBeLessThanOrEqual(4);
+    expect(l11.spawnRate - l10.spawnRate).toBeLessThanOrEqual(0.04);
+    expect(l11.maxActive).toBe(5);
+
+    const avg = (nums: number[]) => nums.reduce((a, b) => a + b, 0) / nums.length;
+    const zoneAvgSpeeds = Array.from({ length: 6 }, (_, z) =>
+      avg(levels.slice(z * 5, z * 5 + 5).map((l) => l.baseSpeed!)),
+    );
+    const zoneAvgRates = Array.from({ length: 6 }, (_, z) =>
+      avg(levels.slice(z * 5, z * 5 + 5).map((l) => l.spawnRate)),
+    );
+    const zoneAvgMaxActive = Array.from({ length: 6 }, (_, z) =>
+      avg(levels.slice(z * 5, z * 5 + 5).map((l) => l.maxActive!)),
+    );
+    const zoneAvgQuotas = Array.from({ length: 6 }, (_, z) =>
+      avg(levels.slice(z * 5, z * 5 + 5).map((l) => l.fishQuota!)),
+    );
+    const zoneAvgOrangeShare = Array.from({ length: 6 }, (_, z) =>
+      avg(levels.slice(z * 5, z * 5 + 5).map((l) => l.variantWeights!.orangeShark)),
+    );
+
+    for (let z = 0; z < 5; z++) {
+      expect(zoneAvgSpeeds[z + 1]).toBeGreaterThan(zoneAvgSpeeds[z]);
+      expect(zoneAvgRates[z + 1]).toBeGreaterThan(zoneAvgRates[z]);
+      expect(zoneAvgMaxActive[z + 1]).toBeGreaterThan(zoneAvgMaxActive[z]);
+      expect(zoneAvgQuotas[z + 1]).toBeGreaterThan(zoneAvgQuotas[z]);
+      expect(zoneAvgOrangeShare[z + 1]).toBeGreaterThan(zoneAvgOrangeShare[z]);
+    }
+    // Zones 3–5 remain noticeably gentler than the Zone 6 Hadal Trench finale
+    expect(zoneAvgSpeeds[5] - zoneAvgSpeeds[4]).toBeGreaterThan(zoneAvgSpeeds[3] - zoneAvgSpeeds[2]);
+    expect(zoneAvgRates[5] - zoneAvgRates[4]).toBeGreaterThan(zoneAvgRates[3] - zoneAvgRates[2]);
   });
 
   it('escalates max word length, declining 3-letter share in Zone 1, mean word length, and biomechanical complexity cleanly', () => {
@@ -106,14 +150,28 @@ describe('Campaign progression invariants (catalog.test.ts)', () => {
     expect(maxWordLength(levels[5].words)).toBe(7);
     expect(maxWordLength(levels[9].words)).toBe(8);
 
-    // Zones 3–4 (L11–20) unlock 10–11 char XLONG words
+    // Zones 3–4 (L11–20) unlock 10–11 char XLONG words while keeping breathing-room 4–6 char pools
     expect(maxWordLength(levels[10].words)).toBe(10);
     expect(maxWordLength(levels[19].words)).toBe(11);
+    for (let n = 11; n <= 20; n++) {
+      const wbl = levels[n - 1].wordsByLength!;
+      expect(wbl.short.length + wbl.medium.length).toBeGreaterThanOrEqual(15);
+    }
 
-    // Zones 5–6 (L21–30) escalate into 12–13 char T3 XLONG words with rare shorts
+    // Zone 5 (L21–25) unlocks 12–13 char XLONG words as a smoother bridge into Zone 6
     expect(maxWordLength(levels[20].words)).toBe(12);
+    expect(maxWordLength(levels[24].words)).toBe(13);
+    for (let n = 21; n <= 25; n++) {
+      const w = levels[n - 1].words;
+      const shortRatio = w.filter((word) => word.length <= 4).length / w.length;
+      const longOrXlongRatio = w.filter((word) => word.length >= 8).length / w.length;
+      expect(shortRatio).toBeLessThanOrEqual(0.05);
+      expect(longOrXlongRatio).toBeGreaterThanOrEqual(0.70);
+    }
+
+    // Zone 6 (L26–30) climatic Hadal Trench apex: 85%+ >= 8-char T3 words & <= 4% shorts
     expect(maxWordLength(levels[29].words)).toBe(13);
-    for (let n = 21; n <= 30; n++) {
+    for (let n = 26; n <= 30; n++) {
       const w = levels[n - 1].words;
       const shortRatio = w.filter((word) => word.length <= 4).length / w.length;
       const longOrXlongRatio = w.filter((word) => word.length >= 8).length / w.length;
@@ -141,10 +199,13 @@ describe('Campaign progression invariants (catalog.test.ts)', () => {
       expect(zoneMeanComplexities[z + 1]).toBeGreaterThan(zoneMeanComplexities[z] + 4.0);
     }
 
-    // Mean word length increases monotonically on every single level 1..30
+    // Mean word length AND mean biomechanical complexity increase strictly on every single level 1..30
     for (let i = 0; i < levels.length - 1; i++) {
       expect(meanWordLength(levels[i + 1].words)).toBeGreaterThan(
         meanWordLength(levels[i].words),
+      );
+      expect(meanWordComplexity(levels[i + 1].words)).toBeGreaterThan(
+        meanWordComplexity(levels[i].words),
       );
     }
   });

@@ -262,6 +262,26 @@ export async function runLevelingWavesE2E() {
       mod.useRunStore.setState({ highestUnlocked: 30 });
     });
 
+    // Verify rebalanced mid-campaign Zone 3 Level 15 ('Reef Run 5') live on canvas before jumping to Level 30
+    await page.waitForSelector('button[title="Reef Run 5"]:not([disabled])');
+    await page.click('button[title="Reef Run 5"]');
+    await page.waitForFunction(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene('GameScene');
+      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-15');
+    });
+
+    await stepPhaserFrames(page, 2, 16.67);
+    await stepPhaserFrames(page, 180, 16.67); // ~3.0s simulated gameplay on Level 15
+    const l15State = await readSceneState(page);
+    assert.equal(l15State.level.fishQuota, 36, 'Level 15 fishQuota must be rebalanced to 36');
+    assert.equal(l15State.level.baseSpeed, 113, 'Level 15 baseSpeed must be rebalanced to 113 px/s');
+    assert.equal(l15State.level.maxActive, 6, 'Level 15 maxActive must be 6');
+    assert.ok(l15State.enemies.length >= 2, `Expected live spawns on Level 15, saw ${l15State.enemies.length}`);
+    for (const enemy of l15State.enemies) {
+      assert.notEqual(enemy.textureKey, '__MISSING', 'Level 15 creature must not use __MISSING texture');
+    }
+    await page.click('button:has-text("Quit to menu")');
     await page.waitForSelector('button[title="Twilight Trench 10"]:not([disabled])');
     await page.click('button[title="Twilight Trench 10"]');
     await page.waitForFunction(() => {

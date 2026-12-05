@@ -75,4 +75,40 @@ describe('WaveScripts & small-quota safety (waveScripts.test.ts)', () => {
     expect(getAllowedCreaturesForLevel(21)).toContain('anglerfish');
     expect(getAllowedCreaturesForLevel(30)).toHaveLength(8);
   });
+
+  it('tempers mid-campaign wave multipliers, breathers, and special-species pressure across Zones 3–5 relative to Zone 6', () => {
+    const z3 = levelCatalog.findWaveScript(15)!;
+    const z4 = levelCatalog.findWaveScript(16)!;
+    const z5Early = levelCatalog.findWaveScript(22)!;
+    const z5Late = levelCatalog.findWaveScript(25)!;
+    const z6 = levelCatalog.findWaveScript(28)!;
+
+    // Zones 3–5 give wider inter-wave recovery breathers than Zone 6 while keeping 2000ms Diver Descent
+    expect(z3.waves[0].breatherAfterMs).toBeGreaterThan(z6.waves[0].breatherAfterMs);
+    expect(z4.waves[1].breatherAfterMs).toBeGreaterThan(z6.waves[1].breatherAfterMs);
+    expect(z5Early.waves[1].breatherAfterMs).toBeGreaterThan(z6.waves[1].breatherAfterMs);
+    for (const script of [z3, z4, z5Early, z5Late, z6]) {
+      expect(script.waves[2].breatherAfterMs).toBe(2000);
+      expect(script.waves[2].isDiverDescentAfter).toBe(true);
+      expect(script.waves[3].breatherAfterMs).toBe(0);
+    }
+
+    // Wave 4 climax rate multipliers climb monotonically: Zone 3 < Zone 4 < Zone 5 < Zone 6
+    expect(z3.waves[3].spawnRateMultiplier).toBeLessThan(z4.waves[3].spawnRateMultiplier);
+    expect(z4.waves[3].spawnRateMultiplier).toBeLessThan(z5Late.waves[3].spawnRateMultiplier);
+    expect(z5Late.waves[3].spawnRateMultiplier).toBeLessThan(z6.waves[3].spawnRateMultiplier);
+
+    // 3-plate Tiger Shark is withheld from Wave 1 warmup across Zone 4 (L16–20)
+    for (let lv = 16; lv <= 20; lv++) {
+      const ws = levelCatalog.findWaveScript(lv)!;
+      expect(ws.waves[0].archetypeWeights?.tiger_shark).toBe(0);
+    }
+
+    // Climax anchors spotlight single signature threats through L23 before pairing Tiger + Angler at L24+
+    expect(z3.waves[3].guaranteedArchetypes).toEqual(['hammerhead']);
+    expect(z4.waves[3].guaranteedArchetypes).toEqual(['tiger_shark']);
+    expect(z5Early.waves[3].guaranteedArchetypes).toEqual(['anglerfish']);
+    expect(z5Late.waves[3].guaranteedArchetypes).toEqual(['tiger_shark', 'anglerfish']);
+    expect(z6.waves[3].guaranteedArchetypes).toEqual(['tiger_shark', 'anglerfish']);
+  });
 });

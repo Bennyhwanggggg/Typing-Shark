@@ -35,7 +35,7 @@ describe('static catalog api (getLevels / getLevel)', () => {
 
     expect(l15.id).toBe('level-15');
     expect(l15.difficulty).toBe('medium');
-    expect(l15.wordsByLength?.xlong?.length).toBe(10);
+    expect(l15.wordsByLength?.xlong?.length).toBe(7);
 
     expect(l30.id).toBe('level-30');
     expect(l30.difficulty).toBe('hard');

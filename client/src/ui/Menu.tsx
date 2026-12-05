@@ -43,7 +43,7 @@ function buildFallbackSummaries(): LevelSummary[] {
       id: `level-${n}`,
       name: `Level ${n}`,
       difficulty,
-      fishQuota: n <= 10 ? 5 + (n - 1) * 2 : n <= 20 ? 29 + (n - 11) * 2 : 53 + (n - 21) * 2,
+      fishQuota: n <= 10 ? 5 + (n - 1) * 2 : n <= 20 ? 28 + (n - 11) * 2 : 48 + (n - 21) * 3,
     };
   });
 }
