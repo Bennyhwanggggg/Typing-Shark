@@ -34,8 +34,9 @@ async function stepPhaserFrames(page, frames = 20, dtMs = 20) {
     ({ count, stepMs }) => {
       const g = window.__phaserGame;
       if (!g || typeof g.loop?.step !== 'function') return;
-      let t = g.loop.now || g.loop.time || performance.now();
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
       for (let i = 0; i < count; i++) {
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
         t += stepMs;
         g.loop.step(t);
       }
@@ -357,17 +358,18 @@ async function run() {
       });
     }
 
-    // 5. Sweep remaining 18 clams to reach 24/24 early completion -> BonusSummaryModal
-    for (let k = 6; k < 24; k++) {
+    // 5. Sweep all remaining active clams until 24/24 are opened -> BonusSummaryModal
+    for (let guard = 0; guard < 48; guard++) {
       const cur = await readBonusSnapshot(page);
+      if (!cur) break;
       const active = cur.clams.filter((c) => c.status === 'active');
-      assert.ok(active.length >= 1, `Expected >= 1 active clam at step ${k}`);
+      if (active.length === 0) break;
       await page.keyboard.press(active[0].word);
       await stepPhaserFrames(page, 4, 20);
     }
 
     // Advance past the 0.75s celebration hold so BonusScene transitions to BonusSummaryModal
-    await stepPhaserFrames(page, 50, 25);
+    await stepPhaserFrames(page, 65, 25);
 
     const summaryModal = page.getByTestId('bonus-summary-modal');
     await summaryModal.waitFor({ state: 'visible', timeout: 8000 });

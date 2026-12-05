@@ -783,7 +783,7 @@ export function App() {
   if (appState === 'boss') {
     return (
       <div style={{ position: 'relative' }}>
-        <HUD onQuit={handleQuit} />
+        <HUD onQuit={handleQuit} isBoss />
         <BossGame initialLives={initialLives} onEnd={handleBossEnd} />
         <PauseOverlay />
       </div>

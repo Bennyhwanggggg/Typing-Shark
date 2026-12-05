@@ -28,10 +28,23 @@ export function PauseButton({ variant = 'hud' }: PauseButtonProps) {
       title={tooltip}
       tabIndex={-1}
       onMouseDown={(e) => e.preventDefault()}
+      onFocus={(e) => {
+        e.currentTarget.blur();
+      }}
       onKeyDown={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === 'Enter') {
           e.preventDefault();
           e.currentTarget.blur();
+          if (!e.repeat) {
+            eventBus.emit('match:pauseRequested', undefined);
+          }
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          e.currentTarget.blur();
+          if (!e.repeat && !paused) {
+            eventBus.emit('match:zapperRequested', undefined);
+          }
         }
       }}
       onKeyUp={(e) => {

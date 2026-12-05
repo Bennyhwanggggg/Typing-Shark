@@ -45,6 +45,27 @@ body {
   z-index: 55;
 }
 
+.hud--boss {
+  padding: 0.16rem 0.3rem;
+  gap: 0.15rem 0.18rem;
+}
+
+.hud--boss .hud-pill {
+  padding: 0.14rem 0.28rem;
+  font-size: 0.85rem;
+}
+
+.hud--boss .hud-value {
+  font-size: 0.9rem;
+}
+
+.hud--boss .hud-audio-btn,
+.hud--boss .hud-pause-btn,
+.hud--boss .hud-quit {
+  padding: 0.16rem 0.38rem;
+  font-size: 0.8rem;
+}
+
 .hud-pill {
   display: inline-block;
   vertical-align: middle;

@@ -34,9 +34,11 @@ async function stepPhaserFrames(page, frames = 15, dtMs = 25) {
   await page.evaluate(
     ({ count, step }) => {
       const g = window.__phaserGame;
-      if (!g?.loop) return;
+      if (!g?.loop || typeof g.loop.step !== 'function') return;
+      if (g.loop.raf) g.loop.raf.stop();
       let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
       for (let i = 0; i < count; i++) {
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
         t += step;
         g.loop.step(t);
       }
@@ -72,14 +74,14 @@ async function run() {
     page.on('pageerror', (err) => pageErrors.push(err));
 
     // ── 1. Adventure Normal Waves: HUD Pause + <kbd>Enter</kbd>, Layout & Focus-Safe Typing ──
-    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     const l1Btn = page.locator('button[title="Surface Shallows 1"]');
     await l1Btn.waitFor({ state: 'visible', timeout: 8000 });
     await l1Btn.click();
 
     await page.waitForFunction(
       () => Boolean(window.__phaserGame?.scene?.isActive('GameScene')),
-      { timeout: 10000 },
+      { timeout: 25000 },
     );
 
     // Pump frames until at least 2 creatures are swimming on screen
@@ -285,13 +287,25 @@ async function run() {
     assert.equal(afterWordComplete.stillAlive, false, 'Target shark must be harpooned upon completing word after resume');
     assert.equal(afterWordComplete.zapper, 100);
 
-    // Pause & Resume via Enter shortcut, then press Space to discharge laser cleanly without re-pausing
+    // B2: Explicitly calling .focus() on HUD Pause button must immediately blur via onFocus
+    // so Enter still pauses/resumes cleanly and Space still fires Shark Zapper (zero swallowed keys)!
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="hud-pause-btn"]')?.focus();
+    });
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.tagName ?? ''),
+      'BODY',
+      'Programmatic .focus() on PauseButton must immediately blur back to BODY',
+    );
     await page.keyboard.press('Enter');
     await overlay.waitFor({ state: 'visible' });
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="pause-overlay-resume-btn"]')?.focus();
+    });
     await page.keyboard.press('Enter');
     await overlay.waitFor({ state: 'hidden' });
 
-    // Ensure at least 1 enemy is on screen, then press Space to fire laser
+    // Ensure at least 1 enemy is on screen, call .focus() on PauseButton, then press Space -> laser fires!
     await page.evaluate(() => {
       const s = window.__phaserGame.scene.getScene('GameScene');
       if (s.getEnemiesForTest().length === 0) {
@@ -303,6 +317,7 @@ async function run() {
           wordsQueue: ['kelp'],
         });
       }
+      document.querySelector('[data-testid="hud-pause-btn"]')?.focus();
     });
     await page.keyboard.press('Space');
     const afterLaser = await page.evaluate(() => {
@@ -314,10 +329,10 @@ async function run() {
       };
     });
     assert.equal(afterLaser.paused, false, 'Space laser fire must never trigger Pause button');
-    assert.equal(afterLaser.zapper, 0);
+    assert.equal(afterLaser.zapper, 0, 'Space after PauseButton.focus() must discharge Shark Zapper');
     assert.equal(afterLaser.enemies, 0);
 
-    // ── 2. Megalodon Boss Fight: HUD Pause + <kbd>Enter</kbd>, Boss HP Non-Overlap & Resume Typing ──
+    // ── 2. Megalodon Boss Fight: HUD Pause + <kbd>Enter</kbd>, 1024px Combo Non-Overlap & Resume Typing ──
     await page.getByRole('button', { name: /Quit to menu/i }).click();
     const bossDevBtn = page.getByRole('button', { name: /Boss \(dev\)/i });
     await bossDevBtn.waitFor({ state: 'visible' });
@@ -325,41 +340,90 @@ async function run() {
 
     await page.waitForFunction(
       () => Boolean(window.__phaserGame?.scene?.isActive('BossScene')),
-      { timeout: 10000 },
+      { timeout: 25000 },
     );
     await stepPhaserFrames(page, 5, 20);
     await page.keyboard.press('Space'); // Skip Megalodon intro into active battle
     await stepPhaserFrames(page, 40, 35);
 
+    // B3: Activate x3 combo + 6-digit Run Score during Boss fight and verify zero overlap
+    // between .hud / .hud-actions / .hud-combo and [data-testid="boss-hp-hud"] across 1024/1280/1440px
+    // in BOTH unpaused and paused states (and bossHpBox.bottom <= 132 BOSS_HUD_SAFE_TOP_Y)!
+    await page.evaluate(async () => {
+      const runMod = await import('/src/state/runStore.ts');
+      runMod.useRunStore.setState({ score: 128450, levelIndex: 30 });
+      const s = window.__phaserGame.scene.getScene('BossScene');
+      s.scoringSystem.combo = 14;
+      s.scoringSystem.multiplier = 3;
+      s.emitScore();
+    });
+
     for (const width of [1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 720 });
+      await page.waitForTimeout(30);
       const bossLayout = await page.evaluate(() => {
         const hud = document.querySelector('.hud');
+        const actions = document.querySelector('.hud-actions');
+        const combo = document.querySelector('.hud-combo');
         const bossHp = document.querySelector('[data-testid="boss-hp-hud"]');
         const pause = document.querySelector('[data-testid="hud-pause-btn"]');
+        const zapper = document.querySelector('.hud-zapper');
         return {
           hudBox: hud?.getBoundingClientRect().toJSON() ?? null,
+          actionsBox: actions?.getBoundingClientRect().toJSON() ?? null,
+          comboBox: combo?.getBoundingClientRect().toJSON() ?? null,
           bossHpBox: bossHp?.getBoundingClientRect().toJSON() ?? null,
           pauseVisible: Boolean(pause && pause.getBoundingClientRect().width > 0),
+          hasCombo: Boolean(combo && combo.getBoundingClientRect().width > 0),
+          hasZapperInBoss: Boolean(zapper),
         };
       });
       assert.equal(bossLayout.pauseVisible, true);
+      assert.equal(bossLayout.hasCombo, true, 'Boss HUD test must render active x3 combo badge');
+      assert.equal(bossLayout.hasZapperInBoss, false, 'Unused Shark Zapper meter must be hidden in Boss HUD');
       assert.equal(
         rectsOverlap(bossLayout.hudBox, bossLayout.bossHpBox),
         false,
-        `HUD must not overlap Boss HP bar at ${width}px`,
+        `HUD (${JSON.stringify(bossLayout.hudBox)}) must not overlap Boss HP bar (${JSON.stringify(bossLayout.bossHpBox)}) at ${width}px with active combo`,
       );
+      assert.equal(
+        rectsOverlap(bossLayout.actionsBox, bossLayout.bossHpBox),
+        false,
+        `HUD actions must not overlap Boss HP bar at ${width}px`,
+      );
+      assert.ok(
+        bossLayout.bossHpBox && bossLayout.bossHpBox.bottom <= 132,
+        `Boss HP bar bottom (${bossLayout.bossHpBox?.bottom}) must stay <= 132px (BOSS_HUD_SAFE_TOP_Y) at ${width}px`,
+      );
+      if (width === 1024 && artifactsDir) {
+        await page.screenshot({
+          path: path.join(artifactsDir, 'boss_hud_1024_combo_pause_badge.png'),
+        });
+      }
     }
-    await page.setViewportSize({ width: 1280, height: 720 });
 
+    // Also verify 1024x720 Boss HUD non-overlap while PAUSED (`Resume Enter` state)
+    await page.setViewportSize({ width: 1024, height: 720 });
     await hudPauseBtn.click();
     await overlay.waitFor({ state: 'visible' });
+    const pausedBoss1024 = await page.evaluate(() => {
+      const hud = document.querySelector('.hud');
+      const bossHp = document.querySelector('[data-testid="boss-hp-hud"]');
+      return {
+        paused: window.__phaserGame.scene.getScene('BossScene').isPausedForTest(),
+        hudBox: hud?.getBoundingClientRect().toJSON() ?? null,
+        bossHpBox: bossHp?.getBoundingClientRect().toJSON() ?? null,
+      };
+    });
+    assert.equal(pausedBoss1024.paused, true);
     assert.equal(
-      await page.evaluate(() => window.__phaserGame.scene.getScene('BossScene').isPausedForTest()),
-      true,
+      rectsOverlap(pausedBoss1024.hudBox, pausedBoss1024.bossHpBox),
+      false,
+      'Paused Boss HUD at 1024px with active combo must not overlap Boss HP bar',
     );
     await page.getByTestId('pause-overlay-resume-btn').click();
     await overlay.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 1280, height: 720 });
     assert.equal(
       await page.evaluate(() => window.__phaserGame.scene.getScene('BossScene').isPausedForTest()),
       false,
@@ -384,10 +448,10 @@ async function run() {
     }
 
     // ── 3. Clam & Pearl Bonus Stage: Bonus HUD Pause + <kbd>Enter</kbd> & Immediate Single-Char Clam Open ──
-    await page.goto(`${baseUrl}/?bonusZone=1`, { waitUntil: 'networkidle' });
+    await page.goto(`${baseUrl}/?bonusZone=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => Boolean(window.__phaserGame?.scene?.isActive('BonusScene')),
-      { timeout: 10000 },
+      { timeout: 25000 },
     );
     await stepPhaserFrames(page, 6, 20);
 

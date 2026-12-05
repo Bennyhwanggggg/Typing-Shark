@@ -72,5 +72,12 @@ describe('<HUD /> sound toggle, focus safety & live wave/depth/cleared telemetry
     });
     expect(hudRegion).toHaveClass('hud--paused');
     expect(screen.getByTestId('hud-pause-btn')).toHaveTextContent('Resume Enter');
+
+    // Boss mode hides the unused Shark Zapper meter so Boss HUD stays single-row at 1024px
+    cleanup();
+    render(<HUD onQuit={vi.fn()} isBoss />);
+    expect(
+      screen.queryByRole('progressbar', { name: /shark zapper charge/i }),
+    ).not.toBeInTheDocument();
   });
 });

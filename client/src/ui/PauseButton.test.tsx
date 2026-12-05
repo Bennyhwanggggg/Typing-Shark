@@ -30,14 +30,19 @@ describe('<PauseButton /> & <PauseOverlay /> shortcut badge, toggle wiring & foc
     expect(kbd).toHaveTextContent('Enter');
   });
 
-  it('prevents mousedown focus, emits match:pauseRequested on click, toggles to Resume + Enter, and never traps Space/Enter', async () => {
+  it('prevents mousedown/programmatic focus, toggles cleanly via click or Enter, and never swallows Space zapper', async () => {
     const pauseRequests: number[] = [];
+    const zapperRequests: number[] = [];
     const onPauseRequested = () => {
       pauseRequests.push(pauseRequests.length + 1);
       const next = !useMatchStore.getState().paused;
       useMatchStore.getState().setPaused(next);
     };
+    const onZapperRequested = () => {
+      zapperRequests.push(zapperRequests.length + 1);
+    };
     eventBus.on('match:pauseRequested', onPauseRequested);
+    eventBus.on('match:zapperRequested', onZapperRequested);
 
     try {
       render(
@@ -91,18 +96,34 @@ describe('<PauseButton /> & <PauseOverlay /> shortcut badge, toggle wiring & foc
       expect(useMatchStore.getState().paused).toBe(false);
       expect(document.activeElement).toBe(document.body);
 
-      // Subsequent Space / Enter / letter keys must NOT trigger synthetic button clicks
-      await userEvent.keyboard(' shark');
-      expect(pauseRequests).toHaveLength(4);
-
-      // Even if focus is explicitly forced onto hudBtn, Space/Enter keydown blurs without double-clicking
+      // Programmatic .focus() immediately blurs via onFocus so activeElement stays off button
       hudBtn.focus();
-      fireEvent.keyDown(hudBtn, { key: ' ', code: 'Space' });
-      fireEvent.keyUp(hudBtn, { key: ' ', code: 'Space' });
       expect(document.activeElement).not.toBe(hudBtn);
-      expect(pauseRequests).toHaveLength(4);
+
+      // Direct synthetic keydown on hudBtn forwards Enter -> pauseRequested once (ignoring repeat)
+      fireEvent.keyDown(hudBtn, { key: 'Enter', code: 'Enter' });
+      fireEvent.keyDown(hudBtn, { key: 'Enter', code: 'Enter', repeat: true });
+      expect(pauseRequests).toHaveLength(5);
+      expect(useMatchStore.getState().paused).toBe(true);
+
+      // While paused, Space keydown on hudBtn does NOT fire zapper or unpause
+      fireEvent.keyDown(hudBtn, { key: ' ', code: 'Space' });
+      expect(zapperRequests).toHaveLength(0);
+      expect(useMatchStore.getState().paused).toBe(true);
+
+      // Enter keydown on hudBtn resumes cleanly; Space keydown while unpaused forwards zapperRequested once
+      fireEvent.keyDown(hudBtn, { key: 'Enter', code: 'Enter' });
+      expect(pauseRequests).toHaveLength(6);
+      expect(useMatchStore.getState().paused).toBe(false);
+
+      fireEvent.keyDown(hudBtn, { key: ' ', code: 'Space' });
+      fireEvent.keyDown(hudBtn, { key: ' ', code: 'Space', repeat: true });
+      fireEvent.keyUp(hudBtn, { key: ' ', code: 'Space' });
+      expect(zapperRequests).toHaveLength(1);
+      expect(pauseRequests).toHaveLength(6);
     } finally {
       eventBus.off('match:pauseRequested', onPauseRequested);
+      eventBus.off('match:zapperRequested', onZapperRequested);
     }
   });
 });
