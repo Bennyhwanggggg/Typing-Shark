@@ -11,6 +11,7 @@ One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
 - [`0047-laser-energy-and-enter-pause`](../change_log/0047-laser-energy-and-enter-pause/change_summary.md) — 0047 — Reliable laser controls and Enter pause
+- [`0046-zone-3-to-5-difficulty-rebalance`](../change_log/0046-zone-3-to-5-difficulty-rebalance/change_summary.md) — 0046 — Rebalance Zones 3–5 difficulty curve for smoother mid-campaign progression
 - [`0046-visible-pause-controls`](../change_log/0046-visible-pause-controls/change_summary.md) — 0046 — Visible pause and resume controls
 - [`0045-one-command-local-dev-onboarding`](../change_log/0045-one-command-local-dev-onboarding/change_summary.md) — 0045 — One-Command Root Local Dev Bootstrap, Developer Guide & Repo Hygiene
 - [`0044-fuzz-testing-and-user-journeys`](../change_log/0044-fuzz-testing-and-user-journeys/change_summary.md) — 0044 — Comprehensive Deterministic Fuzz Suites, Full WebGL User Journeys & Edge-Case Hardening
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
 - [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
 - [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
-- [`0028-spine-animation-ocean-backdrop`](../change_log/0028-spine-animation-ocean-backdrop/change_summary.md) — 0028 — Continuous Spine-Mesh Animation Engine & 6-Zone Underwater Backdrop
 
 ## Git commits (last 20)
 
@@ -37,6 +37,11 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+ef933f3  2026-12-05  Merge pull request #45 from Bennyhwanggggg/cursor/rebalance-zones-3-to-5
+68b685f  2026-12-05  test(e2e): guard BossScene defeat RAF teardown and g.loop.now stepping
+e0871ac  2026-12-05  test(e2e): step BossScene loop deterministically in Journey 5 under CI load
+5488505  2026-12-05  feat(catalog): rebalance Zones 3-5 difficulty curve for smoother progression
+1ee3146  2026-12-04  chore(docs): regenerate recent-changes digest [skip ci]
 d83f584  2026-12-04  fix: preserve laser energy and add Enter pause controls
 13750ae  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 2c54e27  2026-11-30  Merge pull request #42 from Bennyhwanggggg/cursor/one-command-local-dev-39bf
@@ -52,9 +57,4 @@ a8c84ad  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 abdc32b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 f3076d7  2026-11-29  Merge pull request #39 from Bennyhwanggggg/cursor/species-swim-locomotion-016e
 cb16ddb  2026-11-29  feat(rendering): add 6-frame species-accurate swim sprite sheets and marine locomotion profiles
-0bf6889  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-c81dab8  2026-11-29  Merge pull request #36 from Bennyhwanggggg/cursor/clear-time-precision-stars-d7f2
-df5eacc  2026-11-29  fix(mastery,scenes): calibrate L12-30 maxActive par times and harden battle clocks against hidden-tab jumps
-8768e87  2026-11-29  feat(mastery,ui): replace WPM with calibrated Clear-Time + Precision 1-3 Star system
-e185ed5  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
 ```
