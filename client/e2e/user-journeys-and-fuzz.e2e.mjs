@@ -818,6 +818,16 @@ async function run() {
     await page.keyboard.press('Space');
 
     await waitForActiveScene(page, 'BossScene');
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene?.('BossScene');
+      if (!g || !s) return;
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let i = 0; i < 60 && !/ABYSSAL ANOMALY/i.test(s.getLastBannerTextForTest() || ''); i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
     await page.waitForFunction(
       () => {
         const s = window.__phaserGame?.scene?.getScene?.('BossScene');
@@ -832,6 +842,16 @@ async function run() {
 
     // Skip intro via Space -> fight across Phases I, II (Jellyfish overload), and III -> Defeat Boss!
     await page.keyboard.press('Space');
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene?.('BossScene');
+      if (!g || !s) return;
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let i = 0; i < 120 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
     await page.waitForFunction(
       () => {
         const s = window.__phaserGame?.scene?.getScene?.('BossScene');
@@ -849,6 +869,16 @@ async function run() {
       () => window.__phaserGame.scene.getScene('BossScene').getProjectilesForTest()[0].word,
     );
     await typeWord(page, p1Word);
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene?.('BossScene');
+      if (!g || !s) return;
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let i = 0; i < 60 && s.getBossHpForTest() > 11; i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
     await page.waitForFunction(
       () => window.__phaserGame?.scene?.getScene?.('BossScene')?.getBossHpForTest() === 11,
       null,
@@ -881,10 +911,16 @@ async function run() {
 
     // Phase 3 Final Stand (HP = 1) -> deflect final torpedo -> Megalodon defeated -> CHAMPION!
     await page.evaluate(() => {
-      const s = window.__phaserGame.scene.getScene('BossScene');
+      const g = window.__phaserGame;
+      const s = g.scene.getScene('BossScene');
       s.setBossHpForTest(1);
       s.bossStunMs = 0;
       s.nextFireAt = 0;
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+      for (let i = 0; i < 20 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+        t += 16.67;
+        g.loop.step(t);
+      }
     });
     await page.waitForFunction(
       () => (window.__phaserGame?.scene?.getScene?.('BossScene')?.getProjectilesForTest()?.length ?? 0) >= 1,
@@ -900,6 +936,16 @@ async function run() {
       return p.word;
     });
     await typeWord(page, finalBossWord);
+    await page.evaluate(() => {
+      const g = window.__phaserGame;
+      if (!g) return;
+      let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+      for (let i = 0; i < 90; i++) {
+        if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+        t += 16.67;
+        g.loop.step(t);
+      }
+    });
 
     await page.getByRole('heading', { name: /CHAMPION!/i }).waitFor({ state: 'visible', timeout: 15000 });
     await page.getByTestId('boss-stars').waitFor({ state: 'visible' });
