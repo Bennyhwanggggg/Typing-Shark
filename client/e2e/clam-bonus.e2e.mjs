@@ -411,11 +411,13 @@ async function run() {
     // 6. Continue cleanly after BonusSummaryModal -> DiveTransition -> Level 6 with score carry-over
     const continueBtn = page.getByTestId('bonus-continue-btn');
     assert.match(await continueBtn.innerText(), /Continue to Level 6/i);
-    await continueBtn.click();
+    // CI flake guard: Enter is the canonical continue control for this modal and
+    // avoids occasional Playwright "stable element" timing races on animated canvases.
+    await page.keyboard.press('Enter');
 
     const diveOverlay = page.getByTestId('dive-transition');
     await diveOverlay.waitFor({ state: 'visible', timeout: 8000 });
-    await diveOverlay.click();
+    await page.keyboard.press('Space');
 
     await page.waitForFunction(
       () => {
