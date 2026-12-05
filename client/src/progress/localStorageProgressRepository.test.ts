@@ -145,12 +145,44 @@ describe('LocalStorageProgressRepository', () => {
     expect(sanitized.activeRun?.score).toBe(800); // 500 + 300
     expect(sanitized.activeRun?.totalCorrectChars).toBe(120);
     expect(sanitized.activeRun?.totalKeystrokes).toBe(120);
-    // Bonus zone 6 continuation must normalize deterministically to final_boss
+    // Bonus zone 6 continuation must normalize deterministically to final_boss with positive integer seed
     expect(sanitized.activeRun?.target).toEqual({
       kind: 'bonus',
       zoneNumber: 6,
       continuation: { kind: 'final_boss' },
+      seed: expect.any(Number),
     });
+  });
+
+  it('keeps zone-end milestone stars (5, 10, 15, 20, 25) gated until bonus completion and cleans up legacy key on save', () => {
+    const repo = new LocalStorageProgressRepository();
+    window.localStorage.setItem(
+      LEGACY_RUN_STORAGE_KEY,
+      JSON.stringify({ state: { highestUnlocked: 5, levelStars: { '5': 3 } } }),
+    );
+    window.localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        updatedAt: '2026-12-05T00:00:00.000Z',
+        highestUnlocked: 5,
+        levelStars: { '1': 3, '2': 3, '3': 3, '4': 3, '5': 3 },
+        campaignBestScores: {},
+        campaignBestClearTimes: {},
+        activeRun: null,
+      }),
+    );
+
+    const loaded = repo.load();
+    expect(loaded.highestUnlocked).toBe(5);
+
+    // Saving with cleared stars must also remove legacy run key so stale legacy stars cannot resurrect
+    repo.save({
+      ...loaded,
+      levelStars: {},
+    });
+    expect(window.localStorage.getItem(LEGACY_RUN_STORAGE_KEY)).toBeNull();
+    expect(repo.load().levelStars).toEqual({});
   });
 
   it('merges legacy typing_shark_run_v1 and typing_shark_stars_v1 keys cleanly on load', () => {

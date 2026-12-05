@@ -57,22 +57,28 @@ async function stepUntilEnemies(page, minCount = 1, maxFrames = 240, dtMs = 35) 
   return 0;
 }
 
-async function clearCurrentLevelByTyping(page, expectedQuota = 5) {
+async function clearCurrentLevelByTyping(page) {
   const cleared = [];
-  for (let iter = 0; iter < 400 && cleared.length < expectedQuota; iter++) {
+  for (let iter = 0; iter < 600; iter++) {
     await stepPhaserFrames(page, 12, 20);
-    const enemies = await page.evaluate(() => {
+    const snap = await page.evaluate(() => {
       const g = window.__phaserGame;
       const s = g?.scene?.getScene('GameScene');
-      if (!s || !g.scene.isActive('GameScene')) return [];
-      return s.getEnemiesForTest().map((e) => ({
-        id: e.id,
-        word: e.word,
-        x: e.x,
-      }));
+      if (!s || !g.scene.isActive('GameScene') || s.gameEnded) {
+        return { ended: true, enemies: [] };
+      }
+      return {
+        ended: false,
+        enemies: s.getEnemiesForTest().map((e) => ({
+          id: e.id,
+          word: e.word,
+          x: e.x,
+        })),
+      };
     });
-    if (enemies.length === 0) continue;
-    const target = [...enemies].sort((a, b) => a.x - b.x || a.id - b.id)[0];
+    if (snap.ended) break;
+    if (snap.enemies.length === 0) continue;
+    const target = [...snap.enemies].sort((a, b) => a.x - b.x || a.id - b.id)[0];
     for (const ch of target.word) {
       await page.keyboard.press(ch);
       await stepPhaserFrames(page, 1, 16.67);
@@ -234,11 +240,131 @@ export async function runProgressPersistenceE2E() {
     await page2.locator('[aria-label="Lives: 2"]').waitFor({ state: 'visible' });
     await maybeCapture(page2, artifactsDir, 'progress_persistence_02_resumed_gameplay_hud.png');
 
-    // 5. Return to Menu -> verify non-destructive New Run & confirmed Reset Progress
+    // 5. Return to Menu -> verify clicking Level 2 tile does NOT refill lives to 3/3!
     await page2.getByRole('button', { name: /Quit to menu/i }).click();
     await page2.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
 
-    // Non-destructive New Run clears active run banner but keeps Level 2 unlocked & ★★★ on Level 1
+    await page2.click('button[title="Surface Shallows 2"]');
+    await page2.waitForFunction(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene('GameScene');
+      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-2');
+    });
+    const tileLives = await page2.evaluate(() =>
+      window.__phaserGame.scene.getScene('GameScene').getLivesForTest(),
+    );
+    assert.equal(
+      tileLives,
+      2,
+      'Clicking the active Level 2 tile on Menu must preserve 2/3 lives rather than refilling to 3/3',
+    );
+
+    // 6. Let remaining 2 lives hit 0 -> Game Over must terminate the dead run (no zombie Resume banner on reload)!
+    await page2.evaluate(() => {
+      const g = window.__phaserGame;
+      const s = g.scene.getScene('GameScene');
+      if (g.loop.raf) g.loop.raf.stop();
+      let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+      for (let bite = 0; bite < 2; bite++) {
+        for (let i = 0; i < 220 && s.getEnemiesForTest().length < 1; i++) {
+          t += 40;
+          g.loop.step(t);
+        }
+        const enemy = s.getEnemiesForTest()[0];
+        if (!enemy) throw new Error('Expected enemy for Game Over test');
+        enemy.visual.x = 90;
+        enemy.x = 90;
+        t += 20;
+        g.loop.step(t);
+      }
+    });
+    await page2.getByRole('heading', { name: /Game Over/i }).waitFor({ state: 'visible' });
+
+    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.waitForSelector('button[title="Surface Shallows 2"]:not([disabled])');
+    assert.equal(
+      await page2.getByTestId('resume-run-banner').count(),
+      0,
+      'Game Over must clear the dead active run so reload shows no zombie Resume banner',
+    );
+    assert.match(await page2.getByTestId('level-stars-1').innerText(), /★★★/);
+
+    // 7. Mandatory Zone-End Clam Bonus gating & deterministic BonusGame seed across mid-bonus reload
+    await page2.evaluate(async () => {
+      const mod = await import('/src/state/runStore.ts');
+      mod.useRunStore.getState().startRun();
+      for (let lv = 1; lv <= 4; lv++) {
+        mod.useRunStore.getState().setLevelIndex(lv);
+        mod.useRunStore.getState().recordLevelWin(150, 20, 40, 40, 3);
+      }
+    });
+    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.waitForSelector('button[title="Surface Shallows 5"]:not([disabled])');
+
+    // Clear Level 5 -> Level 6 MUST stay locked until Zone 1 Clam Bonus completes!
+    await page2.click('button[title="Surface Shallows 5"]');
+    await page2.waitForFunction(() => {
+      const g = window.__phaserGame;
+      const s = g?.scene?.getScene('GameScene');
+      return Boolean(g?.scene?.isActive('GameScene') && s?.level?.id === 'level-5');
+    });
+    const lv5Quota = await page2.evaluate(
+      () => window.__phaserGame.scene.getScene('GameScene').level.fishQuota,
+    );
+    const clearedLv5 = await clearCurrentLevelByTyping(page2);
+    assert.ok(
+      clearedLv5.length >= lv5Quota,
+      `Expected to clear >= ${lv5Quota} words on Level 5, cleared ${clearedLv5.length}`,
+    );
+    await page2.waitForSelector('h1:has-text("You Pass Level 5!")', { timeout: 5000 });
+
+    await page2.getByRole('button', { name: /Main Menu/i }).click();
+    await page2.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
+    assert.equal(
+      await page2.locator('button[title*="complete Level 5 first"]').isDisabled(),
+      true,
+      'Level 6 must stay locked until mandatory Zone 1 Clam Bonus is completed',
+    );
+
+    // Enter Zone 1 Bonus via Resume Run -> snapshot clam words & pearls -> reload mid-bonus -> verify identical layout!
+    await page2.getByTestId('resume-run-btn').click();
+    await page2.waitForFunction(() => {
+      const g = window.__phaserGame;
+      return Boolean(g?.scene?.isActive('BonusScene'));
+    });
+    await stepPhaserFrames(page2, 4, 16.67);
+    const bonusSnapBeforeReload = await page2.evaluate(() =>
+      window.__phaserGame
+        .scene.getScene('BonusScene')
+        .getBonusSnapshotForTest()
+        .clams.map((c) => `${c.id}:${c.word}:${c.hasPearl ? 1 : 0}`),
+    );
+
+    await page2.reload({ waitUntil: 'networkidle' });
+    await page2.getByTestId('resume-run-btn').waitFor({ state: 'visible' });
+    await page2.getByTestId('resume-run-btn').click();
+    await page2.waitForFunction(() => {
+      const g = window.__phaserGame;
+      return Boolean(g?.scene?.isActive('BonusScene'));
+    });
+    await stepPhaserFrames(page2, 4, 16.67);
+    const bonusSnapAfterReload = await page2.evaluate(() =>
+      window.__phaserGame
+        .scene.getScene('BonusScene')
+        .getBonusSnapshotForTest()
+        .clams.map((c) => `${c.id}:${c.word}:${c.hasPearl ? 1 : 0}`),
+    );
+    assert.deepEqual(
+      bonusSnapAfterReload,
+      bonusSnapBeforeReload,
+      'Mid-bonus reload + Resume Run must preserve exact deterministic pearl & letter layout',
+    );
+
+    // 8. Return to Menu -> verify non-destructive New Run & confirmed Reset Progress
+    await page2.getByRole('button', { name: /Quit to menu/i }).click();
+    await page2.getByTestId('resume-run-banner').waitFor({ state: 'visible' });
+
+    // Non-destructive New Run clears active run banner but keeps unlocked levels & ★★★
     await page2.getByTestId('new-run-btn').click();
     assert.equal(
       await page2.getByTestId('resume-run-banner').count(),

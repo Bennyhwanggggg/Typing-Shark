@@ -19,7 +19,7 @@ import {
 import { calculateStageMastery } from './game/systems/ScoringSystem';
 import { formatClearTime, formatParTime } from './catalog/starTargets';
 import { useMatchStore } from './state/matchStore';
-import { useRunStore } from './state/runStore';
+import { deriveBonusSeed, useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
 import { leaderboardService } from './leaderboard';
 import { soundEngine } from './audio';
@@ -79,6 +79,7 @@ interface PendingDive {
 interface ActiveBonusConfig {
   zoneNumber: number;
   runNonce: number;
+  seed?: number;
   continuation: BonusContinuation;
 }
 
@@ -198,10 +199,27 @@ export function App() {
 
   const handlePlay = (l: Level) => {
     const levelNum = parseLevelNumber(l.id);
-    beginStage({ kind: 'level', levelNumber: levelNum }, { preserveLives: false });
-    setInitialLives(3);
+    const currentRun = useRunStore.getState();
+    const isResumingSameActiveLevel =
+      currentRun.canResume &&
+      currentRun.resumeTarget.kind === 'level' &&
+      currentRun.resumeTarget.levelNumber === levelNum;
+
+    if (!isResumingSameActiveLevel) {
+      startRun();
+    }
+    const nextLives = isResumingSameActiveLevel
+      ? Math.min(3, Math.max(1, Math.round(currentRun.lives || 3)))
+      : 3;
+
+    beginStage(
+      { kind: 'level', levelNumber: levelNum },
+      { preserveLives: isResumingSameActiveLevel },
+    );
+    setInitialLives(nextLives);
     setPendingDive(null);
     resetMatch();
+    setMatchLives(nextLives);
     setLevel(l);
     setMatchKey((k) => k + 1);
     setAppState('playing');
@@ -209,7 +227,7 @@ export function App() {
 
   const handleResume = async () => {
     if (resumingRef.current) return;
-    const { canResume, resumeTarget, lives } = useRunStore.getState();
+    const { canResume, resumeTarget, lives, runId } = useRunStore.getState();
     if (!canResume) return;
 
     const safeLives = Math.min(3, Math.max(1, Math.round(lives || 3)));
@@ -228,7 +246,12 @@ export function App() {
     }
 
     if (resumeTarget.kind === 'bonus') {
-      beginStage(resumeTarget, { preserveLives: false });
+      const bonusSeed =
+        resumeTarget.seed ?? deriveBonusSeed(runId, resumeTarget.zoneNumber);
+      beginStage(
+        { ...resumeTarget, seed: bonusSeed },
+        { preserveLives: false },
+      );
       setPendingDive(null);
       resetMatch();
       setLevel(null);
@@ -237,6 +260,7 @@ export function App() {
       setBonusConfig({
         zoneNumber: resumeTarget.zoneNumber,
         runNonce: Date.now(),
+        seed: bonusSeed,
         continuation: resumeTarget.continuation,
       });
       setAppState('bonus');
@@ -406,8 +430,15 @@ export function App() {
     if (shouldTriggerBonusAfterLevel(fromLevel)) {
       const zoneNumber = getBonusZoneForLevel(fromLevel);
       const continuation = getBonusContinuationForLevel(fromLevel);
+      const currentSnap = useRunStore.getState();
+      const bonusSeed =
+        currentSnap.resumeTarget.kind === 'bonus' &&
+        currentSnap.resumeTarget.zoneNumber === zoneNumber &&
+        typeof currentSnap.resumeTarget.seed === 'number'
+          ? currentSnap.resumeTarget.seed
+          : deriveBonusSeed(currentSnap.runId, zoneNumber);
       beginStage(
-        { kind: 'bonus', zoneNumber, continuation },
+        { kind: 'bonus', zoneNumber, continuation, seed: bonusSeed },
         { preserveLives: false },
       );
       setInitialLives(3);
@@ -418,6 +449,7 @@ export function App() {
       setBonusConfig({
         zoneNumber,
         runNonce: Date.now(),
+        seed: bonusSeed,
         continuation,
       });
       setAppState('bonus');
@@ -715,6 +747,7 @@ export function App() {
         <BonusGame
           zoneNumber={bonusConfig.zoneNumber}
           runNonce={bonusConfig.runNonce}
+          seed={bonusConfig.seed}
           onQuit={handleQuit}
           onEnd={handleBonusEnd}
         />

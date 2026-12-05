@@ -74,9 +74,11 @@ vi.mock('./game/BossGame', () => ({
 vi.mock('./game/BonusGame', () => ({
   BonusGame: ({
     zoneNumber,
+    seed,
     onEnd,
   }: {
     zoneNumber: number;
+    seed?: number;
     onEnd: (s: {
       zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
       zoneName: string;
@@ -92,7 +94,11 @@ vi.mock('./game/BonusGame', () => ({
       endReason: 'all_opened';
     }) => void;
   }) => (
-    <div data-testid="bonus-game-active" data-zone={zoneNumber}>
+    <div
+      data-testid="bonus-game-active"
+      data-zone={zoneNumber}
+      data-seed={seed ?? ''}
+    >
       <button
         onClick={() =>
           onEnd({
@@ -496,5 +502,106 @@ describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run l
     expect(screen.queryByTestId('reset-progress-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('resume-run-banner')).not.toBeInTheDocument();
     expect(screen.getByTitle(/Locked — complete Level 1 first/i)).toBeDisabled();
+  });
+
+  it('prevents Game Over zombie runs, blocks Menu tile life-refill & bonus-skip exploits, and preserves deterministic BonusGame seed across reload', async () => {
+    const { App } = await import('./App');
+    const firstMount = render(<App />);
+
+    await waitFor(() =>
+      expect(screen.getByTitle('Surface Shallows 1')).toBeInTheDocument(),
+    );
+
+    // 1. Beat Level 1 (score = 500), enter Level 2, drop to 1 life, quit to Menu:
+    //    clicking Level 2 tile MUST preserve 1 life (no free refill to 3/3)!
+    await userEvent.click(screen.getByTitle('Surface Shallows 1'));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /trigger win/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /next level/i }),
+    );
+    await userEvent.keyboard('{Enter}');
+    await screen.findByTestId('phaser-active');
+
+    const runIdBeforeTileClick = useRunStore.getState().runId;
+    useRunStore.getState().setActiveRunLives(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /quit/i }));
+    await screen.findByTestId('resume-run-banner');
+
+    // Clicking Surface Shallows 2 tile directly keeps runId, score=500, and lives=1!
+    await userEvent.click(screen.getByTitle('Surface Shallows 2'));
+    const lv2TileCanvas = await screen.findByTestId('phaser-active');
+    expect(lv2TileCanvas).toHaveAttribute('data-initial-lives', '1');
+    expect(useRunStore.getState().runId).toBe(runIdBeforeTileClick);
+    expect(useRunStore.getState().score).toBe(500);
+
+    // 2. Dying on Level 2 (`Trigger Lose` -> Game Over) terminates the dead run:
+    //    Main Menu has NO zombie Resume banner, and Level 2 + ★★★ stay unlocked!
+    await userEvent.click(
+      screen.getByRole('button', { name: /trigger lose/i }),
+    );
+    await screen.findByText(/game over/i);
+    expect(useRunStore.getState().canResume).toBe(false);
+    expect(useRunStore.getState().score).toBe(0);
+    expect(useRunStore.getState().runId).not.toBe(runIdBeforeTileClick);
+
+    await userEvent.click(screen.getByRole('button', { name: /main menu/i }));
+    await waitFor(() =>
+      expect(screen.getByTitle('Surface Shallows 2')).not.toBeDisabled(),
+    );
+    expect(screen.queryByTestId('resume-run-banner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('level-stars-1')).toHaveTextContent('★★★');
+
+    // 3. Mandatory Zone-End Clam Bonus gating & deterministic BonusGame seed across reload:
+    //    Unlock through Level 5 (levels 1..4 cleared), beat Level 5 -> Level 6 MUST stay locked until Bonus finishes!
+    for (let lv = 1; lv <= 4; lv++) {
+      useRunStore.getState().setLevelIndex(lv);
+      useRunStore.getState().recordLevelWin(150, 20.0, 40, 40, 3);
+    }
+    firstMount.unmount();
+    const secondMount = render(<App />);
+
+    await userEvent.click(await screen.findByTitle('Surface Shallows 5'));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /trigger win/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /main menu/i }),
+    );
+
+    // Level 6 (`Coral Gardens 1`) is still locked (disabled) before Zone 1 Bonus completes!
+    expect(
+      await screen.findByTitle(/Locked — complete Level 5 first/i),
+    ).toBeDisabled();
+    expect(screen.getByTestId('resume-run-destination')).toHaveTextContent(
+      /Zone 1 Clam & Pearl Dive/i,
+    );
+
+    // Resume into Zone 1 Bonus and record seed
+    await userEvent.click(screen.getByTestId('resume-run-btn'));
+    const bonusFirst = await screen.findByTestId('bonus-game-active');
+    const firstSeed = bonusFirst.getAttribute('data-seed');
+    expect(firstSeed).toBeTruthy();
+    expect(Number(firstSeed)).toBeGreaterThan(0);
+
+    // Simulate mid-bonus browser reload -> Resume Run must pass the EXACT same seed!
+    secondMount.unmount();
+    useRunStore.getState().hydrateFromStorage();
+    render(<App />);
+
+    await userEvent.click(await screen.findByTestId('resume-run-btn'));
+    const bonusAfterReload = await screen.findByTestId('bonus-game-active');
+    expect(bonusAfterReload.getAttribute('data-seed')).toBe(firstSeed);
+
+    // Completing Zone 1 Bonus unlocks Level 6 (`Surface Shallows 6`)!
+    await userEvent.click(
+      screen.getByRole('button', { name: /trigger bonus complete/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /main menu/i }),
+    );
+    expect(await screen.findByTitle('Surface Shallows 6')).not.toBeDisabled();
   });
 });

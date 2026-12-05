@@ -4,6 +4,7 @@ import {
   PROGRESS_SCHEMA_VERSION,
   PROGRESS_STORAGE_KEY,
   STARS_STORAGE_KEY,
+  deriveBonusSeed,
   generateProgressRunId,
   progressRepository,
   resolveBonusContinuationForZone,
@@ -16,6 +17,7 @@ export {
   LEGACY_RUN_STORAGE_KEY,
   PROGRESS_STORAGE_KEY,
   STARS_STORAGE_KEY,
+  deriveBonusSeed,
   type ResumeTarget,
 };
 
@@ -187,7 +189,7 @@ function clampLives(n: number): number {
   return Number.isFinite(n) ? Math.min(3, Math.max(1, Math.round(n))) : 3;
 }
 
-function sanitizeTarget(target: ResumeTarget): ResumeTarget {
+function sanitizeTarget(target: ResumeTarget, runId: string): ResumeTarget {
   if (target.kind === 'boss') {
     return { kind: 'boss' };
   }
@@ -197,10 +199,18 @@ function sanitizeTarget(target: ResumeTarget): ResumeTarget {
         ? Math.min(6, Math.max(1, Math.round(target.zoneNumber)))
         : 1
     ) as 1 | 2 | 3 | 4 | 5 | 6;
+    const seed =
+      typeof target.seed === 'number' &&
+      Number.isFinite(target.seed) &&
+      target.seed >= 1 &&
+      target.seed <= 0x7fffffff
+        ? Math.round(target.seed)
+        : deriveBonusSeed(runId, z);
     return {
       kind: 'bonus',
       zoneNumber: z,
       continuation: resolveBonusContinuationForZone(z),
+      seed,
     };
   }
   return {
@@ -240,7 +250,7 @@ export const useRunStore = create<RunState>((set, get) => ({
 
   beginStage: (target: ResumeTarget, options?: { preserveLives?: boolean }) =>
     set((state) => {
-      const safeTarget = sanitizeTarget(target);
+      const safeTarget = sanitizeTarget(target, state.runId);
       const nextLevelIndex =
         safeTarget.kind === 'level'
           ? safeTarget.levelNumber
@@ -318,26 +328,28 @@ export const useRunStore = create<RunState>((set, get) => ({
 
   recordRunLoss: () =>
     set((state) => {
+      // Terminating the dead run prevents refilling lives on a banked score or reusing a recorded runId,
+      // while preserving permanent campaign unlocks, stars, and all-time per-level bests.
       const next: RunDataSnapshot = {
-        runId: state.runId,
-        score: state.score,
-        levelBestScores: state.levelBestScores,
-        bonusBestScores: state.bonusBestScores,
-        levelBestClearTimes: state.levelBestClearTimes,
-        totalClearTimeSec: state.totalClearTimeSec,
+        runId: generateRunId(),
+        score: 0,
+        levelBestScores: {},
+        bonusBestScores: {},
+        levelBestClearTimes: {},
+        totalClearTimeSec: 0,
         levelStars: state.levelStars,
         campaignBestScores: state.campaignBestScores,
         campaignBestClearTimes: state.campaignBestClearTimes,
         levelIndex: state.levelIndex,
         lives: 3,
-        canResume: state.canResume,
-        resumeTarget: state.resumeTarget,
+        canResume: false,
+        resumeTarget: { kind: 'level', levelNumber: 1 },
         highestUnlocked: state.highestUnlocked,
-        totalCorrectChars: state.totalCorrectChars,
-        totalKeystrokes: state.totalKeystrokes,
+        totalCorrectChars: 0,
+        totalKeystrokes: 0,
       };
       progressRepository.save(buildPersistedProgressFromSnapshot(next));
-      return { lives: 3 };
+      return next;
     }),
 
   completeCampaignRun: () =>
@@ -491,13 +503,20 @@ export const useRunStore = create<RunState>((set, get) => ({
           : 0,
       );
 
+      // Zone-end milestone levels (5, 10, 15, 20, 25, 30) keep highestUnlocked capped at the
+      // milestone until the mandatory Zone-End Clam Bonus Stage completes (`recordBonusScore`).
+      const unlockedByThisWin =
+        state.levelIndex % 5 === 0
+          ? state.levelIndex
+          : Math.min(30, state.levelIndex + 1);
       const nextHighestUnlocked = Math.min(
         30,
-        Math.max(state.highestUnlocked, state.levelIndex + 1),
+        Math.max(state.highestUnlocked, unlockedByThisWin),
       );
 
       const nextResumeTarget: ResumeTarget = resolvePostLevelResumeTarget(
         state.levelIndex,
+        state.runId,
       );
 
       const nextScore = Math.min(MAX_SAFE_SCORE, state.score + scoreDelta);
@@ -548,34 +567,9 @@ export const useRunStore = create<RunState>((set, get) => ({
     }),
 
   setLevelIndex: (n: number) =>
-    set((state) => {
+    set(() => {
       const clamped = clampLevel(n);
-      const nextTarget: ResumeTarget =
-        state.canResume && state.resumeTarget.kind === 'level'
-          ? { kind: 'level', levelNumber: clamped }
-          : state.resumeTarget;
-      const next: RunDataSnapshot = {
-        runId: state.runId,
-        score: state.score,
-        levelBestScores: state.levelBestScores,
-        bonusBestScores: state.bonusBestScores,
-        levelBestClearTimes: state.levelBestClearTimes,
-        totalClearTimeSec: state.totalClearTimeSec,
-        levelStars: state.levelStars,
-        campaignBestScores: state.campaignBestScores,
-        campaignBestClearTimes: state.campaignBestClearTimes,
-        levelIndex: clamped,
-        lives: state.lives,
-        canResume: state.canResume,
-        resumeTarget: nextTarget,
-        highestUnlocked: state.highestUnlocked,
-        totalCorrectChars: state.totalCorrectChars,
-        totalKeystrokes: state.totalKeystrokes,
-      };
-      if (state.canResume) {
-        progressRepository.save(buildPersistedProgressFromSnapshot(next));
-      }
-      return { levelIndex: clamped, resumeTarget: nextTarget };
+      return { levelIndex: clamped };
     }),
 
   recordBonusScore: (zoneNumber: number, earned: number) => {

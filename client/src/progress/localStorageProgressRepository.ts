@@ -19,6 +19,20 @@ const MAX_SAFE_CLEAR_SEC = 359_999.9;
 const MAX_TOTAL_CLEAR_SEC = MAX_SAFE_CLEAR_SEC * MAX_CAMPAIGN_LEVEL;
 const STRICT_UINT_KEY_RE = /^\d+$/;
 
+export function deriveBonusSeed(runId: string, zoneNumber: number): number {
+  const safeZone = Number.isFinite(zoneNumber)
+    ? Math.min(MAX_BONUS_ZONE, Math.max(1, Math.round(zoneNumber)))
+    : 1;
+  const input = `${runId || 'default-run'}:zone-${safeZone}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const positive = (hash >>> 0) & 0x7fffffff;
+  return positive > 0 ? positive : safeZone * 1_000_003;
+}
+
 export function resolveBonusContinuationForZone(
   zoneNumber: 1 | 2 | 3 | 4 | 5 | 6,
 ): BonusContinuation {
@@ -30,6 +44,7 @@ export function resolveBonusContinuationForZone(
 
 export function resolvePostLevelResumeTarget(
   completedLevel: number,
+  runId = '',
 ): ResumeTarget {
   const safeLevel = Math.min(
     MAX_CAMPAIGN_LEVEL,
@@ -44,6 +59,7 @@ export function resolvePostLevelResumeTarget(
       kind: 'bonus',
       zoneNumber,
       continuation: resolveBonusContinuationForZone(zoneNumber),
+      seed: deriveBonusSeed(runId, zoneNumber),
     };
   }
   return {
@@ -175,6 +191,7 @@ function sanitizeClearTimesMap(raw: unknown): Record<number, number> {
 function sanitizeResumeTarget(
   raw: unknown,
   fallbackLevel: number,
+  runId: string,
 ): ResumeTarget {
   if (!isPlainRecord(raw) || typeof raw.kind !== 'string') {
     return { kind: 'level', levelNumber: fallbackLevel };
@@ -189,10 +206,18 @@ function sanitizeResumeTarget(
         : Number.NaN;
     if (zoneRaw >= 1 && zoneRaw <= MAX_BONUS_ZONE) {
       const zoneNumber = zoneRaw as 1 | 2 | 3 | 4 | 5 | 6;
+      const seedRaw =
+        typeof raw.seed === 'number' &&
+        Number.isFinite(raw.seed) &&
+        raw.seed >= 1 &&
+        raw.seed <= 0x7fffffff
+          ? Math.round(raw.seed)
+          : deriveBonusSeed(runId, zoneNumber);
       return {
         kind: 'bonus',
         zoneNumber,
         continuation: resolveBonusContinuationForZone(zoneNumber),
+        seed: seedRaw,
       };
     }
     return { kind: 'level', levelNumber: fallbackLevel };
@@ -258,7 +283,7 @@ function sanitizeActiveRun(raw: unknown): PersistedActiveRun | null {
       ? raw.runId.trim().slice(0, 128)
       : generateProgressRunId();
 
-  const target = sanitizeResumeTarget(raw.target, levelIndex);
+  const target = sanitizeResumeTarget(raw.target, levelIndex, runId);
 
   return {
     resumable,
@@ -321,7 +346,11 @@ function computeReconciledHighestUnlocked(
   for (const k of Object.keys(levelStars)) {
     const lv = Number(k);
     if (Number.isInteger(lv) && lv >= 1 && lv <= MAX_CAMPAIGN_LEVEL) {
-      highest = Math.max(highest, Math.min(MAX_CAMPAIGN_LEVEL, lv + 1));
+      // Zone-end milestones (5, 10, 15, 20, 25, 30) require completing the mandatory
+      // Clam & Pearl Bonus Stage before unlocking the next zone's first level.
+      const unlockedByStar =
+        lv % 5 === 0 ? lv : Math.min(MAX_CAMPAIGN_LEVEL, lv + 1);
+      highest = Math.max(highest, unlockedByStar);
     }
   }
   if (activeRun?.resumable) {
@@ -361,26 +390,13 @@ export function normalizeCampaignProgress(
   // Unwrap optional Zustand-style `{ state: ... }` wrapper if present
   const container = isPlainRecord(raw.state) ? raw.state : raw;
 
-  const rawHighest =
-    typeof container.highestUnlocked === 'number' &&
-    Number.isFinite(container.highestUnlocked) &&
-    Number.isInteger(container.highestUnlocked) &&
-    container.highestUnlocked >= 1 &&
-    container.highestUnlocked <= MAX_CAMPAIGN_LEVEL
-      ? container.highestUnlocked
-      : typeof container.highestUnlocked === 'number' &&
-          Number.isFinite(container.highestUnlocked)
-        ? clampLevelNumber(container.highestUnlocked, 1)
-        : 1;
-
-  // Reject negative/zero raw highestUnlocked to 1 rather than trusting hostile negative numbers
+  // Reject negative/zero/non-finite raw highestUnlocked cleanly to 1
   const boundedHighest =
     typeof container.highestUnlocked === 'number' &&
     Number.isFinite(container.highestUnlocked) &&
     container.highestUnlocked >= 1
       ? Math.min(MAX_CAMPAIGN_LEVEL, Math.round(container.highestUnlocked))
       : 1;
-  void rawHighest;
 
   const levelStars = sanitizeStarsMap(container.levelStars);
   const activeRun = sanitizeActiveRun(container.activeRun);
@@ -621,6 +637,12 @@ export class LocalStorageProgressRepository implements ProgressRepository {
       }
     } catch {
       // Ignore secondary stars key write/remove errors.
+    }
+
+    try {
+      storage.removeItem(this.legacyRunKey);
+    } catch {
+      // Ignore legacy key cleanup errors.
     }
 
     return normalized;

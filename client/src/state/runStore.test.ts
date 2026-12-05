@@ -129,7 +129,7 @@ describe('runStore — recordLevelWin, clear-time tracking & replay inflation gu
     expect(useRunStore.getState().totalClearTimeSec).toBeCloseTo(16.4);
   });
 
-  it('bumps highestUnlocked to levelIndex + 1, caps at 30, and routes milestone wins to bonus target', () => {
+  it('bumps highestUnlocked on normal wins, gates zone-end milestones behind recordBonusScore, and persists deterministic bonus seeds', () => {
     useRunStore.getState().setLevelIndex(3);
     useRunStore.getState().recordLevelWin(100, 24.0, 50, 60);
     expect(useRunStore.getState().highestUnlocked).toBe(4);
@@ -138,15 +138,28 @@ describe('runStore — recordLevelWin, clear-time tracking & replay inflation gu
       levelNumber: 4,
     });
 
+    // Zone-end milestone Level 5 MUST NOT unlock Level 6 until Zone 1 Bonus completes!
     useRunStore.getState().setLevelIndex(5);
     useRunStore.getState().recordLevelWin(200, 28.0, 50, 55);
-    expect(useRunStore.getState().resumeTarget).toEqual({
+    expect(useRunStore.getState().highestUnlocked).toBe(5);
+    const z1Target = useRunStore.getState().resumeTarget;
+    expect(z1Target).toEqual({
       kind: 'bonus',
       zoneNumber: 1,
       continuation: { kind: 'next_level', levelNumber: 6 },
+      seed: expect.any(Number),
     });
+    const z1SeedBeforeReload =
+      z1Target.kind === 'bonus' ? z1Target.seed : undefined;
+    expect(z1SeedBeforeReload).toBeGreaterThan(0);
 
+    // Simulate mid-bonus reload -> seed stays identical
+    useRunStore.getState().hydrateFromStorage();
+    expect(useRunStore.getState().resumeTarget).toEqual(z1Target);
+
+    // Completing Zone 1 Bonus now unlocks Level 6!
     useRunStore.getState().recordBonusScore(1, 450);
+    expect(useRunStore.getState().highestUnlocked).toBe(6);
     expect(useRunStore.getState().resumeTarget).toEqual({
       kind: 'level',
       levelNumber: 6,
@@ -159,6 +172,7 @@ describe('runStore — recordLevelWin, clear-time tracking & replay inflation gu
       kind: 'bonus',
       zoneNumber: 6,
       continuation: { kind: 'final_boss' },
+      seed: expect.any(Number),
     });
 
     useRunStore.getState().recordBonusScore(6, 600);
@@ -169,15 +183,42 @@ describe('runStore — recordLevelWin, clear-time tracking & replay inflation gu
     expect(useRunStore.getState().highestUnlocked).toBe(30);
   });
 
+  it('recordRunLoss terminates the dead active run (canResume=false, fresh runId, score=0) while preserving permanent unlocks & stars', () => {
+    const store = useRunStore.getState();
+    const deadRunId = store.runId;
+    store.beginStage({ kind: 'level', levelNumber: 1 });
+    store.recordLevelWin(550, 18.0, 45, 46, 3);
+    store.beginStage({ kind: 'level', levelNumber: 2 });
+    store.setActiveRunLives(1);
+
+    useRunStore.getState().recordRunLoss();
+    const afterLoss = useRunStore.getState();
+
+    expect(afterLoss.canResume).toBe(false);
+    expect(afterLoss.runId).not.toBe(deadRunId);
+    expect(afterLoss.score).toBe(0);
+    expect(afterLoss.levelBestScores).toEqual({});
+    expect(afterLoss.lives).toBe(3);
+    // Permanent campaign progress survives Game Over
+    expect(afterLoss.highestUnlocked).toBe(2);
+    expect(afterLoss.levelStars).toEqual({ 1: 3 });
+    expect(afterLoss.campaignBestScores).toEqual({ 1: 550 });
+
+    const persisted = loadPersistedRunMeta();
+    expect(persisted.activeRun).toBeNull();
+    expect(persisted.highestUnlocked).toBe(2);
+    expect(persisted.levelStars).toEqual({ 1: 3 });
+  });
+
   it('accumulates totalCorrectChars and totalKeystrokes and preserves highestUnlocked', () => {
-    useRunStore.getState().setLevelIndex(5);
+    useRunStore.getState().setLevelIndex(4);
     useRunStore.getState().recordLevelWin(100, 30.0, 100, 120);
     useRunStore.getState().setLevelIndex(2);
     useRunStore.getState().recordLevelWin(100, 20.0, 80, 90);
     const s = useRunStore.getState();
     expect(s.totalCorrectChars).toBe(180);
     expect(s.totalKeystrokes).toBe(210);
-    expect(s.highestUnlocked).toBe(6);
+    expect(s.highestUnlocked).toBe(5);
   });
 
   it('loads legacy localStorage payloads containing obsolete bestWpm/wpm fields cleanly without error', () => {

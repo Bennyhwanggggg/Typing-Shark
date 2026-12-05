@@ -12,6 +12,7 @@ export {
 export {
   LocalStorageProgressRepository,
   createDefaultCampaignProgress,
+  deriveBonusSeed,
   generateProgressRunId,
   isPristineProgress,
   normalizeCampaignProgress,

@@ -17,6 +17,7 @@ export type ResumeTarget =
       kind: 'bonus';
       zoneNumber: 1 | 2 | 3 | 4 | 5 | 6;
       continuation: BonusContinuation;
+      seed?: number;
     }
   | { kind: 'boss' };
 
