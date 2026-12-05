@@ -33,11 +33,23 @@ async function stepPhaserFrames(page, frames = 30, dtMs = 16.67) {
       const g = window.__phaserGame;
       if (!g || typeof g.loop?.callback !== 'function') return;
       g.loop.sleep();
-      let t = g.loop.time || performance.now();
-      for (let i = 0; i < count; i++) {
-        if (typeof g.loop?.callback !== 'function') break;
-        t += stepMs;
-        g.loop.step(t);
+      const origCallback = g.loop.callback;
+      const headlessCallback =
+        typeof g.headlessStep === 'function' ? g.headlessStep.bind(g) : origCallback;
+      let t = g.loop.lastTime || g.loop.time || performance.now();
+      try {
+        for (let i = 0; i < count; i++) {
+          if (typeof g.loop?.callback !== 'function') break;
+          // Use Phaser's built-in headlessStep for intermediate simulation ticks and
+          // execute a full WebGL render pass (origCallback) on the final tick of each batch.
+          g.loop.callback = i < count - 1 ? headlessCallback : origCallback;
+          t += stepMs;
+          g.loop.step(t);
+        }
+      } finally {
+        if (g.loop) {
+          g.loop.callback = origCallback;
+        }
       }
     },
     { count: frames, stepMs: dtMs },
@@ -64,6 +76,7 @@ async function readSceneState(page) {
       level: scene.level,
       waveStatus: scene.getWaveStatusForTest(),
       paused: scene.isPausedForTest(),
+      activeElapsedMs: scene.activeElapsedMs,
       enemies,
     };
   });
@@ -104,6 +117,8 @@ export async function runLevelingWavesE2E() {
     assert.ok(menuText.includes('Twilight Drop-off') && menuText.includes('80–200 m'));
     assert.ok(menuText.includes('Midnight Abyss') && menuText.includes('200–1000 m'));
     assert.ok(menuText.includes('Hadal Trench') && menuText.includes('1000–4000 m'));
+    const l1ParHint = await page.getByTestId('level-par-1').innerText();
+    assert.equal(l1ParHint, '3★ ≤0:26 · ≥97%', `Expected calibrated Level 1 par hint, got: ${l1ParHint}`);
 
     // 2. Launch real Level 1 and verify fishQuota === 5, baseSpeed === 54, maxActive === 2, words <= 4 chars & live HUD
     await page.click('button[title="Surface Shallows 1"]');
@@ -136,15 +151,21 @@ export async function runLevelingWavesE2E() {
     // Prime first update() tick so startTime rebases from -1 cleanly
     await stepPhaserFrames(page, 2, 16.67);
 
-    // 3. Clear all 5 fish on Level 1 across the 4 waves, observing Diver Descent breather & Enter pause invariance
+    // 3. Clear all 5 fish on Level 1 across the 4 waves ONLY after each WordPill enters visible viewport (x <= 1280 - halfPill)
     const clearedWords = [];
     let observedDiverDescent = false;
 
-    for (let guard = 0; guard < 90 && clearedWords.length < 5; guard++) {
+    const filterVisibleEnemies = (enemies) =>
+      enemies.filter((e) => {
+        const halfPill = Math.max(36, (Math.ceil(e.word.length * 12.6 + 3) + 24) / 2);
+        return e.x <= 1280 - halfPill;
+      });
+
+    for (let guard = 0; guard < 140 && clearedWords.length < 5; guard++) {
       const winVisible = await page.locator('h1', { hasText: /You Pass Level 1/i }).count();
       if (winVisible > 0) break;
 
-      await stepPhaserFrames(page, 24, 16.67); // ~0.4s simulated gameplay per step
+      await stepPhaserFrames(page, 20, 16.67); // ~0.33s simulated gameplay per step
       state = await readSceneState(page);
       if (!state) break;
 
@@ -170,8 +191,11 @@ export async function runLevelingWavesE2E() {
         `Level 1 active count must respect maxActive=2, saw ${state.enemies.length}`,
       );
 
-      // Pick leftmost threat (closest to diver)
-      const target = [...state.enemies].sort((a, b) => a.x - b.x || a.id - b.id)[0];
+      const visibleEnemies = filterVisibleEnemies(state.enemies);
+      if (visibleEnemies.length === 0) continue;
+
+      // Pick leftmost visible threat (closest to diver)
+      const target = [...visibleEnemies].sort((a, b) => a.x - b.x || a.id - b.id)[0];
       assert.ok(
         target.word.length >= 3 && target.word.length <= 4,
         `Spawned Level 1 word "${target.word}" must be 3–4 chars`,
@@ -206,15 +230,23 @@ export async function runLevelingWavesE2E() {
     assert.equal(observedDiverDescent, true, 'Expected 2.0s Diver Descent breather between Wave 3 and Wave 4');
     await page.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
 
-    // Verify WinScreen 1–3 Star Mastery, Clear Time, Star Criteria & Flawless Precision Bonus breakdown (zero WPM)
+    // Verify WinScreen 1–3 Star Mastery, Clear Time, Star Verdict, Star Criteria & Flawless Precision Bonus breakdown (zero WPM)
     const winStarsText = await page.getByTestId('win-stars').innerText();
     const winCriteriaText = await page.getByTestId('win-star-criteria').innerText();
+    const winVerdictText = await page.getByTestId('win-star-verdict').innerText();
     const winBonusText = await page.getByTestId('win-bonus-breakdown').innerText();
     const fullWinText = await page.locator('.menu').innerText();
-    assert.ok(winStarsText.includes('★★★'), `Expected 3 stars on flawless Level 1 clear, got: ${winStarsText}`);
+    assert.ok(winStarsText.includes('★★★'), `Expected 3 stars on fast+flawless Level 1 clear, got: ${winStarsText}`);
     assert.ok(
-      winCriteriaText.includes('Time ≤ 0:23') && winCriteriaText.includes('Precision ≥ 95%'),
-      `Expected calibrated Level 1 3★ Clear-Time + Precision criteria on WinScreen, got: ${winCriteriaText}`,
+      winCriteriaText.includes('Time ≤ 0:26') &&
+        winCriteriaText.includes('Precision ≥ 97%') &&
+        winCriteriaText.includes('Time ≤ 0:33') &&
+        winCriteriaText.includes('Precision ≥ 93%'),
+      `Expected calibrated Level 1 2★/3★ Clear-Time + Precision criteria on WinScreen, got: ${winCriteriaText}`,
+    );
+    assert.ok(
+      winVerdictText.includes('3★ Stage Mastery!'),
+      `Expected 3★ Stage Mastery verdict on WinScreen, got: ${winVerdictText}`,
     );
     assert.ok(
       winBonusText.includes('+600') && winBonusText.includes('Time Bonus:'),
@@ -223,6 +255,107 @@ export async function runLevelingWavesE2E() {
     assert.ok(
       fullWinText.includes('Clear Time') && !/\bwpm\b/i.test(fullWinText),
       `WinScreen must show Clear Time and zero WPM, got: ${fullWinText}`,
+    );
+
+    // 3B. Fast + Sloppy (< 97% accuracy) => must drop below 3★ (★★☆ with Time ✓ · Acc ✗)!
+    await page.click('button:has-text("Play Again")');
+    await page.waitForFunction(() => Boolean(window.__phaserGame?.scene?.isActive('GameScene')));
+    await stepPhaserFrames(page, 2, 16.67);
+    let injectedTypo = false;
+    let sloppyCleared = 0;
+    for (let guard = 0; guard < 140 && sloppyCleared < 5; guard++) {
+      if ((await page.locator('h1', { hasText: /You Pass Level 1/i }).count()) > 0) break;
+      await stepPhaserFrames(page, 20, 16.67);
+      const st = await readSceneState(page);
+      if (!st || st.enemies.length === 0) continue;
+      const vis = filterVisibleEnemies(st.enemies);
+      if (vis.length === 0) continue;
+      if (!injectedTypo) {
+        const blockedInitials = new Set(st.enemies.map((e) => e.word[0].toLowerCase()));
+        const wrongCh = 'abcdefghijklmnopqrstuvwxyz'
+          .split('')
+          .find((c) => !blockedInitials.has(c)) ?? 'z';
+        await page.keyboard.press(wrongCh); // 1 miss out of ~19 keystrokes (~94.7% < 97%)
+        injectedTypo = true;
+      }
+      const tgt = [...vis].sort((a, b) => a.x - b.x || a.id - b.id)[0];
+      for (const ch of tgt.word) {
+        await page.keyboard.press(ch);
+        await stepPhaserFrames(page, 1, 16.67);
+      }
+      sloppyCleared++;
+      await stepPhaserFrames(page, 2, 16.67);
+    }
+    await page.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
+    const sloppyStarsText = await page.getByTestId('win-stars').innerText();
+    const sloppyCriteriaText = await page.getByTestId('win-star-criteria').innerText();
+    const sloppyVerdictText = await page.getByTestId('win-star-verdict').innerText();
+    assert.ok(
+      sloppyStarsText.includes('★★☆'),
+      `Fast + sloppy (~94.7% < 97%) clear must earn ★★☆ (< 3★), got: ${sloppyStarsText}`,
+    );
+    assert.ok(
+      sloppyCriteriaText.includes('Time ✓ · Acc ✗'),
+      `Expected Time ✓ · Acc ✗ on fast+sloppy clear, got: ${sloppyCriteriaText}`,
+    );
+    assert.ok(
+      sloppyVerdictText.includes('below 97%'),
+      `Expected accuracy-gated verdict on fast+sloppy clear, got: ${sloppyVerdictText}`,
+    );
+
+    // 3C. Accurate (100% Flawless) + Very Slow (> 0:33 2★ par) => must earn ★☆☆ (1★)!
+    await page.click('button:has-text("Play Again")');
+    await page.waitForFunction(() => Boolean(window.__phaserGame?.scene?.isActive('GameScene')));
+    await stepPhaserFrames(page, 2, 16.67);
+    let slowCleared = 0;
+    for (let guard = 0; guard < 140 && slowCleared < 4; guard++) {
+      await stepPhaserFrames(page, 20, 16.67);
+      const st = await readSceneState(page);
+      if (!st || st.enemies.length === 0) continue;
+      const vis = filterVisibleEnemies(st.enemies);
+      if (vis.length === 0) continue;
+      const tgt = [...vis].sort((a, b) => a.x - b.x || a.id - b.id)[0];
+      for (const ch of tgt.word) {
+        await page.keyboard.press(ch);
+        await stepPhaserFrames(page, 1, 16.67);
+      }
+      slowCleared++;
+      await stepPhaserFrames(page, 2, 16.67);
+    }
+    // Let the 5th shark swim naturally across the arena past the 0:33 2★ par (still safely right of diver x=140)
+    for (let spin = 0; spin < 60; spin++) {
+      const st = await readSceneState(page);
+      if (
+        st &&
+        filterVisibleEnemies(st.enemies).length >= 1 &&
+        (st.activeElapsedMs >= 34_500 || st.enemies[0].x <= 260)
+      ) {
+        break;
+      }
+      await stepPhaserFrames(page, 30, 16.67); // ~0.5s simulated swim per step
+    }
+    const finalState = await readSceneState(page);
+    assert.ok(
+      finalState && finalState.activeElapsedMs > 33_000,
+      `Expected natural swim elapsed time > 33000ms before 5th harpoon, got ${finalState?.activeElapsedMs}`,
+    );
+    const finalVis = finalState ? filterVisibleEnemies(finalState.enemies) : [];
+    assert.ok(finalVis.length >= 1, 'Expected 5th shark visible on screen for slow clear');
+    for (const ch of finalVis[0].word) {
+      await page.keyboard.press(ch);
+      await stepPhaserFrames(page, 1, 16.67);
+    }
+    await stepPhaserFrames(page, 2, 16.67);
+    await page.waitForSelector('h1:has-text("You Pass Level 1!")', { timeout: 5000 });
+    const slowStarsText = await page.getByTestId('win-stars').innerText();
+    const slowVerdictText = await page.getByTestId('win-star-verdict').innerText();
+    assert.ok(
+      slowStarsText.includes('★☆☆'),
+      `Flawless 100% accuracy + very slow (>0:33) clear must earn ★☆☆ (1★), got: ${slowStarsText}`,
+    );
+    assert.ok(
+      slowVerdictText.includes('over the 0:33 2★ time target'),
+      `Expected time-gated 1★ verdict on slow flawless clear, got: ${slowVerdictText}`,
     );
 
     // 4. Advance to Level 2 (skipping DiveTransition overlay cleanly if active) and verify progression ramp

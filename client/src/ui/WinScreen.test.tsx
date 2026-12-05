@@ -18,7 +18,7 @@ const baseResult = {
 };
 
 describe('<WinScreen /> & <GameOver /> Clear Time + Precision Mastery', () => {
-  it('renders Score, Clear Time, Accuracy, Star Criteria, and Time Bonus with ZERO WPM text', () => {
+  it('renders Score, Clear Time, Accuracy, Star Verdict, Star Criteria, and Time Bonus with ZERO WPM text', () => {
     const { container } = render(
       <WinScreen
         result={baseResult}
@@ -32,13 +32,19 @@ describe('<WinScreen /> & <GameOver /> Clear Time + Precision Mastery', () => {
     expect(screen.getByText('Clear Time')).toBeInTheDocument();
     expect(screen.getByText('Accuracy')).toBeInTheDocument();
     expect(screen.getAllByText('0:18.4').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByTestId('win-star-criteria')).toHaveTextContent(/Time ≤ 0:23 & Precision ≥ 95%/);
+    expect(screen.getByTestId('win-star-criteria')).toHaveTextContent(
+      /Time ≤ 0:26 & Precision ≥ 97%/,
+    );
+    expect(screen.getByTestId('win-star-criteria')).toHaveTextContent(
+      /Time ≤ 0:33 & Precision ≥ 93%/,
+    );
+    expect(screen.getByTestId('win-star-verdict')).toHaveTextContent(/below 97%/);
     expect(screen.getByTestId('win-bonus-breakdown')).toHaveTextContent(/Time Bonus:/);
     expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 
-  it('shows ★★☆ and explicit 3★ Acc ✗ feedback when clear time beats 3★ par but precision is 94.3% (<95%)', () => {
-    render(
+  it('shows ★★☆ or ★☆☆ with explicit diagnostic verdict and aligns 96.99% ("97.0%") accuracy with ★★★', () => {
+    const { rerender } = render(
       <WinScreen
         result={baseResult}
         isFinalLevel={false}
@@ -49,6 +55,47 @@ describe('<WinScreen /> & <GameOver /> Clear Time + Precision Mastery', () => {
     );
     expect(screen.getByTestId('win-stars')).toHaveTextContent('★★☆');
     expect(screen.getByTestId('win-star-criteria')).toHaveTextContent('Time ✓ · Acc ✗');
+
+    rerender(
+      <WinScreen
+        result={{ ...baseResult, clearTimeSec: 22.0, accuracy: 129 / 133 }}
+        isFinalLevel={false}
+        onNextLevel={vi.fn()}
+        onReplay={vi.fn()}
+        onMenu={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('win-stars')).toHaveTextContent('★★★');
+    expect(screen.getByTestId('win-stars')).toHaveTextContent('97.0%');
+    expect(screen.getByTestId('win-star-criteria')).toHaveTextContent('Time ✓ · Acc ✓');
+
+    rerender(
+      <WinScreen
+        result={{ ...baseResult, clearTimeSec: 29.4, accuracy: 1.0 }}
+        isFinalLevel={false}
+        onNextLevel={vi.fn()}
+        onReplay={vi.fn()}
+        onMenu={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('win-stars')).toHaveTextContent('★★☆');
+    expect(screen.getByTestId('win-star-verdict')).toHaveTextContent(
+      /\+3\.4s over the 0:26 3★ time target/,
+    );
+
+    rerender(
+      <WinScreen
+        result={{ ...baseResult, clearTimeSec: 36.0, accuracy: 1.0 }}
+        isFinalLevel={false}
+        onNextLevel={vi.fn()}
+        onReplay={vi.fn()}
+        onMenu={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('win-stars')).toHaveTextContent('★☆☆');
+    expect(screen.getByTestId('win-star-verdict')).toHaveTextContent(
+      /\+3\.0s over the 0:33 2★ time target/,
+    );
   });
 
   it('renders all 3 buttons when not final level and hides "Next Level" on final level', () => {

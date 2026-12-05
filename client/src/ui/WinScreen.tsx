@@ -1,5 +1,10 @@
 import type { StageMasteryBreakdown } from '../types/dto';
-import { formatClearTime, formatParTime } from '../catalog/starTargets';
+import {
+  describeStarVerdict,
+  formatAccuracyPct,
+  formatClearTime,
+  formatParTime,
+} from '../catalog/starTargets';
 import { calculateStageMastery } from '../game/systems/ScoringSystem';
 
 interface WinResult {
@@ -29,7 +34,7 @@ export function formatStarGlyphs(stars: number): string {
 }
 
 export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu }: Props) {
-  const fmtPct = (v: number) => `${(v * 100).toFixed(1)}%`;
+  const fmtPct = formatAccuracyPct;
 
   const resolvedMastery =
     result.mastery ??
@@ -54,12 +59,13 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
 
   const stars = result.stars ?? resolvedMastery.stars;
   const starGlyphs = formatStarGlyphs(stars);
+  const threeStarAccPct = Math.round(resolvedMastery.threeStarMinAccuracy * 100);
   const accTierLabel =
     resolvedMastery.accuracyTier === 'flawless'
       ? '100% Flawless!'
       : resolvedMastery.accuracyTier === 'precision'
-        ? '>=95% Precision'
-        : '<95%';
+        ? `>=${threeStarAccPct}% Precision`
+        : `<${threeStarAccPct}%`;
 
   const earnedTwoStar = stars >= 2;
   const earnedThreeStar = stars >= 3;
@@ -101,6 +107,16 @@ export function WinScreen({ result, isFinalLevel, onNextLevel, onReplay, onMenu 
         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#bae6fd' }}>
           {stars} / 3 Stars · Clear Time {formatClearTime(result.clearTimeSec)} · Precision{' '}
           {fmtPct(result.accuracy)}
+        </span>
+        <span
+          data-testid="win-star-verdict"
+          style={{
+            fontSize: '0.76rem',
+            color: earnedThreeStar ? '#fde68a' : earnedTwoStar ? '#93c5fd' : '#fca5a5',
+            textAlign: 'center',
+          }}
+        >
+          {describeStarVerdict(resolvedMastery)}
         </span>
 
         <div

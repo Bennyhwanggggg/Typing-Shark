@@ -95,10 +95,10 @@ base = 5                   (piranha)
 - **Clear Time** = unpaused level elapsed time from active battle start (`startTime`, rebased on first `update()` tick per `R1`) formatted as `M:SS.d`.
 - **Precision / Accuracy** = `charsCorrect / max(charsTyped, 1)`.
 - **1–3 Star Mastery** (`client/src/catalog/starTargets.ts` & `ScoringSystem.ts`):
-  - `1★`: Always awarded upon clearing the level or Megalodon Boss.
-  - `2★`: Requires **both** `clearTimeSec <= twoStarMaxClearSec` **and** `accuracy >= 90%`.
-  - `3★`: Requires **both** `clearTimeSec <= threeStarMaxClearSec` **and** `accuracy >= 95%`.
-  - Per-level par clear times (`twoStarMaxClearSec`, `threeStarMaxClearSec`) are calibrated directly from each level's `WaveDirector` 4-beat emission rates, inter-wave / `2.0 s` Diver Descent breathers, `waitForActiveAtMost` drain gates, creature `baseSpeed` approach windows, and multi-plate armor shares so unavoidable spawn intervals never penalize the player.
+  - `1★`: Awarded upon clearing the level or Megalodon Boss when accuracy or clear time misses the `2★` standard.
+  - `2★`: Requires **both** `clearTimeSec <= twoStarMaxClearSec` **and** `accuracy >= 93%`.
+  - `3★`: Requires **both** `clearTimeSec <= threeStarMaxClearSec` **and** `accuracy >= 97%`.
+  - Per-level par clear times (`twoStarMaxClearSec`: `33s..73s`; `threeStarMaxClearSec`: `26s..67s`; Boss: `28s` for `3★`, `36s` for `2★`, `18.5s` 12-HP floor) are calibrated directly from each level's `WaveDirector` 4-beat emission rates, inter-wave / `2.0 s` Diver Descent breathers, full-`WordPill` on-screen viewport entry (`68 + halfPill`), small-`maxActive` Piranha School stalls, Shark Zapper screen-wipe cadence, and bounded `maxActive` backpressure along the convex `getReferenceHumanWpm` curve so unavoidable spawn/entry intervals never penalize brisk play while lingering, hesitating, or sloppy typing drops below `3★`. Accuracy gates evaluate tenths-of-a-percent precision (`roundAccuracyToTenthsPct`) matching displayed `0.1%` values.
 
 ---
 

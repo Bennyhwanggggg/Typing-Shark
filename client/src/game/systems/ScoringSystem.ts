@@ -8,8 +8,10 @@
 import type { StageMasteryBreakdown } from '../../types/dto';
 import { getZoneProfileForLevel } from '../../catalog/waveScripts';
 import {
+  MAX_DISPLAY_SECONDS,
   getBossStarTargets,
   getStarTargetsForLevel,
+  roundAccuracyToTenthsPct,
 } from '../../catalog/starTargets';
 
 export interface StageMasteryInput {
@@ -24,49 +26,59 @@ export interface StageMasteryInput {
 
 /**
  * Computes end-of-stage Precision Bonus, Clear-Time Bonus, and 1–3 Star Mastery:
- * - Precision Bonus: `100% Flawless` -> `+600`, `>= 95%` -> `+250`, else `+0`
+ * - Precision Bonus: `100% Flawless` -> `+600`, `>= 97%` (`threeStarMinAccuracy`) -> `+250`, else `+0`
  * - Clear-Time Bonus: scaled by `zoneNumber` when clearing at or faster than `twoStarMaxClearSec`
  * - 1–3 Star Mastery (evaluated on tenths-rounded `clearTimeSec` matching `formatClearTime`):
- *   - `1★`: Always awarded on level / boss clear
- *   - `2★`: Requires BOTH `roundedTenthsSec <= twoStarMaxClearSec` AND `accuracy >= 90%`
- *   - `3★`: Requires BOTH `roundedTenthsSec <= threeStarMaxClearSec` AND `accuracy >= 95%`
+ *   - `1★`: Awarded on level / boss clear when accuracy or clear time misses the `2★` standard
+ *   - `2★`: Requires BOTH `roundedTenthsSec <= twoStarMaxClearSec` AND `accuracy >= 93%`
+ *   - `3★`: Requires BOTH `roundedTenthsSec <= threeStarMaxClearSec` AND `accuracy >= 97%`
  */
 export function calculateStageMastery(
   input: StageMasteryInput,
 ): StageMasteryBreakdown {
-  const safeLv = Math.min(30, Math.max(1, Math.floor(input.levelNumber || 1)));
+  const safeLv = Number.isFinite(input.levelNumber)
+    ? Math.min(30, Math.max(1, Math.floor(input.levelNumber || 1)))
+    : 1;
   const zone = input.isBoss ? getZoneProfileForLevel(30) : getZoneProfileForLevel(safeLv);
   const targets = input.isBoss ? getBossStarTargets() : getStarTargetsForLevel(safeLv);
 
+  const hasValidAccuracy = !Number.isNaN(input.accuracy);
+  const rawClampedAcc = hasValidAccuracy
+    ? Math.max(0, Math.min(1, input.accuracy))
+    : 0;
   const hasTyped =
-    input.charsTyped === undefined ? input.accuracy > 0 : input.charsTyped > 0;
-  const safeAcc = Math.max(
-    0,
-    Math.min(1, Number.isFinite(input.accuracy) ? input.accuracy : 0),
-  );
-  const safeClearSec = Math.max(
-    0,
-    Number.isFinite(input.clearTimeSec) ? input.clearTimeSec : 0,
-  );
-  // Compare on tenths-rounded seconds so e.g. 23.04s ("0:23.0") never shows "Time ✗" next to "≤ 0:23"
+    input.charsTyped === undefined
+      ? rawClampedAcc > 0
+      : !Number.isNaN(input.charsTyped) && input.charsTyped > 0;
+  const safeAcc = hasTyped ? rawClampedAcc : 0;
+
+  const isTimeNaN = Number.isNaN(input.clearTimeSec);
+  const safeClearSec = isTimeNaN
+    ? 0
+    : input.clearTimeSec <= 0
+      ? 0
+      : Math.min(MAX_DISPLAY_SECONDS, input.clearTimeSec);
+  // Compare on tenths-rounded seconds ("0:26.0") and tenths-of-a-percent accuracy ("97.0%")
+  // so displayed values never contradict Time ✓/✗ or Acc ✓/✗ verdicts.
   const roundedClearSec = Math.round(safeClearSec * 10) / 10;
+  const roundedAcc = roundAccuracyToTenthsPct(safeAcc);
 
   let accuracyBonus = 0;
   let accuracyTier: 'flawless' | 'precision' | 'none' = 'none';
   if (hasTyped && safeAcc >= 0.999999) {
     accuracyBonus = 600;
     accuracyTier = 'flawless';
-  } else if (hasTyped && safeAcc >= 0.95) {
+  } else if (hasTyped && roundedAcc + 1e-9 >= targets.threeStarMinAccuracy) {
     accuracyBonus = 250;
     accuracyTier = 'precision';
   }
 
-  const metThreeStarTime = roundedClearSec <= targets.threeStarMaxClearSec;
+  const metThreeStarTime = !isTimeNaN && roundedClearSec <= targets.threeStarMaxClearSec;
   const metThreeStarAccuracy =
-    hasTyped && safeAcc + 1e-9 >= targets.threeStarMinAccuracy;
-  const metTwoStarTime = roundedClearSec <= targets.twoStarMaxClearSec;
+    hasTyped && roundedAcc + 1e-9 >= targets.threeStarMinAccuracy;
+  const metTwoStarTime = !isTimeNaN && roundedClearSec <= targets.twoStarMaxClearSec;
   const metTwoStarAccuracy =
-    hasTyped && safeAcc + 1e-9 >= targets.twoStarMinAccuracy;
+    hasTyped && roundedAcc + 1e-9 >= targets.twoStarMinAccuracy;
 
   let timeBonus = 0;
   if (hasTyped) {
