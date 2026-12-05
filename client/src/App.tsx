@@ -17,7 +17,12 @@ import {
   shouldTriggerBonusAfterLevel,
 } from './game/systems/ClamBonus';
 import { calculateStageMastery } from './game/systems/ScoringSystem';
-import { formatClearTime, formatParTime } from './catalog/starTargets';
+import {
+  describeStarVerdict,
+  formatAccuracyPct,
+  formatClearTime,
+  formatParTime,
+} from './catalog/starTargets';
 import { useMatchStore } from './state/matchStore';
 import { deriveBonusSeed, useRunStore } from './state/runStore';
 import { getLevel } from './net/api';
@@ -797,6 +802,7 @@ export function App() {
         combatScore: gameOverResult.score,
         clearTimeSec: gameOverResult.clearTimeSec,
         accuracy: gameOverResult.accuracy,
+        charsTyped: gameOverResult.charsTyped,
         livesRemaining: gameOverResult.livesRemaining ?? 3,
         levelNumber: FINAL_LEVEL,
         isBoss: true,
@@ -834,8 +840,25 @@ export function App() {
           >
             {formatStarGlyphs(bossMastery.stars)}
           </span>
-          <span style={{ fontSize: '0.8rem', color: '#bae6fd' }}>
-            {bossMastery.stars} / 3 Boss Mastery Stars
+          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#bae6fd' }}>
+            {bossMastery.stars} / 3 Boss Mastery Stars · Clear Time{' '}
+            {formatClearTime(gameOverResult.clearTimeSec)} · Precision{' '}
+            {formatAccuracyPct(gameOverResult.accuracy)}
+          </span>
+          <span
+            data-testid="boss-star-verdict"
+            style={{
+              fontSize: '0.75rem',
+              color:
+                bossMastery.stars >= 3
+                  ? '#fde68a'
+                  : bossMastery.stars >= 2
+                    ? '#93c5fd'
+                    : '#fca5a5',
+              textAlign: 'center',
+            }}
+          >
+            {describeStarVerdict(bossMastery, { isBoss: true })}
           </span>
           <div
             data-testid="boss-star-criteria"
@@ -903,7 +926,7 @@ export function App() {
             </tr>
             <tr>
               <td style={{ padding: '0.25rem 1rem', textAlign: 'left', opacity: 0.8 }}>Boss Accuracy</td>
-              <td style={{ padding: '0.25rem 1rem' }}>{(gameOverResult.accuracy * 100).toFixed(1)}%</td>
+              <td style={{ padding: '0.25rem 1rem' }}>{formatAccuracyPct(gameOverResult.accuracy)}</td>
             </tr>
           </tbody>
         </table>

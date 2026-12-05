@@ -50,7 +50,7 @@ vi.mock('./game/PhaserGame', () => ({
         data-level={level.id}
         data-initial-lives={initialLives}
       >
-        <button onClick={() => onEnd({ won: true, score: 500, clearTimeSec: 18.2, accuracy: 0.96 })}>
+        <button onClick={() => onEnd({ won: true, score: 500, clearTimeSec: 18.2, accuracy: 0.98 })}>
           Trigger Win
         </button>
         <button onClick={() => onEnd({ won: false, score: 100, clearTimeSec: 27.5, accuracy: 0.7 })}>
@@ -64,7 +64,7 @@ vi.mock('./game/PhaserGame', () => ({
 vi.mock('./game/BossGame', () => ({
   BossGame: ({ onEnd }: { onEnd: (r: MockEndResult) => void }) => (
     <div data-testid="boss-game-active">
-      <button onClick={() => onEnd({ won: true, score: 1200, clearTimeSec: 29.4, accuracy: 0.98 })}>
+      <button onClick={() => onEnd({ won: true, score: 1200, clearTimeSec: 24.6, accuracy: 0.98 })}>
         Trigger Boss Win
       </button>
     </div>
@@ -363,9 +363,10 @@ describe('<App /> win/lose, DiveTransition, Boss Champion & single-row-per-run l
       expect(screen.getByRole('heading', { name: /champion/i })).toBeInTheDocument(),
     );
     expect(screen.getByTestId('boss-stars')).toHaveTextContent('★★★');
+    expect(screen.getByTestId('boss-star-verdict')).toHaveTextContent(/3★ Boss Mastery!/);
     expect(screen.getByText('Boss Clear Time')).toBeInTheDocument();
-    expect(screen.getByText('0:29.4')).toBeInTheDocument();
-    expect(screen.getByText('98.0%')).toBeInTheDocument();
+    expect(screen.getAllByText('0:24.6').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('98.0%').length).toBeGreaterThanOrEqual(1);
     expect(container.textContent).not.toMatch(/\bwpm\b/i);
   });
 

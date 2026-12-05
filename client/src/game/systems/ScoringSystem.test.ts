@@ -153,7 +153,7 @@ describe('ScoringSystem', () => {
     const slowClear = calculateStageMastery({
       combatScore: 200,
       clearTimeSec: l1.twoStarMaxClearSec + 10,
-      accuracy: 0.96,
+      accuracy: 0.98,
       charsTyped: 18,
       levelNumber: 1,
     });
@@ -163,27 +163,65 @@ describe('ScoringSystem', () => {
     expect(slowClear.totalScore).toBe(450);
   });
 
-  it('aligns tenths-rounded clearTimeSec boundary with formatClearTime (23.04s -> 0:23.0 -> 3★ Time ✓)', () => {
-    const l1 = getStarTargetsForLevel(1); // threeStarMaxClearSec === 23
-    const at23_04 = calculateStageMastery({
+  it('aligns tenths-rounded clearTimeSec & accuracy boundaries with displayed strings and rejects Infinity/NaN times', () => {
+    const l1 = getStarTargetsForLevel(1); // threeStarMaxClearSec === 26
+    const atParPlus04 = calculateStageMastery({
       combatScore: 200,
       clearTimeSec: l1.threeStarMaxClearSec + 0.04,
-      accuracy: 0.96,
+      accuracy: 0.98,
       charsTyped: 18,
       levelNumber: 1,
     });
-    expect(at23_04.metThreeStarTime).toBe(true);
-    expect(at23_04.stars).toBe(3);
+    expect(atParPlus04.metThreeStarTime).toBe(true);
+    expect(atParPlus04.stars).toBe(3);
 
-    const at23_06 = calculateStageMastery({
+    const atParPlus06 = calculateStageMastery({
       combatScore: 200,
       clearTimeSec: l1.threeStarMaxClearSec + 0.06,
-      accuracy: 0.96,
+      accuracy: 0.98,
       charsTyped: 18,
       levelNumber: 1,
     });
-    expect(at23_06.metThreeStarTime).toBe(false);
-    expect(at23_06.stars).toBe(2);
+    expect(atParPlus06.metThreeStarTime).toBe(false);
+    expect(atParPlus06.stars).toBe(2);
+
+    // M1: 129/133 (96.992% -> "97.0%") satisfies 3★ accuracy, while 1999/2000 (1 miss) gets +250 precision (not +600 flawless)
+    const at96_99 = calculateStageMastery({
+      combatScore: 200,
+      clearTimeSec: l1.threeStarMaxClearSec - 2,
+      accuracy: 129 / 133,
+      charsTyped: 133,
+      levelNumber: 1,
+    });
+    expect(at96_99.metThreeStarAccuracy).toBe(true);
+    expect(at96_99.accuracyBonus).toBe(250);
+    expect(at96_99.stars).toBe(3);
+
+    const oneMissLargePool = calculateStageMastery({
+      combatScore: 200,
+      clearTimeSec: l1.threeStarMaxClearSec - 2,
+      accuracy: 1999 / 2000,
+      charsTyped: 2000,
+      levelNumber: 1,
+    });
+    expect(oneMissLargePool.accuracyTier).toBe('precision');
+    expect(oneMissLargePool.accuracyBonus).toBe(250);
+    expect(oneMissLargePool.stars).toBe(3);
+
+    // Regression guard: +Infinity and NaN clearTimeSec must NEVER fold to 0s or award 2★/3★
+    for (const badTime of [Number.POSITIVE_INFINITY, Number.NaN]) {
+      const m = calculateStageMastery({
+        combatScore: 200,
+        clearTimeSec: badTime,
+        accuracy: 1.0,
+        charsTyped: 20,
+        levelNumber: 1,
+      });
+      expect(m.metThreeStarTime).toBe(false);
+      expect(m.metTwoStarTime).toBe(false);
+      expect(m.timeBonus).toBe(0);
+      expect(m.stars).toBe(1);
+    }
   });
 
   it('enableTickClock() accumulates frame deltas cleanly and ignores wall-clock jumps', () => {

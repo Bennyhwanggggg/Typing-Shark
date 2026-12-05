@@ -557,13 +557,15 @@ export function Menu({ onPlay, onResume, onBoss }: MenuProps) {
                           <span
                             data-testid={`level-par-${levelNum}`}
                             style={{
-                              fontSize: '0.52rem',
+                              fontSize: '0.54rem',
                               color: '#bae6fd',
-                              opacity: 0.82,
+                              opacity: 0.88,
                               lineHeight: 1,
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            3★ ≤{formatParTime(starTargets.threeStarMaxClearSec)}
+                            3★ ≤{formatParTime(starTargets.threeStarMaxClearSec)} · ≥
+                            {Math.round(starTargets.threeStarMinAccuracy * 100)}%
                           </span>
                         )}
                         {bestScore > 0 && (

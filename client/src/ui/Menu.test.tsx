@@ -67,7 +67,7 @@ describe('<Menu />', () => {
     const { Menu } = await import('./Menu');
     const { container } = render(<Menu onPlay={vi.fn()} />);
     await waitFor(() => expect(screen.getByTitle('Level 1')).toBeInTheDocument());
-    expect(screen.getByTestId('level-par-1')).toHaveTextContent('3★ ≤0:23');
+    expect(screen.getByTestId('level-par-1')).toHaveTextContent('3★ ≤0:26 · ≥97%');
     expect(screen.queryByTestId('menu-bonus-stage')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /bonus/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ping server/i })).not.toBeInTheDocument();

@@ -536,22 +536,22 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     // 3★ Flawless (+600 accuracy + Time Bonus when <= 3★ par clear time)
     const m3 = calculateStageMastery({
       combatScore: 200,
-      clearTimeSec: 18.0,
+      clearTimeSec: 22.0,
       accuracy: 1.0,
       charsTyped: 20,
       livesRemaining: 3,
-      levelNumber: 1, // Zone 1, 3★ par <= 23s, 2★ par <= 34s
+      levelNumber: 1, // Zone 1, 3★ par <= 26s, 2★ par <= 33s
     });
     expect(m3.stars).toBe(3);
     expect(m3.accuracyBonus).toBe(600);
     expect(m3.timeBonus).toBeGreaterThanOrEqual(250);
     expect(m3.totalScore).toBe(200 + 600 + m3.timeBonus);
 
-    // 2★ when clear time is between 3★ and 2★ par with >=95% accuracy (+250 precision bonus)
+    // 2★ when clear time is between 3★ and 2★ par with >=97% accuracy (+250 precision bonus)
     const m2 = calculateStageMastery({
       combatScore: 200,
-      clearTimeSec: 28.0,
-      accuracy: 0.96,
+      clearTimeSec: 29.0,
+      accuracy: 0.98,
       charsTyped: 25,
       livesRemaining: 2,
       levelNumber: 1,
@@ -560,11 +560,11 @@ describe('PR 4 — 4-Beat WaveDirector, Zero-Softlock Win Rule & 1–3 Star Mast
     expect(m2.accuracyBonus).toBe(250);
     expect(m2.timeBonus).toBeGreaterThanOrEqual(100);
 
-    // 1★ when accuracy is below 90% even with a fast clear time (accuracy gating!)
+    // 1★ when accuracy is below 93% even with a fast clear time (accuracy gating!)
     const m1 = calculateStageMastery({
       combatScore: 200,
       clearTimeSec: 17.5,
-      accuracy: 0.82,
+      accuracy: 0.91,
       charsTyped: 25,
       livesRemaining: 3,
       levelNumber: 1,

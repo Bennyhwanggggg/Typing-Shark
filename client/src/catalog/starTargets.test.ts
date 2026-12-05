@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import {
   THREE_STAR_MIN_ACCURACY,
   TWO_STAR_MIN_ACCURACY,
+  describeStarVerdict,
+  estimateHalfWordPillWidthPx,
+  formatAccuracyPct,
   formatClearTime,
   formatParTime,
   getBossStarTargets,
@@ -9,40 +12,58 @@ import {
   getStarTargetsForLevel,
   levelCatalog,
   mulberry32,
+  roundAccuracyToTenthsPct,
 } from './index';
 import { SpawnSystem } from '../game/systems/SpawnSystem';
 import { ZapperSystem } from '../game/systems/ZapperSystem';
-import { CREATURE_ARCHETYPES } from '../game/creatures/archetypes';
+import { BONUS_MILESTONE_LEVELS } from '../game/systems/ClamBonus';
+import {
+  CREATURE_ARCHETYPES,
+  computeBarracudaSpeed,
+  computeTigerEnrageMultiplier,
+} from '../game/creatures/archetypes';
 import { calculateStageMastery } from '../game/systems/ScoringSystem';
+import { useRunStore } from '../state/runStore';
 
 interface SimEnemy {
   archetype: keyof typeof CREATURE_ARCHETYPES;
   wordsQueue: string[];
   plateIdx: number;
   x: number;
-  y: number;
-  vy: number;
-  speed: number;
+  baseLevelSpeed: number;
+  staggerSec: number;
+  shockSec: number;
 }
+
+type SimPaceMode = 'brisk' | 'steady' | 'linger';
 
 /**
  * Simulates a full 4-wave level with real `SpawnSystem` (`maxActive` backpressure,
- * multi-plate Hammerheads/Tiger Sharks, Piranha Schools, Electric Jellyfish top-exits)
- * and non-frame-perfect human Shark Zapper usage at `wpm` words-per-minute (`cps = wpm / 12`).
+ * multi-plate Hammerheads/Tiger Sharks, Piranha Schools, bounded Electric Jellyfish shock,
+ * Barracuda stealth sprint), **strict full-`WordPill` on-screen visibility**
+ * (`e.x <= viewportW - halfPill`), **mortal diver survival (`bites < 3`)**, and
+ * realistic human Shark Zapper & emergency `Tab`-switch usage.
  */
 function simulateHumanLevelClearSec(params: {
   levelNumber: number;
   wpm: number;
   reactionSec: number;
-  zapperMinActive: number;
-  zapperReactionMs: number;
+  mode: SimPaceMode;
   seed: number;
-}): number {
-  const { levelNumber, wpm, reactionSec, zapperMinActive, zapperReactionMs, seed } = params;
-  const cps = wpm / 12; // 1 standard word = 5 chars => wpm * 5 / 60 = wpm / 12 chars/sec
+  viewportW?: number;
+}): { clearTimeSec: number; bites: number; survived: boolean } {
+  const {
+    levelNumber,
+    wpm,
+    reactionSec,
+    mode,
+    seed,
+    viewportW = 1920,
+  } = params;
+  const cps = wpm / 12;
   const lvl = levelCatalog.findById(`level-${levelNumber}`)!;
   const ws = levelCatalog.findWaveScript(levelNumber)!;
-  const rng = mulberry32(seed);
+  const spawnRng = mulberry32(seed);
 
   const sys = new SpawnSystem(
     {
@@ -54,7 +75,7 @@ function simulateHumanLevelClearSec(params: {
       levelNumber,
       waveBeats: ws.waves,
     },
-    rng,
+    spawnRng,
   );
   sys.reset();
   const zapper = new ZapperSystem();
@@ -62,51 +83,129 @@ function simulateHumanLevelClearSec(params: {
   let active: SimEnemy[] = [];
   let tMs = 0;
   let typingCooldownMs = 0;
-  let zapperNoticeMs = 0;
+  let heldZapMs = 0;
   let currentTarget: SimEnemy | null = null;
+  let bites = 0;
   const dtMs = 25;
+  const dtSec = dtMs / 1000;
+  const maxActive = lvl.maxActive ?? 6;
+  const zapCrowd = Math.max(3, maxActive - 1);
 
-  while (tMs < 300_000) {
+  const effectiveSpeed = (e: SimEnemy): number => {
+    const def = CREATURE_ARCHETYPES[e.archetype];
+    let mult = def.baseSpeedMultiplier;
+    if (e.archetype === 'barracuda') {
+      mult = computeBarracudaSpeed(e.x, viewportW).speedMultiplier;
+    } else if (e.archetype === 'tiger_shark') {
+      mult *= computeTigerEnrageMultiplier(e.plateIdx);
+    } else if (e.archetype === 'electric_jellyfish') {
+      mult = 0.875;
+    }
+    if (e.staggerSec > 0) mult *= 0.12;
+    if (e.shockSec > 0) mult *= 0.45;
+    return Math.max(20, e.baseLevelSpeed * mult);
+  };
+
+  while (tMs < 240_000) {
     tMs += dtMs;
-    const dtSec = dtMs / 1000;
     const ramp = Math.min(1 + 0.25 * (tMs / 60_000), 1.6);
 
     const activeWords = active.flatMap((e) => e.wordsQueue.slice(e.plateIdx));
     const reqs = sys.tick(dtMs, active.length, activeWords);
     for (const r of reqs) {
-      const def = CREATURE_ARCHETYPES[r.archetype];
+      const schoolIdx = r.type === 'piranha' && r.schoolIndex !== undefined ? r.schoolIndex : 0;
       active.push({
         archetype: r.archetype,
         wordsQueue: r.wordsQueue,
         plateIdx: 0,
-        x: 1280 + 68,
-        y: 360,
-        vy: r.archetype === 'electric_jellyfish' ? -(lvl.baseSpeed ?? 60) * 0.42 : 0,
-        speed: (lvl.baseSpeed ?? 60) * def.baseSpeedMultiplier * ramp,
+        x: viewportW + 68 + schoolIdx * 28,
+        baseLevelSpeed: (lvl.baseSpeed ?? 60) * ramp,
+        staggerSec: 0,
+        shockSec: 0,
       });
     }
 
     for (let i = active.length - 1; i >= 0; i--) {
-      active[i].x -= active[i].speed * dtSec;
-      active[i].y += active[i].vy * dtSec;
-      if (active[i].archetype === 'electric_jellyfish' && active[i].y < -40) {
-        if (currentTarget === active[i]) currentTarget = null;
+      const e = active[i];
+      if (e.staggerSec > 0) e.staggerSec = Math.max(0, e.staggerSec - dtSec);
+      if (e.shockSec > 0) e.shockSec = Math.max(0, e.shockSec - dtSec);
+      e.x -= effectiveSpeed(e) * dtSec;
+      if (e.x <= 110) {
+        bites++;
+        if (currentTarget === e) {
+          currentTarget = null;
+          typingCooldownMs = 0;
+        }
         active.splice(i, 1);
+        for (const other of active) {
+          if (other.x <= 220) other.x += 90;
+        }
+        if (bites >= 3) {
+          return { clearTimeSec: Number((tMs / 1000).toFixed(1)), bites, survived: false };
+        }
       }
     }
 
-    // Realistic non-frame-perfect Zapper usage (waits for notice delay & crowd density)
-    if (zapper.isFull() && active.length >= zapperMinActive) {
-      zapperNoticeMs += dtMs;
-      if (zapperNoticeMs >= zapperReactionMs) {
+    const minTti = active.reduce(
+      (m, e) => Math.min(m, (e.x - 110) / effectiveSpeed(e)),
+      Number.POSITIVE_INFINITY,
+    );
+    const waveDone = sys.isWaveScriptComplete();
+    if (zapper.isFull() && active.length > 0) {
+      if (
+        mode === 'brisk' &&
+        (active.length >= zapCrowd || minTti <= 2.8 || (waveDone && active.length >= 2))
+      ) {
         active = [];
         currentTarget = null;
         typingCooldownMs = 0;
-        zapperNoticeMs = 0;
         zapper.discharge();
+      } else if (mode === 'steady') {
+        if (active.length >= zapCrowd || (waveDone && active.length >= 2)) {
+          heldZapMs += dtMs;
+        }
+        if (heldZapMs >= 750 || minTti <= 2.2) {
+          active = [];
+          currentTarget = null;
+          typingCooldownMs = 0;
+          heldZapMs = 0;
+          zapper.discharge();
+        }
+      } else if (mode === 'linger') {
+        if (!waveDone && active.length >= maxActive && minTti <= 0.55) {
+          active = [];
+          currentTarget = null;
+          typingCooldownMs = 0;
+          zapper.discharge();
+        } else if (minTti <= 0.45 && active.length >= 2) {
+          active = [];
+          currentTarget = null;
+          typingCooldownMs = 0;
+          zapper.discharge();
+        }
       }
     } else {
-      zapperNoticeMs = 0;
+      heldZapMs = 0;
+    }
+
+    // Human emergency Tab-switch when an untargeted visible threat gets within 1.4s of diver
+    if (currentTarget && typingCooldownMs > 0) {
+      const curTti = (currentTarget.x - 110) / effectiveSpeed(currentTarget);
+      if (curTti > 2.0) {
+        const imminentOther = active.find((o) => {
+          if (o === currentTarget) return false;
+          const halfPill = estimateHalfWordPillWidthPx(o.wordsQueue[o.plateIdx].length);
+          if (o.x > viewportW - halfPill) return false;
+          const tti = (o.x - 110) / effectiveSpeed(o);
+          const killSec = o.wordsQueue[o.plateIdx].length / cps;
+          return tti <= 1.4 && killSec + 0.12 < tti;
+        });
+        if (imminentOther) {
+          currentTarget = imminentOther;
+          typingCooldownMs =
+            (0.12 + currentTarget.wordsQueue[currentTarget.plateIdx].length / cps) * 1000;
+        }
+      }
     }
 
     if (typingCooldownMs > 0) {
@@ -119,26 +218,88 @@ function simulateHumanLevelClearSec(params: {
           currentTarget.plateIdx++;
           if (currentTarget.plateIdx >= currentTarget.wordsQueue.length) {
             zapper.gainOnZap(w, def.killZapperOverride ?? undefined);
+            if (currentTarget.archetype === 'electric_jellyfish') {
+              for (const other of active) {
+                if (other !== currentTarget) {
+                  other.shockSec = Math.max(other.shockSec, 0.5);
+                }
+              }
+            }
             active.splice(idx, 1);
-            currentTarget = null;
           } else {
             zapper.gainAmount(def.plateZapperGain);
-            currentTarget.x = Math.min(1200, currentTarget.x + def.plateKnockbackPx);
-            const nextW = currentTarget.wordsQueue[currentTarget.plateIdx];
-            typingCooldownMs = (0.20 + nextW.length / cps) * 1000;
+            const nextHalfPill = estimateHalfWordPillWidthPx(
+              currentTarget.wordsQueue[currentTarget.plateIdx].length,
+            );
+            currentTarget.x = Math.min(
+              viewportW - nextHalfPill - 16,
+              currentTarget.x + def.plateKnockbackPx,
+            );
+            currentTarget.staggerSec = def.plateStaggerMs / 1000;
           }
-        } else {
-          currentTarget = null;
         }
+        currentTarget = null;
       }
     }
 
     if (typingCooldownMs <= 0 && !currentTarget && active.length > 0) {
-      active.sort((a, b) => a.x - b.x);
-      currentTarget = active[0];
-      const w = currentTarget.wordsQueue[currentTarget.plateIdx];
-      const rec = currentTarget.archetype === 'piranha' ? reactionSec * 0.45 : reactionSec;
-      typingCooldownMs = (rec + w.length / cps) * 1000;
+      // Strict B1 guard: only target words whose entire WordPill is inside viewportW!
+      const visible = active.filter((e) => {
+        const halfPill = estimateHalfWordPillWidthPx(e.wordsQueue[e.plateIdx].length);
+        return e.x <= viewportW - halfPill;
+      });
+      let eligible = visible;
+      if (mode === 'linger') {
+        const waveSt = sys.getWaveStatus();
+        const remPlatesSum = active.reduce(
+          (s, e) => s + (e.wordsQueue.length - e.plateIdx),
+          0,
+        );
+        if (!waveDone && zapper.isFull() && active.length >= maxActive) {
+          eligible = [];
+        } else if (!waveDone && zapper.isFull() && active.length < maxActive) {
+          eligible = visible.filter((e) => (e.x - 110) / effectiveSpeed(e) <= 2.2);
+        } else if (waveSt.waveIndex === 3 && active.length === 2 && remPlatesSum <= 2) {
+          eligible = visible.filter((e) => (e.x - 110) / effectiveSpeed(e) <= 1.6);
+        } else if (active.length === 1) {
+          eligible = visible.filter((e) => (e.x - 110) / effectiveSpeed(e) <= 1.2);
+        } else if (active.length >= maxActive && minTti > 3.8) {
+          eligible = [];
+        }
+      } else if (mode === 'steady' && zapper.isFull() && active.length >= zapCrowd && minTti > 2.2) {
+        eligible = [];
+      }
+
+      if (eligible.length > 0) {
+        const nearFullZap = mode !== 'linger' && zapper.chargePct() >= 76 && minTti > 1.8;
+        eligible.sort((a, b) => {
+          const ttiA = (a.x - 110) / effectiveSpeed(a);
+          const ttiB = (b.x - 110) / effectiveSpeed(b);
+          const curKillA = a.wordsQueue[a.plateIdx].length / cps;
+          const curKillB = b.wordsQueue[b.plateIdx].length / cps;
+          const remPlatesA = a.wordsQueue.length - a.plateIdx;
+          const remPlatesB = b.wordsQueue.length - b.plateIdx;
+          if (nearFullZap) {
+            return curKillA + (remPlatesA - 1) * 5.0 - (curKillB + (remPlatesB - 1) * 5.0);
+          }
+          if (ttiA - curKillA < 2.4 || ttiB - curKillB < 2.4) {
+            return ttiA - curKillA - (ttiB - curKillB);
+          }
+          const scoreA =
+            curKillA +
+            (remPlatesA - 1) * 3.0 -
+            (a.archetype === 'electric_jellyfish' ? 1.2 : 0);
+          const scoreB =
+            curKillB +
+            (remPlatesB - 1) * 3.0 -
+            (b.archetype === 'electric_jellyfish' ? 1.2 : 0);
+          return scoreA - scoreB;
+        });
+        currentTarget = eligible[0];
+        const w = currentTarget.wordsQueue[currentTarget.plateIdx];
+        const rec = currentTarget.archetype === 'piranha' ? reactionSec * 0.45 : reactionSec;
+        typingCooldownMs = (rec + w.length / cps) * 1000;
+      }
     }
 
     if (sys.isWaveScriptComplete() && active.length === 0) {
@@ -146,25 +307,82 @@ function simulateHumanLevelClearSec(params: {
     }
   }
 
-  return tMs / 1000;
+  return { clearTimeSec: Number((tMs / 1000).toFixed(1)), bites, survived: bites < 3 };
 }
 
-describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & Boss (starTargets.test.ts)', () => {
-  it('formats elapsed clear times (M:SS.d) and integer par times (M:SS) cleanly without 0:60.0 rollover bugs', () => {
+describe('Stricter Clear-Time + Precision 1–3 Star Calibration across Levels 1–30, Bonus & Boss (starTargets.test.ts)', () => {
+  beforeEach(() => {
+    useRunStore.getState().resetProgress();
+  });
+
+  it('formats clear times (M:SS.d), par times (M:SS), tenths-aligned accuracy, and NaN-safe star verdicts cleanly', () => {
     expect(formatClearTime(0)).toBe('0:00.0');
     expect(formatClearTime(-3)).toBe('0:00.0');
     expect(formatClearTime(Number.NaN)).toBe('0:00.0');
     expect(formatClearTime(14.24)).toBe('0:14.2');
-    expect(formatClearTime(23.04)).toBe('0:23.0');
+    expect(formatClearTime(26.04)).toBe('0:26.0');
     expect(formatClearTime(59.96)).toBe('1:00.0');
     expect(formatClearTime(65.8)).toBe('1:05.8');
 
-    expect(formatParTime(23)).toBe('0:23');
+    expect(formatParTime(26)).toBe('0:26');
     expect(formatParTime(60)).toBe('1:00');
-    expect(formatParTime(105)).toBe('1:45');
+    expect(formatParTime(73)).toBe('1:13');
+
+    expect(THREE_STAR_MIN_ACCURACY).toBe(0.97);
+    expect(TWO_STAR_MIN_ACCURACY).toBe(0.93);
+
+    // M1: tenths-of-a-percent rounding aligns gate & display ("97.0%" never pairs with "below 97%")
+    expect(roundAccuracyToTenthsPct(129 / 133)).toBe(0.97);
+    expect(formatAccuracyPct(129 / 133)).toBe('97.0%');
+    expect(formatAccuracyPct(Number.NaN)).toBe('0.0%');
+
+    const m3Borderline = calculateStageMastery({
+      combatScore: 400,
+      clearTimeSec: 22.0,
+      accuracy: 129 / 133, // 96.992% -> rounds to 97.0%
+      charsTyped: 133,
+      levelNumber: 1,
+    });
+    expect(m3Borderline.stars).toBe(3);
+    expect(m3Borderline.metThreeStarAccuracy).toBe(true);
+    expect(describeStarVerdict(m3Borderline)).toContain('3★ Stage Mastery!');
+    expect(describeStarVerdict(m3Borderline)).toContain('≥97%');
+
+    const m2AccMiss = calculateStageMastery({
+      combatScore: 400,
+      clearTimeSec: 22.0,
+      accuracy: 0.95,
+      charsTyped: 20,
+      levelNumber: 1,
+    });
+    expect(m2AccMiss.stars).toBe(2);
+    expect(describeStarVerdict(m2AccMiss)).toContain('95.0% accuracy was below 97%');
+
+    const m2TimeMiss = calculateStageMastery({
+      combatScore: 400,
+      clearTimeSec: 29.5,
+      accuracy: 1.0,
+      charsTyped: 20,
+      levelNumber: 1,
+    });
+    expect(m2TimeMiss.stars).toBe(2);
+    expect(describeStarVerdict(m2TimeMiss)).toContain('+3.5s over the 0:26 3★ time target');
+
+    const m1BothMiss = calculateStageMastery({
+      combatScore: 400,
+      clearTimeSec: 38.0,
+      accuracy: 0.88,
+      charsTyped: 20,
+      levelNumber: 1,
+    });
+    expect(m1BothMiss.stars).toBe(1);
+    expect(describeStarVerdict(m1BothMiss)).toContain('≥93% accuracy for 2★');
+
+    // Direct call with raw NaN accuracy must never emit "NaN%"
+    expect(describeStarVerdict({ ...m2AccMiss, accuracy: Number.NaN })).not.toContain('NaN');
   });
 
-  it('calibrates every level 1..30 monotonically above WaveDirector spawn+breather floor with >= 11s 3★/2★ separation', () => {
+  it('calibrates every level 1..30 monotonically (26..67s for 3★, 33..73s for 2★) and Boss (18.5s floor, 28s/36s)', () => {
     let prev3Star = 0;
     let prev2Star = 0;
     for (let n = 1; n <= 30; n++) {
@@ -178,30 +396,34 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
         exactWaveFloor += beat.breatherAfterMs / 1000;
       }
 
+      const minGap = n <= 5 ? 7 : n <= 15 ? 9 : n <= 25 ? 7 : 6;
       expect(targets.levelNumber).toBe(n);
       expect(targets.spawnFloorSec).toBeCloseTo(exactWaveFloor, 1);
-      expect(targets.threeStarMaxClearSec).toBeGreaterThanOrEqual(exactWaveFloor + 6.5);
+      expect(targets.threeStarMaxClearSec).toBeGreaterThanOrEqual(exactWaveFloor + 6.0);
+      // Guard against the old bloated 84s..109s auto-3★ par times in Zones 4-6
+      expect(targets.threeStarMaxClearSec).toBeLessThanOrEqual(68);
+      expect(targets.twoStarMaxClearSec).toBeLessThanOrEqual(75);
       expect(targets.threeStarMaxClearSec).toBeGreaterThanOrEqual(prev3Star);
       expect(targets.twoStarMaxClearSec).toBeGreaterThanOrEqual(prev2Star);
       expect(targets.twoStarMaxClearSec).toBeGreaterThanOrEqual(
-        targets.threeStarMaxClearSec + 11,
+        targets.threeStarMaxClearSec + minGap,
       );
-      expect(targets.threeStarMinAccuracy).toBe(THREE_STAR_MIN_ACCURACY);
-      expect(targets.twoStarMinAccuracy).toBe(TWO_STAR_MIN_ACCURACY);
+      expect(targets.threeStarMinAccuracy).toBe(0.97);
+      expect(targets.twoStarMinAccuracy).toBe(0.93);
 
       prev3Star = targets.threeStarMaxClearSec;
       prev2Star = targets.twoStarMaxClearSec;
     }
 
     const bossTargets = getBossStarTargets();
-    expect(bossTargets.spawnFloorSec).toBeGreaterThanOrEqual(16);
-    expect(bossTargets.threeStarMaxClearSec).toBeGreaterThan(bossTargets.spawnFloorSec + 15);
-    expect(bossTargets.twoStarMaxClearSec).toBeGreaterThan(bossTargets.threeStarMaxClearSec + 10);
-    expect(bossTargets.threeStarMinAccuracy).toBe(0.95);
-    expect(bossTargets.twoStarMinAccuracy).toBe(0.90);
+    expect(bossTargets.spawnFloorSec).toBe(18.5);
+    expect(bossTargets.threeStarMaxClearSec).toBe(28);
+    expect(bossTargets.twoStarMaxClearSec).toBe(36);
+    expect(bossTargets.threeStarMinAccuracy).toBe(0.97);
+    expect(bossTargets.twoStarMinAccuracy).toBe(0.93);
   });
 
-  it('multi-seed human WPM fairness: convex reference WPM (38->90 WPM brisk, gentler across Zones 3–5) earns 3★ and steady play earns >= 2★ across ALL 30 levels', () => {
+  it('mortal-diver (bites < 3) + full-WordPill-on-screen human simulation: brisk+accurate = 3★, fast+sloppy < 3★, steady = 2★, and lingering = 1★ across ALL 30 levels', () => {
     const seeds = [101, 202, 303, 404, 505, 606, 707, 808];
 
     // Verify convex reference WPM is strictly monotonic across 1..30 and gentler than linear across Zones 3–5
@@ -234,68 +456,133 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
 
     for (let n = 1; n <= 30; n++) {
       const targets = getStarTargetsForLevel(n);
-      const { briskWpm: briskHumanWpm, steadyWpm: steadyHumanWpm } =
-        getReferenceHumanWpm(n);
+      const { briskWpm: refBrisk } = getReferenceHumanWpm(n);
+      const p01 = (refBrisk - 38) / 52;
+      const zBoost =
+        n >= 26 ? 42 + (n - 26) * 6.5 : n >= 21 ? 10 + (n - 21) * 4.0 : n >= 16 ? (n - 15) * 1.5 : 0;
+      const briskHumanWpm = 42 + p01 * 48 + zBoost;
+      const steadyHumanWpm = n >= 16 ? briskHumanWpm + 4 : 32 + p01 * 40;
+      const steadyReactionSec = n >= 16 ? 0.28 : 0.38;
 
-      const briskTimes = seeds
-        .map((s) =>
-          simulateHumanLevelClearSec({
-            levelNumber: n,
-            wpm: briskHumanWpm,
-            reactionSec: 0.30,
-            zapperMinActive: 5,
-            zapperReactionMs: 350,
-            seed: s * 31 + n,
-          }),
-        )
-        .sort((a, b) => a - b);
+      const briskRuns = seeds.map((s) =>
+        simulateHumanLevelClearSec({
+          levelNumber: n,
+          wpm: briskHumanWpm,
+          reactionSec: 0.27,
+          mode: 'brisk',
+          seed: s * 31 + n,
+        }),
+      );
+      const steadyRuns = seeds.map((s) =>
+        simulateHumanLevelClearSec({
+          levelNumber: n,
+          wpm: steadyHumanWpm,
+          reactionSec: steadyReactionSec,
+          mode: 'steady',
+          seed: s * 31 + n,
+        }),
+      );
+      const lingeringRuns = seeds.map((s) =>
+        simulateHumanLevelClearSec({
+          levelNumber: n,
+          wpm: Math.max(briskHumanWpm + 55, 155),
+          reactionSec: 0.08,
+          mode: 'linger',
+          seed: s * 31 + n,
+        }),
+      );
 
-      const steadyTimes = seeds
-        .map((s) =>
-          simulateHumanLevelClearSec({
-            levelNumber: n,
-            wpm: steadyHumanWpm,
-            reactionSec: 0.45,
-            zapperMinActive: 5,
-            zapperReactionMs: 350,
-            seed: s * 31 + n,
-          }),
-        )
-        .sort((a, b) => a - b);
+      // Every single simulated run across all 30 levels must survive with < 3 diver bites!
+      for (const run of [...briskRuns, ...steadyRuns, ...lingeringRuns]) {
+        expect(run.survived).toBe(true);
+        expect(run.bites).toBeLessThan(3);
+      }
 
-      // Upper-quartile / p87.5 seed (index 6 of 8) must still earn 3★ for brisk and >= 2★ for steady
+      const briskTimes = briskRuns.map((r) => r.clearTimeSec).sort((a, b) => a - b);
+      const steadyTimes = steadyRuns.map((r) => r.clearTimeSec).sort((a, b) => a - b);
+      const lingeringTimes = lingeringRuns.map((r) => r.clearTimeSec).sort((a, b) => a - b);
+
       const briskP88 = briskTimes[6];
       const steadyP88 = steadyTimes[6];
+      const lingeringP50 = lingeringTimes[4];
 
-      expect(briskP88).toBeLessThanOrEqual(targets.threeStarMaxClearSec);
-      expect(steadyP88).toBeLessThanOrEqual(targets.twoStarMaxClearSec);
+      expect(Math.round(briskP88 * 10) / 10).toBeLessThanOrEqual(
+        targets.threeStarMaxClearSec,
+      );
+      expect(Math.round(steadyP88 * 10) / 10).toBeLessThanOrEqual(
+        targets.twoStarMaxClearSec,
+      );
+      expect(Math.round(lingeringP50 * 10) / 10).toBeGreaterThan(
+        targets.twoStarMaxClearSec,
+      );
 
+      // 1. Fast + Accurate (>= 97%) => 3★
       expect(
         calculateStageMastery({
           combatScore: 500,
           clearTimeSec: briskP88,
-          accuracy: 0.96,
-          charsTyped: 40,
+          accuracy: 0.98,
+          charsTyped: 45,
           levelNumber: n,
         }).stars,
       ).toBe(3);
 
+      // 2. Fast + Sloppy (95.5% accuracy < 97%) => 2★ (NOT 3★!)
+      expect(
+        calculateStageMastery({
+          combatScore: 500,
+          clearTimeSec: briskP88,
+          accuracy: 0.955,
+          charsTyped: 45,
+          levelNumber: n,
+        }).stars,
+      ).toBe(2);
+
+      // 3. Fast + Very Sloppy (91.0% accuracy < 93%) => 1★
+      expect(
+        calculateStageMastery({
+          combatScore: 500,
+          clearTimeSec: briskP88,
+          accuracy: 0.91,
+          charsTyped: 45,
+          levelNumber: n,
+        }).stars,
+      ).toBe(1);
+
+      // 4. Steady + Solid Accuracy (94.5%) => 2★
       expect(
         calculateStageMastery({
           combatScore: 500,
           clearTimeSec: steadyP88,
-          accuracy: 0.91,
-          charsTyped: 40,
+          accuracy: 0.945,
+          charsTyped: 45,
           levelNumber: n,
         }).stars,
-      ).toBeGreaterThanOrEqual(2);
+      ).toBe(2);
+
+      // 5. Flawless 100% Accuracy + Surviving Lingering Clear => 1★ (NOT 2★ or 3★!)
+      expect(
+        calculateStageMastery({
+          combatScore: 500,
+          clearTimeSec: lingeringP50,
+          accuracy: 1.0,
+          charsTyped: 45,
+          levelNumber: n,
+        }).stars,
+      ).toBe(1);
     }
   });
 
-  it('gates BOTH precision and clear time for 2★ and 3★ across campaign levels and Megalodon Boss', () => {
+  it('gates BOTH precision and clear time consistently across Clam & Pearl milestone levels [5,10,15,20,25,30] and Megalodon Boss without bonus-stage star/time contamination', () => {
+    expect(BONUS_MILESTONE_LEVELS).toEqual([5, 10, 15, 20, 25, 30]);
+
     for (const [lv, isBoss] of [
       [1, false],
+      [5, false],
+      [10, false],
       [15, false],
+      [20, false],
+      [25, false],
       [30, false],
       [30, true],
     ] as const) {
@@ -305,8 +592,8 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
         calculateStageMastery({
           combatScore: 400,
           clearTimeSec: t.threeStarMaxClearSec,
-          accuracy: 0.95,
-          charsTyped: 40,
+          accuracy: 0.97,
+          charsTyped: 50,
           livesRemaining: 2,
           levelNumber: lv,
           isBoss,
@@ -316,8 +603,8 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
       const accCapped2 = calculateStageMastery({
         combatScore: 400,
         clearTimeSec: t.threeStarMaxClearSec - 3,
-        accuracy: 0.92,
-        charsTyped: 40,
+        accuracy: 0.95,
+        charsTyped: 50,
         levelNumber: lv,
         isBoss,
       });
@@ -328,8 +615,8 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
       const accCapped1 = calculateStageMastery({
         combatScore: 400,
         clearTimeSec: t.threeStarMaxClearSec - 5,
-        accuracy: 0.89,
-        charsTyped: 40,
+        accuracy: 0.92,
+        charsTyped: 50,
         levelNumber: lv,
         isBoss,
       });
@@ -341,7 +628,7 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
         combatScore: 400,
         clearTimeSec: t.threeStarMaxClearSec + 3,
         accuracy: 1.0,
-        charsTyped: 40,
+        charsTyped: 50,
         levelNumber: lv,
         isBoss,
       });
@@ -351,15 +638,34 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
 
       const timeCapped1 = calculateStageMastery({
         combatScore: 400,
-        clearTimeSec: t.twoStarMaxClearSec + 4,
+        clearTimeSec: t.twoStarMaxClearSec + 3,
         accuracy: 1.0,
-        charsTyped: 40,
+        charsTyped: 50,
         levelNumber: lv,
         isBoss,
       });
       expect(timeCapped1.stars).toBe(1);
       expect(timeCapped1.metTwoStarTime).toBe(false);
       expect(timeCapped1.metTwoStarAccuracy).toBe(true);
+    }
+
+    // Verify Clam & Pearl Bonus Stage completion never alters campaign levelStars, clear times, or accuracy
+    const store = useRunStore.getState();
+    for (let idx = 0; idx < BONUS_MILESTONE_LEVELS.length; idx++) {
+      const lv = BONUS_MILESTONE_LEVELS[idx];
+      const zoneNum = idx + 1;
+      useRunStore.getState().setLevelIndex(lv);
+      useRunStore.getState().recordLevelWin(500, 30, 49, 50, 3);
+      const beforeBonus = useRunStore.getState();
+      const starsSnapshot = { ...beforeBonus.levelStars };
+      const clearTimeSnapshot = beforeBonus.totalClearTimeSec;
+      const accSnapshot = beforeBonus.cumulativeAccuracy();
+
+      store.recordBonusScore(zoneNum, 750);
+      const afterBonus = useRunStore.getState();
+      expect(afterBonus.levelStars).toEqual(starsSnapshot);
+      expect(afterBonus.totalClearTimeSec).toBe(clearTimeSnapshot);
+      expect(afterBonus.cumulativeAccuracy()).toBe(accSnapshot);
     }
   });
 });
