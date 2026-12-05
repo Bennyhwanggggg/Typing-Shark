@@ -125,13 +125,17 @@ All data retrieval and persistence flow through clean async TypeScript seams so 
    - [`localStorageLeaderboardRepository.ts`](./client/src/leaderboard/localStorageLeaderboardRepository.ts): Stores up to `10` top runs (`DEFAULT_MAX_STORED_RUNS = 10`) in `window.localStorage` under `typing_shark_leaderboard_v1`, upserting progressive wins within the same campaign run via `runId`, guarding against replay score inflation, and falling back seamlessly to in-memory storage if `localStorage` throws `SecurityError` or `QuotaExceededError`.
    - [`leaderboardService.ts`](./client/src/leaderboard/leaderboardService.ts): Service singleton (`leaderboardService`) wiring `LocalStorageLeaderboardRepository` by default.
 
-3. **Browser `localStorage` Keys Reference:**
+3. **Campaign Progress & Active Run Repository ([`client/src/progress/`](./client/src/progress/)):**
+   - [`localStorageProgressRepository.ts`](./client/src/progress/localStorageProgressRepository.ts): Versioned, schema-validated `LocalStorageProgressRepository` (`typing_shark_progress_v1`) persisting unlocked levels (`highestUnlocked`), per-level best stars & best scores/times, and the active resumable campaign run (`runId`, `levelIndex`, `score`, `lives`, `target`) across page reloads, with legacy migration from `typing_shark_stars_v1` / `typing_shark_run_v1` and graceful in-memory fallback on `QuotaExceededError` / `SecurityError`.
+
+4. **Browser `localStorage` Keys Reference:**
 
    | `localStorage` Key | Owner Module | Stored Data |
    |---|---|---|
+   | `typing_shark_progress_v1` | [`client/src/progress/localStorageProgressRepository.ts`](./client/src/progress/localStorageProgressRepository.ts) | Versioned `PersistedCampaignProgress` (`highestUnlocked`, `levelStars`, `campaignBestScores`, `campaignBestClearTimes`, and `activeRun` resume snapshot) |
    | `typing_shark_leaderboard_v1` | [`client/src/leaderboard/localStorageLeaderboardRepository.ts`](./client/src/leaderboard/localStorageLeaderboardRepository.ts) | Top-10 `LeaderboardEntry[]` (`runId`, `playerName`, `score`, `clearTimeSec`, `accuracy`, `maxLevel`, `defeatedBoss`, `date`) |
-   | `typing_shark_stars_v1` | [`client/src/state/runStore.ts`](./client/src/state/runStore.ts) | Best `1..3` Star Mastery map per campaign level (`Record<number, 1 \| 2 \| 3>`) |
-   | `typing_shark_run_v1` | [`client/src/state/runStore.ts`](./client/src/state/runStore.ts) | Legacy backward-compatible reader for pre-existing `highestUnlocked` / `levelStars` |
+   | `typing_shark_stars_v1` | [`client/src/progress/localStorageProgressRepository.ts`](./client/src/progress/localStorageProgressRepository.ts) | Synced best `1..3` Star Mastery map per campaign level (`Record<number, 1 \| 2 \| 3>`) |
+   | `typing_shark_run_v1` | [`client/src/progress/localStorageProgressRepository.ts`](./client/src/progress/localStorageProgressRepository.ts) | Legacy backward-compatible reader for pre-existing `highestUnlocked` / `levelStars` |
    | `typing_shark_audio_v1` | [`client/src/state/audioStore.ts`](./client/src/state/audioStore.ts) | `{ muted: boolean, masterVolume: number }` |
 
 ### Future Phase 2 Backend Seam (Cloudflare Workers + D1 + Durable Objects)
@@ -217,7 +221,7 @@ cd client && npx playwright install --with-deps chromium
 5. **Resetting local Leaderboard, Star Mastery, or Audio state during testing:**
    Open Browser DevTools Console on `http://localhost:5173` and run:
    ```js
-   ['typing_shark_leaderboard_v1', 'typing_shark_stars_v1', 'typing_shark_run_v1', 'typing_shark_audio_v1']
+   ['typing_shark_progress_v1', 'typing_shark_leaderboard_v1', 'typing_shark_stars_v1', 'typing_shark_run_v1', 'typing_shark_audio_v1']
      .forEach((k) => localStorage.removeItem(k));
    location.reload();
    ```

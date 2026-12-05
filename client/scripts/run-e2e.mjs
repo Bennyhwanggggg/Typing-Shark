@@ -30,6 +30,7 @@ const SUITES = [
   'e2e/creature-vertical-bounds.e2e.mjs',
   'e2e/clam-bonus.e2e.mjs',
   'e2e/species-swim-locomotion.e2e.mjs',
+  'e2e/progress-persistence.e2e.mjs',
   'e2e/user-journeys-and-fuzz.e2e.mjs',
 ];
 

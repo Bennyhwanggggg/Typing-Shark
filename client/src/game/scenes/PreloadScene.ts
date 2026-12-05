@@ -4,13 +4,15 @@ import { ensureCreatureAtlas } from '../rendering/AtlasBuilder';
 
 export class PreloadScene extends Phaser.Scene {
   private levelData?: Level;
+  private initialLives?: number;
 
   constructor() {
     super({ key: 'PreloadScene' });
   }
 
-  init(data: { level?: Level }): void {
+  init(data?: { level?: Level; initialLives?: number }): void {
     this.levelData = data?.level;
+    this.initialLives = data?.initialLives;
   }
 
   preload(): void {
@@ -20,6 +22,9 @@ export class PreloadScene extends Phaser.Scene {
 
   create(): void {
     ensureCreatureAtlas(this);
-    this.scene.start('GameScene', { level: this.levelData });
+    this.scene.start('GameScene', {
+      level: this.levelData,
+      initialLives: this.initialLives,
+    });
   }
 }

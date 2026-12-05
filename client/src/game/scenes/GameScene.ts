@@ -115,14 +115,17 @@ export class GameScene extends Phaser.Scene {
     super({ key: 'GameScene' });
   }
 
-  init(data?: { level?: Level }): void {
+  init(data?: { level?: Level; initialLives?: number }): void {
     // R2 defensive guard: if Phaser auto-started us without data, do nothing.
     if (!data?.level) return;
     this.level = data.level;
     this.levelNumber = parseLevelNumber(this.level.id);
     clearCombatFx(this);
     this.enemies = [];
-    this.lives = 3;
+    this.lives =
+      typeof data.initialLives === 'number' && Number.isFinite(data.initialLives)
+        ? Math.min(3, Math.max(1, Math.round(data.initialLives)))
+        : 3;
     this.threatsCleared = 0;
     this.lastAnnouncedWave = 0;
     this.wasInDiverDescent = false;

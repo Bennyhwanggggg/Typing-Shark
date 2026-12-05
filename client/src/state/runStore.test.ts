@@ -1,25 +1,30 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   LEGACY_RUN_STORAGE_KEY,
+  PROGRESS_STORAGE_KEY,
   STARS_STORAGE_KEY,
   loadPersistedRunMeta,
   useRunStore,
 } from './runStore';
 
 beforeEach(() => {
-  localStorage.removeItem(STARS_STORAGE_KEY);
-  localStorage.removeItem(LEGACY_RUN_STORAGE_KEY);
-  useRunStore.getState().resetStars();
-  useRunStore.getState().startRun();
+  localStorage.clear();
+  useRunStore.getState().resetProgress();
 });
 
-describe('runStore — startRun & runId', () => {
-  it('resets all fields to initial values and mints a fresh runId', () => {
+describe('runStore — startRun, resetProgress & localStorage persistence', () => {
+  it('startRun resets active-run stats and mints a fresh runId while preserving unlocked levels, stars & all-time bests', () => {
     const initialRunId = useRunStore.getState().runId;
     expect(initialRunId.length).toBeGreaterThan(0);
 
-    useRunStore.getState().recordLevelWin(500, 18.4, 200, 220);
-    useRunStore.getState().setLevelIndex(5);
+    useRunStore.getState().setLevelIndex(1);
+    useRunStore.getState().recordLevelWin(500, 18.4, 200, 220, 3);
+    useRunStore.getState().beginStage({ kind: 'level', levelNumber: 2 });
+    useRunStore.getState().setActiveRunLives(2);
+
+    expect(useRunStore.getState().canResume).toBe(true);
+    expect(useRunStore.getState().lives).toBe(2);
+    expect(useRunStore.getState().highestUnlocked).toBe(2);
 
     useRunStore.getState().startRun();
     const s = useRunStore.getState();
@@ -30,10 +35,66 @@ describe('runStore — startRun & runId', () => {
     expect(s.levelBestClearTimes).toEqual({});
     expect(s.totalClearTimeSec).toBe(0);
     expect(s.levelIndex).toBe(1);
-    expect(s.highestUnlocked).toBe(1);
+    expect(s.lives).toBe(3);
+    expect(s.canResume).toBe(false);
+    // Permanent campaign progress is preserved across non-destructive New Run
+    expect(s.highestUnlocked).toBe(2);
+    expect(s.levelStars).toEqual({ 1: 3 });
+    expect(s.campaignBestScores).toEqual({ 1: 500 });
     expect(s.totalCorrectChars).toBe(0);
     expect(s.totalKeystrokes).toBe(0);
     expect('bestWpm' in s).toBe(false);
+  });
+
+  it('persists active run across hydrateFromStorage (page reload) and clears everything on resetProgress', () => {
+    const store = useRunStore.getState();
+    store.beginStage({ kind: 'level', levelNumber: 1 });
+    store.recordLevelWin(640, 17.2, 48, 50, 3);
+
+    // After winning Level 1, saved resumeTarget automatically points to Level 2
+    expect(useRunStore.getState().resumeTarget).toEqual({
+      kind: 'level',
+      levelNumber: 2,
+    });
+
+    // Enter Level 2 and lose one life mid-level -> saved lives = 2
+    useRunStore.getState().beginStage({ kind: 'level', levelNumber: 2 });
+    useRunStore.getState().setActiveRunLives(2);
+    const savedRunId = useRunStore.getState().runId;
+
+    expect(localStorage.getItem(PROGRESS_STORAGE_KEY)).toBeTruthy();
+
+    // Simulate page reload by mutating in-memory state and re-hydrating from storage
+    useRunStore.setState({
+      score: 0,
+      levelIndex: 1,
+      lives: 3,
+      canResume: false,
+      highestUnlocked: 1,
+      levelStars: {},
+    });
+    useRunStore.getState().hydrateFromStorage();
+
+    const rehydrated = useRunStore.getState();
+    expect(rehydrated.runId).toBe(savedRunId);
+    expect(rehydrated.canResume).toBe(true);
+    expect(rehydrated.levelIndex).toBe(2);
+    expect(rehydrated.lives).toBe(2);
+    expect(rehydrated.score).toBe(640);
+    expect(rehydrated.highestUnlocked).toBe(2);
+    expect(rehydrated.levelStars).toEqual({ 1: 3 });
+    expect(rehydrated.campaignBestScores).toEqual({ 1: 640 });
+
+    // Explicit destructive reset wipes unlocked levels, stars, best scores & storage
+    useRunStore.getState().resetProgress();
+    const afterReset = useRunStore.getState();
+    expect(afterReset.highestUnlocked).toBe(1);
+    expect(afterReset.levelStars).toEqual({});
+    expect(afterReset.campaignBestScores).toEqual({});
+    expect(afterReset.canResume).toBe(false);
+    expect(afterReset.score).toBe(0);
+    expect(localStorage.getItem(PROGRESS_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(STARS_STORAGE_KEY)).toBeNull();
   });
 });
 
@@ -68,13 +129,43 @@ describe('runStore — recordLevelWin, clear-time tracking & replay inflation gu
     expect(useRunStore.getState().totalClearTimeSec).toBeCloseTo(16.4);
   });
 
-  it('bumps highestUnlocked to levelIndex + 1 and caps at 30', () => {
+  it('bumps highestUnlocked to levelIndex + 1, caps at 30, and routes milestone wins to bonus target', () => {
     useRunStore.getState().setLevelIndex(3);
     useRunStore.getState().recordLevelWin(100, 24.0, 50, 60);
     expect(useRunStore.getState().highestUnlocked).toBe(4);
+    expect(useRunStore.getState().resumeTarget).toEqual({
+      kind: 'level',
+      levelNumber: 4,
+    });
+
+    useRunStore.getState().setLevelIndex(5);
+    useRunStore.getState().recordLevelWin(200, 28.0, 50, 55);
+    expect(useRunStore.getState().resumeTarget).toEqual({
+      kind: 'bonus',
+      zoneNumber: 1,
+      continuation: { kind: 'next_level', levelNumber: 6 },
+    });
+
+    useRunStore.getState().recordBonusScore(1, 450);
+    expect(useRunStore.getState().resumeTarget).toEqual({
+      kind: 'level',
+      levelNumber: 6,
+    });
 
     useRunStore.getState().setLevelIndex(30);
     useRunStore.getState().recordLevelWin(100, 52.0, 50, 60);
+    expect(useRunStore.getState().highestUnlocked).toBe(30);
+    expect(useRunStore.getState().resumeTarget).toEqual({
+      kind: 'bonus',
+      zoneNumber: 6,
+      continuation: { kind: 'final_boss' },
+    });
+
+    useRunStore.getState().recordBonusScore(6, 600);
+    expect(useRunStore.getState().resumeTarget).toEqual({ kind: 'boss' });
+
+    useRunStore.getState().completeCampaignRun();
+    expect(useRunStore.getState().canResume).toBe(false);
     expect(useRunStore.getState().highestUnlocked).toBe(30);
   });
 

@@ -10,6 +10,7 @@ import { UnsupportedDevice } from './ui/UnsupportedDevice';
 import { PhaserGame } from './game/PhaserGame';
 import { BossGame } from './game/BossGame';
 import { BonusGame } from './game/BonusGame';
+import { parseLevelNumber } from './game/creatures/archetypes';
 import {
   getBonusContinuationForLevel,
   getBonusZoneForLevel,
@@ -128,6 +129,7 @@ export function App() {
   );
   const [level, setLevel] = useState<Level | null>(null);
   const [matchKey, setMatchKey] = useState(0);
+  const [initialLives, setInitialLives] = useState(3);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
   const [pendingDive, setPendingDive] = useState<PendingDive | null>(null);
   const [bonusConfig, setBonusConfig] = useState<ActiveBonusConfig | null>(
@@ -146,11 +148,17 @@ export function App() {
   const bonusConfigRef = useRef<ActiveBonusConfig | null>(bonusConfig);
   bonusConfigRef.current = bonusConfig;
 
+  const resumingRef = useRef(false);
+
   const resetMatch = useMatchStore((s) => s.reset);
+  const setMatchLives = useMatchStore((s) => s.setLives);
 
   const runLevelIndex = useRunStore((s) => s.levelIndex);
+  const beginStage = useRunStore((s) => s.beginStage);
   const recordLevelWin = useRunStore((s) => s.recordLevelWin);
   const recordBonusScore = useRunStore((s) => s.recordBonusScore);
+  const recordRunLoss = useRunStore((s) => s.recordRunLoss);
+  const completeCampaignRun = useRunStore((s) => s.completeCampaignRun);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const startRun = useRunStore((s) => s.startRun);
 
@@ -189,11 +197,79 @@ export function App() {
   }
 
   const handlePlay = (l: Level) => {
+    const levelNum = parseLevelNumber(l.id);
+    beginStage({ kind: 'level', levelNumber: levelNum }, { preserveLives: false });
+    setInitialLives(3);
     setPendingDive(null);
     resetMatch();
     setLevel(l);
     setMatchKey((k) => k + 1);
     setAppState('playing');
+  };
+
+  const handleResume = async () => {
+    if (resumingRef.current) return;
+    const { canResume, resumeTarget, lives } = useRunStore.getState();
+    if (!canResume) return;
+
+    const safeLives = Math.min(3, Math.max(1, Math.round(lives || 3)));
+
+    if (resumeTarget.kind === 'boss') {
+      beginStage({ kind: 'boss' }, { preserveLives: true });
+      setPendingDive(null);
+      setBonusConfig(null);
+      setBonusSummary(null);
+      setLevel(null);
+      setInitialLives(safeLives);
+      resetMatch();
+      setMatchLives(safeLives);
+      setAppState('boss');
+      return;
+    }
+
+    if (resumeTarget.kind === 'bonus') {
+      beginStage(resumeTarget, { preserveLives: false });
+      setPendingDive(null);
+      resetMatch();
+      setLevel(null);
+      setBonusSummary(null);
+      setInitialLives(3);
+      setBonusConfig({
+        zoneNumber: resumeTarget.zoneNumber,
+        runNonce: Date.now(),
+        continuation: resumeTarget.continuation,
+      });
+      setAppState('bonus');
+      return;
+    }
+
+    resumingRef.current = true;
+    try {
+      const targetNum = resumeTarget.levelNumber;
+      let targetLevel: Level;
+      try {
+        targetLevel = await getLevel(`level-${targetNum}`);
+      } catch {
+        targetLevel = { ...FALLBACK_LEVEL, id: `level-${targetNum}` };
+      }
+      if (appStateRef.current !== 'menu') return;
+
+      beginStage(
+        { kind: 'level', levelNumber: targetNum },
+        { preserveLives: true },
+      );
+      setPendingDive(null);
+      setBonusConfig(null);
+      setBonusSummary(null);
+      setInitialLives(safeLives);
+      resetMatch();
+      setMatchLives(safeLives);
+      setLevel(targetLevel);
+      setMatchKey((k) => k + 1);
+      setAppState('playing');
+    } finally {
+      resumingRef.current = false;
+    }
   };
 
   const handleEnd = (r: MatchResult) => {
@@ -217,6 +293,7 @@ export function App() {
 
       // GameScene folds mastery bonuses into r.score once, avoiding double-counting.
       recordLevelWin(r.score, r.clearTimeSec, correct, typed, earnedStars);
+      setInitialLives(3);
       const updatedRun = useRunStore.getState();
       const cumAcc = updatedRun.cumulativeAccuracy();
 
@@ -261,6 +338,8 @@ export function App() {
         maxLevel: Math.max(runLevelIndex, stateSnapshot.highestUnlocked),
       });
 
+      recordRunLoss();
+      setInitialLives(3);
       setGameOverResult(r);
       setLostToBoss(false);
       setAppState('gameover');
@@ -300,11 +379,14 @@ export function App() {
       defeatedBoss: r.won,
     });
 
+    setInitialLives(3);
     resetMatch();
     if (r.won) {
+      completeCampaignRun();
       setGameOverResult({ ...r, mastery: bossMastery });
       setAppState('champion');
     } else {
+      recordRunLoss();
       setGameOverResult(r);
       setLostToBoss(true);
       setAppState('gameover');
@@ -312,6 +394,8 @@ export function App() {
   };
 
   const handleReplayBoss = () => {
+    beginStage({ kind: 'boss' }, { preserveLives: false });
+    setInitialLives(3);
     resetMatch();
     setAppState('boss');
   };
@@ -322,6 +406,11 @@ export function App() {
     if (shouldTriggerBonusAfterLevel(fromLevel)) {
       const zoneNumber = getBonusZoneForLevel(fromLevel);
       const continuation = getBonusContinuationForLevel(fromLevel);
+      beginStage(
+        { kind: 'bonus', zoneNumber, continuation },
+        { preserveLives: false },
+      );
+      setInitialLives(3);
       setPendingDive(null);
       resetMatch();
       setLevel(null);
@@ -337,6 +426,11 @@ export function App() {
 
     const clampedIndex = Math.min(fromLevel + 1, FINAL_LEVEL);
     setLevelIndex(clampedIndex);
+    beginStage(
+      { kind: 'level', levelNumber: clampedIndex },
+      { preserveLives: false },
+    );
+    setInitialLives(3);
 
     let nextLevel: Level;
     try {
@@ -392,6 +486,8 @@ export function App() {
     }
 
     if (continuation.kind === 'final_boss') {
+      beginStage({ kind: 'boss' }, { preserveLives: false });
+      setInitialLives(3);
       setBonusSummary(null);
       setBonusConfig(null);
       setLevel(null);
@@ -408,6 +504,8 @@ export function App() {
     const nextIdx = continuation.levelNumber;
     const fromLevel = Math.max(1, nextIdx - 1);
     setLevelIndex(nextIdx);
+    beginStage({ kind: 'level', levelNumber: nextIdx }, { preserveLives: false });
+    setInitialLives(3);
 
     let nextLevel: Level;
     try {
@@ -456,6 +554,9 @@ export function App() {
 
   const handleReplay = () => {
     if (level) {
+      const levelNum = parseLevelNumber(level.id);
+      beginStage({ kind: 'level', levelNumber: levelNum }, { preserveLives: false });
+      setInitialLives(3);
       setPendingDive(null);
       resetMatch();
       setMatchKey((k) => k + 1);
@@ -469,7 +570,7 @@ export function App() {
     setBonusSummary(null);
     resetMatch();
     setLevel(null);
-    startRun();
+    setInitialLives(3);
     setAppState('menu');
   };
 
@@ -480,11 +581,19 @@ export function App() {
     resetMatch();
     setLevel(null);
     startRun();
+    beginStage({ kind: 'boss' }, { preserveLives: false });
+    setInitialLives(3);
     setAppState('boss');
   };
 
   if (appState === 'menu') {
-    return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
+    return (
+      <Menu
+        onPlay={handlePlay}
+        onResume={handleResume}
+        onBoss={handleBossDev}
+      />
+    );
   }
 
   // Keep PhaserGame mounted across playing / win / level-dive / non-boss gameover
@@ -508,6 +617,7 @@ export function App() {
           <PhaserGame
             level={level}
             matchKey={matchKey}
+            initialLives={initialLives}
             active={isPlaying}
             onEnd={handleEnd}
           />
@@ -641,7 +751,7 @@ export function App() {
     return (
       <div style={{ position: 'relative' }}>
         <HUD onQuit={handleQuit} />
-        <BossGame onEnd={handleBossEnd} />
+        <BossGame initialLives={initialLives} onEnd={handleBossEnd} />
         <PauseOverlay />
       </div>
     );
@@ -782,5 +892,11 @@ export function App() {
     );
   }
 
-  return <Menu onPlay={handlePlay} onBoss={handleBossDev} />;
+  return (
+    <Menu
+      onPlay={handlePlay}
+      onResume={handleResume}
+      onBoss={handleBossDev}
+    />
+  );
 }

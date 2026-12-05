@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { assertFiniteNumber, createSeededRng } from './prng';
 import {
   LEGACY_RUN_STORAGE_KEY,
+  PROGRESS_STORAGE_KEY,
   STARS_STORAGE_KEY,
   loadPersistedRunMeta,
   useRunStore,
@@ -147,8 +148,7 @@ describe('Deterministic Fuzz Suite 3 — Persistence, Corrupted localStorage & Q
     const mathRng = createSeededRng(0x9a8b7c6d);
     vi.spyOn(Math, 'random').mockImplementation(() => mathRng.nextFloat());
     window.localStorage.clear();
-    useRunStore.getState().resetStars();
-    useRunStore.getState().startRun();
+    useRunStore.getState().resetProgress();
     useAudioStore.setState({ muted: false, masterVolume: 0.75 });
   });
 
@@ -251,6 +251,7 @@ describe('Deterministic Fuzz Suite 3 — Persistence, Corrupted localStorage & Q
     const repo = new LocalStorageLeaderboardRepository();
 
     for (const payload of allPayloads) {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, payload);
       window.localStorage.setItem(STARS_STORAGE_KEY, payload);
       window.localStorage.setItem(LEGACY_RUN_STORAGE_KEY, payload);
       window.localStorage.setItem(AUDIO_STORAGE_KEY, payload);
@@ -297,6 +298,7 @@ describe('Deterministic Fuzz Suite 3 — Persistence, Corrupted localStorage & Q
     }
 
     // Regression test: "1_corrupt": 1 must NEVER overwrite valid "1": 3
+    window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
     window.localStorage.setItem(
       STARS_STORAGE_KEY,
       JSON.stringify({ '1': 3, '1_corrupt': 1, '2e1': 1 }),

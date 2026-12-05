@@ -333,6 +333,10 @@ async function run() {
 
     // Inject hostile/corrupted localStorage payloads and reload -> verify zero-crash boot & clean sanitization
     await page.evaluate(() => {
+      localStorage.setItem(
+        'typing_shark_progress_v1',
+        '{"version":1,"highestUnlocked":-999,"levelStars":{"99":9},"activeRun":{"resumable":true,"levelIndex":9999,"lives":-10',
+      );
       localStorage.setItem('typing_shark_stars_v1', '{broken-json-[[');
       localStorage.setItem('typing_shark_run_v1', '{"state":{"levelStars":999,"highestUnlocked":-50}}');
       localStorage.setItem('typing_shark_audio_v1', '["wrong-root-array"]');
