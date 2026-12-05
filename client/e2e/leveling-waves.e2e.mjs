@@ -33,11 +33,23 @@ async function stepPhaserFrames(page, frames = 30, dtMs = 16.67) {
       const g = window.__phaserGame;
       if (!g || typeof g.loop?.callback !== 'function') return;
       g.loop.sleep();
-      let t = g.loop.time || performance.now();
-      for (let i = 0; i < count; i++) {
-        if (typeof g.loop?.callback !== 'function') break;
-        t += stepMs;
-        g.loop.step(t);
+      const origCallback = g.loop.callback;
+      const headlessCallback =
+        typeof g.headlessStep === 'function' ? g.headlessStep.bind(g) : origCallback;
+      let t = g.loop.lastTime || g.loop.time || performance.now();
+      try {
+        for (let i = 0; i < count; i++) {
+          if (typeof g.loop?.callback !== 'function') break;
+          // Use Phaser's built-in headlessStep for intermediate simulation ticks and
+          // execute a full WebGL render pass (origCallback) on the final tick of each batch.
+          g.loop.callback = i < count - 1 ? headlessCallback : origCallback;
+          t += stepMs;
+          g.loop.step(t);
+        }
+      } finally {
+        if (g.loop) {
+          g.loop.callback = origCallback;
+        }
       }
     },
     { count: frames, stepMs: dtMs },
@@ -64,6 +76,7 @@ async function readSceneState(page) {
       level: scene.level,
       waveStatus: scene.getWaveStatusForTest(),
       paused: scene.isPausedForTest(),
+      activeElapsedMs: scene.activeElapsedMs,
       enemies,
     };
   });
@@ -309,30 +322,23 @@ export async function runLevelingWavesE2E() {
       slowCleared++;
       await stepPhaserFrames(page, 2, 16.67);
     }
-    // Wait for 5th shark to enter visible viewport, then linger past 0:33 (twoStarMaxClearSec = 33s)
-    for (let spin = 0; spin < 30; spin++) {
-      await stepPhaserFrames(page, 20, 16.67);
+    // Let the 5th shark swim naturally across the arena past the 0:33 2★ par (still safely right of diver x=140)
+    for (let spin = 0; spin < 60; spin++) {
       const st = await readSceneState(page);
-      if (st && filterVisibleEnemies(st.enemies).length >= 1) break;
-    }
-    await page.evaluate(() => {
-      const g = window.__phaserGame;
-      const s = g?.scene?.getScene('GameScene');
-      if (!g || !s || typeof g.loop?.callback !== 'function') return;
-      g.loop.sleep();
-      let t = g.loop.time || performance.now();
-      for (let i = 0; i < 500; i++) {
-        t += 50; // 500 * 50ms = +25.0s active elapsed time (total ~44s > 33s)
-        g.loop.step(t);
-        for (const e of s.getEnemiesForTest()) {
-          if (e.x < 600) {
-            e.x = 920;
-            e.visual.x = 920;
-          }
-        }
+      if (
+        st &&
+        filterVisibleEnemies(st.enemies).length >= 1 &&
+        (st.activeElapsedMs >= 34_500 || st.enemies[0].x <= 260)
+      ) {
+        break;
       }
-    });
+      await stepPhaserFrames(page, 30, 16.67); // ~0.5s simulated swim per step
+    }
     const finalState = await readSceneState(page);
+    assert.ok(
+      finalState && finalState.activeElapsedMs > 33_000,
+      `Expected natural swim elapsed time > 33000ms before 5th harpoon, got ${finalState?.activeElapsedMs}`,
+    );
     const finalVis = finalState ? filterVisibleEnemies(finalState.enemies) : [];
     assert.ok(finalVis.length >= 1, 'Expected 5th shark visible on screen for slow clear');
     for (const ch of finalVis[0].word) {
