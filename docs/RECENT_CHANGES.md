@@ -11,6 +11,7 @@ One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
 - [`0048-local-progress-persistence`](../change_log/0048-local-progress-persistence/change_summary.md) — 0048 — Local Campaign Progress Persistence & Resume
+- [`0047-pause-button-shortcut-indicator`](../change_log/0047-pause-button-shortcut-indicator/change_summary.md) — 0047 — HUD Pause Button & `Enter` Shortcut Keycap Indicator
 - [`0047-laser-energy-and-enter-pause`](../change_log/0047-laser-energy-and-enter-pause/change_summary.md) — 0047 — Reliable laser controls and Enter pause
 - [`0046-zone-3-to-5-difficulty-rebalance`](../change_log/0046-zone-3-to-5-difficulty-rebalance/change_summary.md) — 0046 — Rebalance Zones 3–5 difficulty curve for smoother mid-campaign progression
 - [`0046-visible-pause-controls`](../change_log/0046-visible-pause-controls/change_summary.md) — 0046 — Visible pause and resume controls
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0035-skeleton-zap-and-bite-wounded-fx`](../change_log/0035-skeleton-zap-and-bite-wounded-fx/change_summary.md) — 0035 — X-Ray Skeleton Vibrate-Shrink-Vanish Zap Death & Creature Bite + Wounded Diver FX
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
 - [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
-- [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
 
 ## Git commits (last 20)
 
@@ -37,6 +37,10 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+ec9d0dd  2026-12-05  Merge pull request #43 from Bennyhwanggggg/cursor/pause-button-shortcut-indicator
+b9f8ad5  2026-12-05  fix(ui,e2e): resolve B1 CI E2E races, B2 PauseButton focus forwarding & B3 1024px Boss HUD layout
+fde2f94  2026-12-05  feat(ui): add Enter shortcut keycap badge to HUD Pause button and overlay
+3ea022b  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
 ed9c81b  2026-12-05  Merge pull request #44 from Bennyhwanggggg/cursor/local-progress-persistence
 4f86662  2026-12-05  test(e2e): schedule user-journeys first and avoid CI SwiftShader contention timeouts
 4a466ac  2026-12-05  fix(progress): terminate dead runs on Game Over, gate zone-end bonus unlocks & seed BonusGame deterministically
@@ -53,8 +57,4 @@ d83f584  2026-12-04  fix: preserve laser energy and add Enter pause controls
 dc95aef  2026-11-30  feat(dx,docs): add one-command root dev bootstrapper, DEVELOPMENT.md guide, and repo hygiene guards
 364a8d5  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 1704265  2026-11-30  Merge pull request #41 from Bennyhwanggggg/cursor/fuzz-testing-user-journeys-376e
-b28249c  2026-11-30  fix(fuzz,lifecycle): use multi-listener scene mocks, seed Math.random, and dev-gate __phaserGame
-183894e  2026-11-30  test(fuzz,e2e): add deterministic fuzz suites, WebGL user journeys & edge-case fixes
-a8c84ad  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
-5fee896  2026-11-30  Merge pull request #40 from Bennyhwanggggg/cursor/clam-bonus-rules-update-0bff
 ```
