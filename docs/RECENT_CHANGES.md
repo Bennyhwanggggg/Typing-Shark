@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0048-local-progress-persistence`](../change_log/0048-local-progress-persistence/change_summary.md) — 0048 — Local Campaign Progress Persistence & Resume
 - [`0047-laser-energy-and-enter-pause`](../change_log/0047-laser-energy-and-enter-pause/change_summary.md) — 0047 — Reliable laser controls and Enter pause
 - [`0046-zone-3-to-5-difficulty-rebalance`](../change_log/0046-zone-3-to-5-difficulty-rebalance/change_summary.md) — 0046 — Rebalance Zones 3–5 difficulty curve for smoother mid-campaign progression
 - [`0046-visible-pause-controls`](../change_log/0046-visible-pause-controls/change_summary.md) — 0046 — Visible pause and resume controls
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
 - [`0030-rebalance-level-progression-and-speeds`](../change_log/0030-rebalance-level-progression-and-speeds/change_summary.md) — 0030 — Rebalance 30-level campaign quotas, progressive word complexity, and swim speeds
 - [`0030-diving-motion-depth-progression`](../change_log/0030-diving-motion-depth-progression/change_summary.md) — 0030 — Active Diving-Motion Backdrop, Per-Level Water Darkening, DiveTransition & Boss-Only Seabed
-- [`0029-sea-creature-variety-behaviors`](../change_log/0029-sea-creature-variety-behaviors/change_summary.md) — 0029 — Sea Creature Variety & Distinct Depth-Zone Behaviors
 
 ## Git commits (last 20)
 
@@ -37,6 +37,11 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+ed9c81b  2026-12-05  Merge pull request #44 from Bennyhwanggggg/cursor/local-progress-persistence
+4f86662  2026-12-05  test(e2e): schedule user-journeys first and avoid CI SwiftShader contention timeouts
+4a466ac  2026-12-05  fix(progress): terminate dead runs on Game Over, gate zone-end bonus unlocks & seed BonusGame deterministically
+fc48821  2026-12-05  feat(progress): persist campaign unlocks, stars, best scores & active run locally with Resume
+85805ed  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
 ef933f3  2026-12-05  Merge pull request #45 from Bennyhwanggggg/cursor/rebalance-zones-3-to-5
 68b685f  2026-12-05  test(e2e): guard BossScene defeat RAF teardown and g.loop.now stepping
 e0871ac  2026-12-05  test(e2e): step BossScene loop deterministically in Journey 5 under CI load
@@ -52,9 +57,4 @@ b28249c  2026-11-30  fix(fuzz,lifecycle): use multi-listener scene mocks, seed M
 183894e  2026-11-30  test(fuzz,e2e): add deterministic fuzz suites, WebGL user journeys & edge-case fixes
 a8c84ad  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 5fee896  2026-11-30  Merge pull request #40 from Bennyhwanggggg/cursor/clam-bonus-rules-update-0bff
-48e000a  2026-11-30  perf(bonus,rendering): guard StrictMode Phaser READY race and use compact diver atlas in BonusScene
-1ec8492  2026-11-30  feat(bonus): enforce mandatory zone-end clam bonus, single-letter clams, and zero empty points
-abdc32b  2026-11-29  chore(docs): regenerate recent-changes digest [skip ci]
-f3076d7  2026-11-29  Merge pull request #39 from Bennyhwanggggg/cursor/species-swim-locomotion-016e
-cb16ddb  2026-11-29  feat(rendering): add 6-frame species-accurate swim sprite sheets and marine locomotion profiles
 ```
