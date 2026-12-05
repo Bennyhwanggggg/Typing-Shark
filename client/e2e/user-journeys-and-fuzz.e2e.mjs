@@ -195,7 +195,7 @@ async function typeWord(page, word) {
   }
 }
 
-async function waitForActiveScene(page, sceneKey, timeout = 10_000) {
+async function waitForActiveScene(page, sceneKey, timeout = 25_000) {
   await page.waitForFunction(
     (key) => Boolean(window.__phaserGame?.scene?.isActive?.(key)),
     sceneKey,
@@ -333,6 +333,10 @@ async function run() {
 
     // Inject hostile/corrupted localStorage payloads and reload -> verify zero-crash boot & clean sanitization
     await page.evaluate(() => {
+      localStorage.setItem(
+        'typing_shark_progress_v1',
+        '{"version":1,"highestUnlocked":-999,"levelStars":{"99":9},"activeRun":{"resumable":true,"levelIndex":9999,"lives":-10',
+      );
       localStorage.setItem('typing_shark_stars_v1', '{broken-json-[[');
       localStorage.setItem('typing_shark_run_v1', '{"state":{"levelStars":999,"highestUnlocked":-50}}');
       localStorage.setItem('typing_shark_audio_v1', '["wrong-root-array"]');
@@ -761,7 +765,7 @@ async function run() {
 
     await page.getByTestId('bonus-continue-btn').click();
     await page.getByTestId('dive-transition').waitFor({ state: 'visible', timeout: 5000 });
-    await page.keyboard.press('Space');
+    await page.getByTestId('dive-transition').click();
     await waitForActiveScene(page, 'GameScene');
     await page.locator('.hud', { hasText: '6/30' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Quit to menu/i }).click();

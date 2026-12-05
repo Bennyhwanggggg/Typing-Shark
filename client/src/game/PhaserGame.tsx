@@ -10,6 +10,7 @@ import {
   exposePhaserGameForDiagnostics,
 } from './phaserLifecycle';
 import { useMatchStore } from '../state/matchStore';
+import { useRunStore } from '../state/runStore';
 
 export interface MatchEndPayload {
   won: boolean;
@@ -26,6 +27,8 @@ interface PhaserGameProps {
   level: Level;
   /** Monotonic match counter so replays/next-levels restart GameScene cleanly without tearing down WebGL. */
   matchKey?: number;
+  /** Initial lives when starting/resuming this match (1..3, defaults to 3). */
+  initialLives?: number;
   /** True only when `appState === 'playing'`; pauses GameScene and suppresses stray events under overlays. */
   active?: boolean;
   onEnd: (result: MatchEndPayload) => void;
@@ -34,6 +37,7 @@ interface PhaserGameProps {
 export function PhaserGame({
   level,
   matchKey = 0,
+  initialLives = 3,
   active = true,
   onEnd,
 }: PhaserGameProps) {
@@ -41,11 +45,13 @@ export function PhaserGame({
   const gameRef = useRef<Phaser.Game | null>(null);
   const readyRef = useRef(false);
   const latestLevelRef = useRef<Level>(level);
+  const latestInitialLivesRef = useRef<number>(initialLives);
   const activeRef = useRef(active);
   const onEndRef = useRef(onEnd);
   const lastStartedKeyRef = useRef<string>('');
 
   latestLevelRef.current = level;
+  latestInitialLivesRef.current = initialLives;
   activeRef.current = active;
   onEndRef.current = onEnd;
 
@@ -89,7 +95,10 @@ export function PhaserGame({
       if (game.scene.isActive('PreloadScene')) game.scene.stop('PreloadScene');
       if (game.scene.isActive('BootScene')) game.scene.stop('BootScene');
       if (activeRef.current) {
-        game.scene.start('BootScene', { level: initialLevel });
+        game.scene.start('BootScene', {
+          level: initialLevel,
+          initialLives: latestInitialLivesRef.current,
+        });
       }
     };
     game.events.once(Phaser.Core.Events.READY, onReady);
@@ -122,6 +131,9 @@ export function PhaserGame({
     const onLivesChanged = (payload: { lives: number }) => {
       if (disposed || !activeRef.current) return;
       setLives(payload.lives);
+      if (payload.lives >= 1) {
+        useRunStore.getState().setActiveRunLives(payload.lives);
+      }
     };
 
     const onZapperChanged = (payload: { chargePct: number }) => {
@@ -183,7 +195,10 @@ export function PhaserGame({
       if (game.scene.isActive('GameScene') || game.scene.isPaused('GameScene')) {
         game.scene.stop('GameScene');
       }
-      game.scene.start('GameScene', { level });
+      game.scene.start('GameScene', {
+        level,
+        initialLives: latestInitialLivesRef.current,
+      });
     } else if (game.scene.isPaused('GameScene')) {
       game.scene.resume('GameScene');
     }

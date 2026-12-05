@@ -3,7 +3,7 @@ import type { Level, LevelSummary } from '../types/dto';
 import { getLevel, getLevels } from '../net/api';
 import { leaderboardService, type LeaderboardEntry } from '../leaderboard';
 import { FALLBACK_LEVEL } from '../game/levels';
-import { useRunStore } from '../state/runStore';
+import { useRunStore, type ResumeTarget } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
 import { ZONE_PROFILES, getZoneProfileForLevel } from '../catalog/waveScripts';
 import {
@@ -14,6 +14,7 @@ import {
 
 interface MenuProps {
   onPlay: (level: Level) => void;
+  onResume?: () => void;
   /** DEV-only shortcut to jump straight to the final boss (stripped in prod). */
   onBoss?: () => void;
 }
@@ -74,17 +75,46 @@ function parseSummaryLevelNumber(id: string, fallbackIndex: number): number {
   return Number.isFinite(n) && n >= 1 ? n : fallbackIndex + 1;
 }
 
-export function Menu({ onPlay, onBoss }: MenuProps) {
+function describeResumeDestination(
+  target: ResumeTarget,
+  summaries: readonly LevelSummary[],
+): string {
+  if (target.kind === 'boss') {
+    return 'Final Boss · The Megalodon';
+  }
+  if (target.kind === 'bonus') {
+    return `Zone ${target.zoneNumber} Clam & Pearl Dive`;
+  }
+  const summary = summaries.find((s, idx) => {
+    const n = parseSummaryLevelNumber(s.id, idx);
+    return n === target.levelNumber;
+  });
+  return summary
+    ? `Level ${target.levelNumber}/30 · ${summary.name}`
+    : `Level ${target.levelNumber}/30`;
+}
+
+export function Menu({ onPlay, onResume, onBoss }: MenuProps) {
   const [summaries, setSummaries] = useState<LevelSummary[]>([]);
   const [topRuns, setTopRuns] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const mountedRef = useRef(true);
   const launchingTileRef = useRef(false);
 
-  const highestUnlocked = useRunStore((s) => s.highestUnlocked);
+  const highestUnlocked = useRunStore((s) => s.highestUnlocked) ?? 1;
   const levelStars = useRunStore((s) => s.levelStars) ?? {};
+  const campaignBestScores = useRunStore((s) => s.campaignBestScores) ?? {};
+  const canResume = useRunStore((s) => s.canResume) ?? false;
+  const resumeTarget = useRunStore((s) => s.resumeTarget) ?? {
+    kind: 'level' as const,
+    levelNumber: 1,
+  };
+  const runScore = useRunStore((s) => s.score) ?? 0;
+  const savedLives = useRunStore((s) => s.lives) ?? 3;
   const startRun = useRunStore((s) => s.startRun);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
+  const resetProgress = useRunStore((s) => s.resetProgress);
   const muted = useAudioStore((s) => s.muted);
   const toggleMute = useAudioStore((s) => s.toggleMute);
 
@@ -139,8 +169,39 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
     }
   };
 
+  const handleResumeClick = async () => {
+    if (onResume) {
+      onResume();
+      return;
+    }
+    if (resumeTarget.kind === 'level') {
+      const n = resumeTarget.levelNumber;
+      const summary = summaries.find(
+        (s, idx) => parseSummaryLevelNumber(s.id, idx) === n,
+      );
+      let level: Level;
+      try {
+        level = await getLevel(`level-${n}`);
+      } catch {
+        level = {
+          ...FALLBACK_LEVEL,
+          id: `level-${n}`,
+          name: summary?.name ?? `Level ${n}`,
+        };
+      }
+      if (!mountedRef.current) return;
+      onPlay(level);
+    }
+  };
+
   const handleNewRun = () => {
+    setConfirmingReset(false);
     startRun();
+  };
+
+  const handleConfirmReset = () => {
+    setConfirmingReset(false);
+    resetProgress?.();
   };
 
   // Group summaries cleanly across the 6 Depth Zones while preserving exact 1..30 button order
@@ -155,6 +216,11 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
   }).filter((g) => g.items.length > 0);
 
   const totalEarnedStars = Object.values(levelStars).reduce<number>((a, b) => a + b, 0);
+  const hasBestScores = Object.keys(campaignBestScores).length > 0;
+  const hasSavedProgress =
+    canResume || highestUnlocked > 1 || totalEarnedStars > 0 || hasBestScores;
+  const clampedSavedLives = Math.min(3, Math.max(1, Math.round(savedLives || 3)));
+  const savedHearts = '❤'.repeat(clampedSavedLives);
 
   return (
     <div className="menu" style={{ padding: '1rem 1rem 1.5rem', gap: '0.65rem' }}>
@@ -170,9 +236,28 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
           marginBottom: '0.25rem',
         }}
       >
-        <button onClick={handleNewRun} style={{ background: '#1a7acc', fontWeight: 'bold' }}>
+        <button
+          type="button"
+          data-testid="new-run-btn"
+          onClick={handleNewRun}
+          style={{ background: '#1a7acc', fontWeight: 'bold' }}
+        >
           New Run
         </button>
+        {hasSavedProgress && !confirmingReset && (
+          <button
+            type="button"
+            data-testid="reset-progress-btn"
+            onClick={() => setConfirmingReset(true)}
+            style={{
+              background: 'rgba(127, 29, 29, 0.55)',
+              borderColor: 'rgba(248, 113, 113, 0.45)',
+              fontSize: '0.82rem',
+            }}
+          >
+            Reset Progress
+          </button>
+        )}
         <button
           type="button"
           className={`audio-toggle-btn${muted ? ' is-muted' : ''}`}
@@ -208,6 +293,138 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
           </button>
         )}
       </div>
+
+      {confirmingReset && (
+        <div
+          role="region"
+          aria-label="Confirm progress reset"
+          data-testid="reset-progress-confirm"
+          style={{
+            display: 'flex',
+            gap: '0.6rem',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            maxWidth: '680px',
+            width: '100%',
+            margin: '0 auto 0.15rem',
+            padding: '0.5rem 0.85rem',
+            borderRadius: '8px',
+            background: 'rgba(69, 10, 10, 0.82)',
+            border: '1px solid rgba(248, 113, 113, 0.55)',
+            fontSize: '0.82rem',
+          }}
+        >
+          <span style={{ color: '#fecaca', fontWeight: 600 }}>
+            Erase all unlocked levels, stars &amp; saved run?
+          </span>
+          <button
+            type="button"
+            data-testid="confirm-reset-progress-btn"
+            onClick={handleConfirmReset}
+            style={{
+              background: '#dc2626',
+              borderColor: '#fca5a5',
+              fontWeight: 'bold',
+              fontSize: '0.8rem',
+              padding: '0.3rem 0.7rem',
+            }}
+          >
+            Confirm Reset
+          </button>
+          <button
+            type="button"
+            data-testid="cancel-reset-progress-btn"
+            onClick={() => setConfirmingReset(false)}
+            style={{
+              background: 'rgba(30, 41, 59, 0.9)',
+              fontSize: '0.8rem',
+              padding: '0.3rem 0.7rem',
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {canResume && (
+        <section
+          aria-label="Saved Campaign Run"
+          data-testid="resume-run-banner"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.85rem',
+            flexWrap: 'wrap',
+            maxWidth: '680px',
+            width: '100%',
+            margin: '0 auto 0.15rem',
+            padding: '0.6rem 0.9rem',
+            borderRadius: '8px',
+            background:
+              'linear-gradient(90deg, rgba(6, 78, 59, 0.78) 0%, rgba(12, 52, 86, 0.84) 100%)',
+            border: '1px solid rgba(52, 211, 153, 0.55)',
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: '0.18rem',
+              textAlign: 'left',
+            }}
+          >
+            <span
+              data-testid="resume-run-destination"
+              style={{
+                fontSize: '0.86rem',
+                fontWeight: 700,
+                color: '#6ee7b7',
+              }}
+            >
+              Saved Run · {describeResumeDestination(resumeTarget, summaries)}
+            </span>
+            <span
+              data-testid="resume-run-stats"
+              style={{
+                fontSize: '0.76rem',
+                color: '#e2e8f0',
+                opacity: 0.92,
+              }}
+            >
+              Run Score: <strong>{runScore}</strong>
+              {resumeTarget.kind !== 'bonus' && (
+                <>
+                  {' '}
+                  · Lives:{' '}
+                  <strong aria-label={`Saved lives: ${clampedSavedLives}`}>
+                    {savedHearts} ({clampedSavedLives}/3)
+                  </strong>
+                </>
+              )}
+              {' '}· Unlocked: <strong>Lv {highestUnlocked}/30</strong>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            data-testid="resume-run-btn"
+            onClick={handleResumeClick}
+            style={{
+              background: '#059669',
+              borderColor: '#6ee7b7',
+              color: '#ffffff',
+              fontWeight: 800,
+              padding: '0.45rem 1rem',
+            }}
+          >
+            ▶ Resume Run
+          </button>
+        </section>
+      )}
 
       {loading ? (
         <p style={{ opacity: 0.6 }}>Loading levels…</p>
@@ -276,6 +493,7 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
                   {items.map(({ summary: s, levelNum }) => {
                     const locked = levelNum > highestUnlocked;
                     const earnedStars = levelStars[levelNum] ?? 0;
+                    const bestScore = campaignBestScores[levelNum] ?? 0;
                     const starTargets = getStarTargetsForLevel(levelNum);
                     const starText =
                       earnedStars > 0
@@ -346,6 +564,19 @@ export function Menu({ onPlay, onBoss }: MenuProps) {
                             }}
                           >
                             3★ ≤{formatParTime(starTargets.threeStarMaxClearSec)}
+                          </span>
+                        )}
+                        {bestScore > 0 && (
+                          <span
+                            data-testid={`level-best-${levelNum}`}
+                            style={{
+                              fontSize: '0.5rem',
+                              color: '#fde68a',
+                              opacity: 0.88,
+                              lineHeight: 1,
+                            }}
+                          >
+                            Best {bestScore}
                           </span>
                         )}
                         <span

@@ -14,8 +14,8 @@ backed by `localStorage` (`leaderboard/`).
 
 **Layer responsibilities & dependency direction**:
 ```
-types/ (dto)  →  catalog/ & leaderboard/  →  net/ (api)  →  state/ (stores)  →  audio/  →  ui/ (React)   [DOM/menus/HUD]
-                                                                                        ↘  game/ (Phaser) [canvas]
+types/ (dto)  →  catalog/, leaderboard/ & progress/  →  net/ (api)  →  state/ (stores)  →  audio/  →  ui/ (React)   [DOM/menus/HUD]
+                                                                                                    ↘  game/ (Phaser) [canvas]
 ```
 - `types/` depends on nothing project-local. Everything may depend on `types/`.
 - `catalog/` (`masterWordList.ts`, `levelRepository.ts`) is pure, deterministic,

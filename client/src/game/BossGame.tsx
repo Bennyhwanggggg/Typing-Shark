@@ -7,6 +7,7 @@ import {
   exposePhaserGameForDiagnostics,
 } from './phaserLifecycle';
 import { useMatchStore } from '../state/matchStore';
+import { useRunStore } from '../state/runStore';
 
 import type { StageMasteryBreakdown } from '../types/dto';
 
@@ -22,13 +23,16 @@ interface BossEndPayload {
 }
 
 interface BossGameProps {
+  initialLives?: number;
   onEnd: (result: BossEndPayload) => void;
 }
 
-export function BossGame({ onEnd }: BossGameProps) {
+export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const initialLivesRef = useRef(initialLives);
   const onEndRef = useRef(onEnd);
+  initialLivesRef.current = initialLives;
   onEndRef.current = onEnd;
 
   const [hpPct, setHpPct] = useState(100);
@@ -57,8 +61,12 @@ export function BossGame({ onEnd }: BossGameProps) {
 
     const onReady = () => {
       if (disposed || gameRef.current !== game) return;
+      const requestedLives = initialLivesRef.current;
       if (!game.scene.isActive('BossScene')) {
-        game.scene.start('BossScene');
+        game.scene.start('BossScene', { initialLives: requestedLives });
+      } else if (requestedLives >= 1 && requestedLives < 3) {
+        game.scene.stop('BossScene');
+        game.scene.start('BossScene', { initialLives: requestedLives });
       }
     };
     game.events?.once?.(Phaser.Core.Events.READY, onReady);
@@ -73,7 +81,12 @@ export function BossGame({ onEnd }: BossGameProps) {
       if (!disposed) setStats(p);
     };
     const onLives = (p: { lives: number }) => {
-      if (!disposed) setLives(p.lives);
+      if (!disposed) {
+        setLives(p.lives);
+        if (p.lives >= 1) {
+          useRunStore.getState().setActiveRunLives(p.lives);
+        }
+      }
     };
     const onHp = (p: { hpPct: number }) => {
       if (!disposed) setHpPct(p.hpPct);

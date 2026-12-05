@@ -126,8 +126,9 @@ vi.mock('./game/BonusGame', () => ({
 
 describe('Clam & Pearl Bonus Stage — Mandatory Zone-End Flow, Zero Empty Points & Zone 6 Boss Continuation', () => {
   beforeEach(async () => {
+    window.localStorage.clear();
     await leaderboardService.clear();
-    useRunStore.getState().startRun();
+    useRunStore.getState().resetProgress();
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockReturnValue({
@@ -143,8 +144,9 @@ describe('Clam & Pearl Bonus Stage — Mandatory Zone-End Flow, Zero Empty Point
 
   afterEach(async () => {
     cleanup();
+    window.localStorage.clear();
     await leaderboardService.clear();
-    useRunStore.getState().startRun();
+    useRunStore.getState().resetProgress();
   });
 
   it('exposes zero standalone Bonus Stage buttons on Main Menu and zero skip options during zone-end bonus', async () => {

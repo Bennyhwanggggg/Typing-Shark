@@ -701,9 +701,17 @@ export class BossScene extends Phaser.Scene {
   private sceneShuttingDown = false;
   // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
+  private requestedInitialLives = START_LIVES;
 
   constructor() {
     super({ key: 'BossScene' });
+  }
+
+  init(data?: { initialLives?: number }): void {
+    this.requestedInitialLives =
+      typeof data?.initialLives === 'number' && Number.isFinite(data.initialLives)
+        ? Math.min(START_LIVES, Math.max(1, Math.round(data.initialLives)))
+        : START_LIVES;
   }
 
   preload(): void {
@@ -725,7 +733,7 @@ export class BossScene extends Phaser.Scene {
     this.deflectingProjectiles = [];
     this.helpers = [];
     this.hp = BOSS_MAX_HP;
-    this.lives = START_LIVES;
+    this.lives = this.requestedInitialLives;
     this.nextId = 1;
     this.nextSchoolId = 1;
     this.helperWaveCount = 0;
