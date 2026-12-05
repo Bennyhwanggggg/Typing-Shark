@@ -361,6 +361,7 @@ function buildBeatArchetypeWeights(
   allowed: readonly CreatureArchetypeKey[],
   vw: VariantWeights,
   kind: WaveBeatKind,
+  levelNumber = 30,
 ): Partial<Record<CreatureArchetypeKey, number>> {
   const map: Partial<Record<CreatureArchetypeKey, number>> = {};
   for (const key of allowed) {
@@ -392,22 +393,61 @@ function buildBeatArchetypeWeights(
             ? vw.orangeShark * 0.85 + vw.greenShark * 0.25
             : vw.orangeShark * 0.55 + vw.greenShark * 0.2;
         break;
-      case 'hammerhead':
-        map.hammerhead =
+      case 'hammerhead': {
+        const rawHammer =
           kind === 'specialty' || kind === 'climax'
             ? vw.greenShark * 0.65 + vw.orangeShark * 0.45
             : vw.greenShark * 0.35 + vw.orangeShark * 0.2;
+        const hammerZoneScale =
+          levelNumber <= 15
+            ? kind === 'warmup'
+              ? 0.35
+              : 0.58
+            : levelNumber <= 20
+              ? kind === 'warmup'
+                ? 0.45
+                : 0.72
+              : levelNumber <= 25
+                ? kind === 'warmup'
+                  ? 0.6
+                  : 0.85
+                : 1.0;
+        map.hammerhead = rawHammer * hammerZoneScale;
         break;
-      case 'tiger_shark':
-        map.tiger_shark =
-          kind === 'climax' ? vw.orangeShark * 1.1 : vw.orangeShark * 0.45;
+      }
+      case 'tiger_shark': {
+        if (levelNumber <= 20) {
+          map.tiger_shark =
+            kind === 'warmup'
+              ? 0
+              : kind === 'swarm'
+                ? vw.orangeShark * 0.14
+                : kind === 'specialty'
+                  ? vw.orangeShark * 0.28
+                  : vw.orangeShark * 0.72;
+        } else if (levelNumber <= 25) {
+          map.tiger_shark =
+            kind === 'warmup'
+              ? vw.orangeShark * 0.12
+              : kind === 'climax'
+                ? vw.orangeShark * 0.88
+                : vw.orangeShark * 0.28;
+        } else {
+          map.tiger_shark =
+            kind === 'climax' ? vw.orangeShark * 1.1 : vw.orangeShark * 0.45;
+        }
         break;
-      case 'anglerfish':
-        map.anglerfish =
+      }
+      case 'anglerfish': {
+        const rawAngler =
           kind === 'climax' || kind === 'specialty'
             ? vw.orangeShark * 0.65 + vw.jelly * 0.65
             : vw.orangeShark * 0.3 + vw.jelly * 0.3;
+        const anglerZoneScale =
+          levelNumber <= 25 ? (kind === 'warmup' ? 0.45 : 0.7) : 1.0;
+        map.anglerfish = rawAngler * anglerZoneScale;
         break;
+      }
     }
   }
   return map;
@@ -450,13 +490,19 @@ function buildGuaranteedArchetypes(
   if (kind === 'climax') {
     const climaxAnchors: CreatureArchetypeKey[] = [];
     if (
-      levelNumber >= 21 &&
+      levelNumber >= 24 &&
       vw.orangeShark > 0 &&
       has('tiger_shark') &&
       has('anglerfish')
     ) {
       climaxAnchors.push('tiger_shark');
       if (quota >= 2) climaxAnchors.push('anglerfish');
+    } else if (
+      levelNumber >= 21 &&
+      (vw.orangeShark > 0 || vw.jelly > 0) &&
+      has('anglerfish')
+    ) {
+      climaxAnchors.push('anglerfish');
     } else if (levelNumber >= 16 && vw.orangeShark > 0 && has('tiger_shark')) {
       climaxAnchors.push('tiger_shark');
     } else if (
@@ -465,7 +511,6 @@ function buildGuaranteedArchetypes(
       has('hammerhead')
     ) {
       climaxAnchors.push('hammerhead');
-      if (levelNumber === 15 && quota >= 2) climaxAnchors.push('hammerhead');
     } else if (levelNumber >= 8 && vw.orangeShark > 0 && has('great_white')) {
       climaxAnchors.push('great_white');
     } else if (levelNumber >= 6 && vw.greenShark > 0 && has('barracuda')) {
@@ -475,6 +520,48 @@ function buildGuaranteedArchetypes(
   }
 
   return [];
+}
+
+function resolveWaveRateMultiplier(
+  levelNumber: number,
+  idx: number,
+  fallbackMul: number,
+): number {
+  if (levelNumber === 1) {
+    return [0.92, 1.0, 1.06, 1.25][idx] ?? fallbackMul;
+  }
+  if (levelNumber >= 11 && levelNumber <= 15) {
+    return [0.75, 0.92, 1.06, 1.15][idx] ?? fallbackMul;
+  }
+  if (levelNumber >= 16 && levelNumber <= 20) {
+    return [0.76, 0.94, 1.08, 1.17][idx] ?? fallbackMul;
+  }
+  if (levelNumber >= 21 && levelNumber <= 25) {
+    return [0.78, 0.97, 1.11, 1.20][idx] ?? fallbackMul;
+  }
+  return fallbackMul;
+}
+
+function resolveInterWaveBreatherMs(
+  levelNumber: number,
+  idx: number,
+  isLast: boolean,
+  isSwarmToClimax: boolean,
+  fallbackBreatherMs: number,
+): number {
+  if (isLast) return 0;
+  if (isSwarmToClimax) return 2000;
+  if (levelNumber <= 3) return Math.round(fallbackBreatherMs * 0.75);
+  if (levelNumber >= 11 && levelNumber <= 15) {
+    return idx === 0 ? 950 : 1050;
+  }
+  if (levelNumber >= 16 && levelNumber <= 20) {
+    return idx === 0 ? 900 : 1000;
+  }
+  if (levelNumber >= 21 && levelNumber <= 25) {
+    return idx === 0 ? 850 : 950;
+  }
+  return fallbackBreatherMs;
 }
 
 /**
@@ -500,23 +587,21 @@ export function buildWaveScript(
     const tpl = WAVE_TEMPLATES[Math.min(idx, WAVE_TEMPLATES.length - 1)];
     const isLast = idx === quotas.length - 1;
     const isSwarmToClimax = tpl.kind === 'swarm' && !isLast;
-    const rateMul =
-      levelNumber === 1
-        ? [0.92, 1.0, 1.06, 1.25][idx] ?? tpl.rateMul
-        : tpl.rateMul;
-    const breatherAfterMs = isLast
-      ? 0
-      : isSwarmToClimax
-        ? 2000
-        : levelNumber <= 3
-          ? Math.round(tpl.breatherMs * 0.75)
-          : tpl.breatherMs;
+    const rateMul = resolveWaveRateMultiplier(levelNumber, idx, tpl.rateMul);
+    const breatherAfterMs = resolveInterWaveBreatherMs(
+      levelNumber,
+      idx,
+      isLast,
+      isSwarmToClimax,
+      tpl.breatherMs,
+    );
 
     const beatVariantWeights = shapeBeatWeights(baseWeights, tpl.kind, levelNumber);
     const beatArchetypeWeights = buildBeatArchetypeWeights(
       allowed,
       beatVariantWeights,
       tpl.kind,
+      levelNumber,
     );
     const guaranteed = buildGuaranteedArchetypes(
       tpl.kind,

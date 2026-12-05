@@ -25,6 +25,28 @@ export const TWO_STAR_MIN_ACCURACY = 0.90;
 /** Minimum precision (accuracy) required for 3-Star Mastery (`95.0%`). */
 export const THREE_STAR_MIN_ACCURACY = 0.95;
 
+/**
+ * Convex human reference typing paces (`3★` brisk vs `2★` steady WPM) across
+ * Levels `1..30`, easing mid-campaign Zones 3–5 (`11..25`) relative to linear
+ * interpolation while preserving Zone 1–2 onboarding (`38/28 -> 54.1/40.4 WPM`)
+ * and the Zone 6 Hadal Trench climax (`90/68 WPM` at Level 30).
+ */
+export function getReferenceHumanWpm(levelNumber: number): {
+  briskWpm: number;
+  steadyWpm: number;
+} {
+  const clampedLv = Math.min(30, Math.max(1, Math.floor(levelNumber || 1)));
+  let progress01 = (clampedLv - 1) / 29;
+  if (clampedLv >= 11 && clampedLv <= 25) {
+    // Gentle mid-campaign relief across Zones 3, 4, and 5 (peaks at L18–20, reconnects smoothly toward Zone 6)
+    const midWindow = Math.sin(((clampedLv - 10) / 16) * Math.PI);
+    progress01 = Math.max(9 / 29, progress01 - 0.085 * midWindow);
+  }
+  return {
+    briskWpm: 38 + progress01 * 52,
+    steadyWpm: 28 + progress01 * 40,
+  };
+}
 /** Nominal horizontal distance (`spawnX` to `diverHitX`) on a desktop playfield. */
 const PLAYFIELD_APPROACH_SPAN_PX = 1160;
 
@@ -228,7 +250,8 @@ export function computeStarTargetsFromLevel(
   // 2. Realistic Shark Zapper screen-wipe fraction + upper-seed RNG variance buffer
   const totalSlots = Math.max(1, script.totalQuota);
   const avgZapPerSlot = expectedZapperPct / totalSlots;
-  const wipedSlotsPerDischarge = maxActive <= 4 ? 0 : maxActive * 0.54;
+  const wipedSlotsPerDischarge =
+    maxActive <= 4 ? 0 : Math.min(maxActive * 0.54, (maxActive - 3.5) * 0.85);
   const effectiveDischarges =
     wipedSlotsPerDischarge > 0
       ? expectedZapperPct / (100 + wipedSlotsPerDischarge * avgZapPerSlot)
@@ -244,11 +267,12 @@ export function computeStarTargetsFromLevel(
   const effectivePlates = expectedPlateSwitches * zapperRetention * seedVarianceFactor;
   const effectivePiranhas = expectedPiranhaSwitches * zapperRetention;
 
-  // 3. Human reference paces:
+  // 3. Human reference paces (gentler convex curve across Zones 3–5):
   //    - 3★ Brisk:  38 WPM (3.17 chars/s) in Zone 1 -> 90 WPM (7.50 chars/s) in Zone 6
   //    - 2★ Steady: 28 WPM (2.33 chars/s) in Zone 1 -> 68 WPM (5.67 chars/s) in Zone 6
-  const briskCps = (38 + ((clampedLv - 1) / 29) * 52) / 12;
-  const steadyCps = (28 + ((clampedLv - 1) / 29) * 40) / 12;
+  const { briskWpm, steadyWpm } = getReferenceHumanWpm(clampedLv);
+  const briskCps = briskWpm / 12;
+  const steadyCps = steadyWpm / 12;
 
   const firstSpawnLeadSec =
     script.waves.length > 0 ? 1 / (baseRate * script.waves[0].spawnRateMultiplier) : 1.5;

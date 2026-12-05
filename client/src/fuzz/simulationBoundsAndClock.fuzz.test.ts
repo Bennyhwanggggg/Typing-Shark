@@ -40,6 +40,11 @@ const { pickSpawnY, buildPiranhaSchoolSlots } = await import(
 );
 const { levelCatalog } = await import('../catalog/levelRepository');
 const { formatClearTime, formatParTime } = await import('../catalog/starTargets');
+const { SpawnSystem, hasPrefixCollision } = await import('../game/systems/SpawnSystem');
+const { CREATURE_ARCHETYPES } = await import('../game/creatures/archetypes');
+const { BONUS_MILESTONE_LEVELS, shouldTriggerBonusAfterLevel } = await import(
+  '../game/systems/ClamBonus'
+);
 
 const FUZZ_DT_MS_CORPUS: readonly number[] = [
   0,
@@ -706,5 +711,124 @@ describe('Deterministic Fuzz Suite 2 — Simulation, Bounds, Viewport & Clock Fu
     await Promise.resolve();
 
     expect(loseContextSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('fuzzes full 4-wave SpawnSystem runs across all 30 levels & 6 seeds, verifying monotonic Zone 1..6 progression, gentler Zone 3-5 pressure, and [5,10,15,20,25,30] bonus milestones', () => {
+    expect([...BONUS_MILESTONE_LEVELS]).toEqual([5, 10, 15, 20, 25, 30]);
+
+    const seeds = [1103, 2207, 3313, 4421, 5531, 6637];
+    const zoneCharsPerSlot = [0, 0, 0, 0, 0, 0];
+    const zoneEffectiveSpeed = [0, 0, 0, 0, 0, 0];
+    const zoneMultiPlateRatio = [0, 0, 0, 0, 0, 0];
+    const zoneSamples = [0, 0, 0, 0, 0, 0];
+
+    for (let lv = 1; lv <= 30; lv++) {
+      expect(shouldTriggerBonusAfterLevel(lv)).toBe(lv % 5 === 0);
+      const level = levelCatalog.findById(`level-${lv}`)!;
+      const waveScript = levelCatalog.findWaveScript(lv)!;
+      const zoneIdx = Math.floor((lv - 1) / 5);
+
+      for (const seed of seeds) {
+        const rng = createSeededRng(seed * 97 + lv);
+        const sys = new SpawnSystem(
+          {
+            wordsByLength: level.wordsByLength!,
+            variantWeights: level.variantWeights!,
+            baseSpawnRate: level.spawnRate,
+            fishQuota: level.fishQuota!,
+            maxActive: level.maxActive!,
+            levelNumber: lv,
+            waveBeats: waveScript.waves,
+          },
+          () => rng.nextFloat(),
+        );
+        sys.reset();
+
+        const active: Array<{ wordsQueue: string[]; plateIdx: number }> = [];
+        let slotCharsTotal = 0;
+        let slotSpeedTotal = 0;
+        let multiPlateSlots = 0;
+        let slotsCounted = 0;
+        let safetySteps = 0;
+
+        while (!sys.isWaveScriptComplete() && safetySteps < 6000) {
+          safetySteps++;
+          const dtMs = 20 + rng.nextFloat() * 30;
+          const curWaveBefore = sys.getCurrentWaveNumber();
+          const activeWords = active.flatMap((e) => e.wordsQueue.slice(e.plateIdx));
+          const reqs = sys.tick(dtMs, active.length, activeWords);
+
+          if (reqs.length > 0) {
+            const first = reqs[0];
+            // Zone 4 (L16–20) Wave 1 warmup must never ambush with a 3-plate Tiger Shark
+            if (lv >= 16 && lv <= 20 && curWaveBefore === 1) {
+              expect(first.archetype).not.toBe('tiger_shark');
+            }
+
+            // Multi-plate queues must never self-collide on prefixes
+            for (let i = 0; i < first.wordsQueue.length; i++) {
+              for (let j = i + 1; j < first.wordsQueue.length; j++) {
+                expect(
+                  hasPrefixCollision(first.wordsQueue[i], [first.wordsQueue[j]]),
+                ).toBe(false);
+              }
+            }
+
+            const charsInBatch = reqs.reduce(
+              (sum, r) => sum + r.wordsQueue.reduce((s, w) => s + w.length, 0),
+              0,
+            );
+            const def = CREATURE_ARCHETYPES[first.archetype];
+            slotCharsTotal += charsInBatch;
+            slotSpeedTotal += (level.baseSpeed ?? 60) * def.baseSpeedMultiplier;
+            if (first.wordsQueue.length > 1) multiPlateSlots += 1;
+            slotsCounted += 1;
+
+            for (const r of reqs) {
+              active.push({ wordsQueue: r.wordsQueue, plateIdx: 0 });
+            }
+            // Non-school spawns strictly obey maxActive; coordinated 3–5 piranha schools trigger only when < maxActive
+            if (reqs.length === 1) {
+              expect(active.length).toBeLessThanOrEqual(level.maxActive!);
+            }
+          }
+
+          // Simulate player clearing threats steadily so waves drain naturally
+          if (active.length > 0 && (active.length >= level.maxActive! || rng.chance(0.35))) {
+            const front = active[0];
+            front.plateIdx += 1;
+            if (front.plateIdx >= front.wordsQueue.length) {
+              active.shift();
+            }
+          }
+        }
+
+        expect(sys.isWaveScriptComplete()).toBe(true);
+        const finalStatus = sys.getWaveStatus();
+        expect(finalStatus.spawnSlotsEmitted).toBe(level.fishQuota);
+        expect(finalStatus.totalEntitiesSpawned).toBe(finalStatus.expectedTotalEntities);
+        expect(slotsCounted).toBe(level.fishQuota);
+
+        zoneCharsPerSlot[zoneIdx] += slotCharsTotal / slotsCounted;
+        zoneEffectiveSpeed[zoneIdx] += slotSpeedTotal / slotsCounted;
+        zoneMultiPlateRatio[zoneIdx] += multiPlateSlots / slotsCounted;
+        zoneSamples[zoneIdx] += 1;
+      }
+    }
+
+    const avgChars = zoneCharsPerSlot.map((sum, i) => sum / zoneSamples[i]);
+    const avgSpeed = zoneEffectiveSpeed.map((sum, i) => sum / zoneSamples[i]);
+    const avgMultiPlate = zoneMultiPlateRatio.map((sum, i) => sum / zoneSamples[i]);
+
+    // Realized typing volume & approach speed climb strictly Zone 1 < Zone 2 < Zone 3 < Zone 4 < Zone 5 < Zone 6
+    for (let z = 0; z < 5; z++) {
+      expect(avgChars[z + 1]).toBeGreaterThan(avgChars[z]);
+      expect(avgSpeed[z + 1]).toBeGreaterThan(avgSpeed[z]);
+    }
+    // Zones 3–5 stay noticeably gentler than the Zone 6 Hadal Trench finale
+    expect(avgSpeed[5] - avgSpeed[4]).toBeGreaterThan(15);
+    expect(avgChars[5]).toBeGreaterThan(avgChars[4] + 0.8);
+    expect(avgMultiPlate[2]).toBeLessThan(avgMultiPlate[5]);
+    expect(avgMultiPlate[3]).toBeLessThan(avgMultiPlate[5]);
   });
 });

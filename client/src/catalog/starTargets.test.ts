@@ -5,6 +5,7 @@ import {
   formatClearTime,
   formatParTime,
   getBossStarTargets,
+  getReferenceHumanWpm,
   getStarTargetsForLevel,
   levelCatalog,
   mulberry32,
@@ -200,14 +201,41 @@ describe('Clear-Time + Precision 1–3 Star Calibration across Levels 1–30 & B
     expect(bossTargets.twoStarMinAccuracy).toBe(0.90);
   });
 
-  it('multi-seed human WPM fairness: 38->90 WPM brisk play earns 3★ and 28->68 WPM steady play earns >= 2★ across ALL 30 levels under maxActive backpressure', () => {
+  it('multi-seed human WPM fairness: convex reference WPM (38->90 WPM brisk, gentler across Zones 3–5) earns 3★ and steady play earns >= 2★ across ALL 30 levels', () => {
     const seeds = [101, 202, 303, 404, 505, 606, 707, 808];
+
+    // Verify convex reference WPM is strictly monotonic across 1..30 and gentler than linear across Zones 3–5
+    expect(getReferenceHumanWpm(1)).toEqual({ briskWpm: 38, steadyWpm: 28 });
+    expect(getReferenceHumanWpm(30)).toEqual({ briskWpm: 90, steadyWpm: 68 });
+    for (let n = 1; n < 30; n++) {
+      expect(getReferenceHumanWpm(n + 1).briskWpm).toBeGreaterThan(
+        getReferenceHumanWpm(n).briskWpm,
+      );
+      expect(getReferenceHumanWpm(n + 1).steadyWpm).toBeGreaterThan(
+        getReferenceHumanWpm(n).steadyWpm,
+      );
+    }
+    for (let n = 11; n <= 25; n++) {
+      const linearBrisk = 38 + ((n - 1) / 29) * 52;
+      expect(getReferenceHumanWpm(n).briskWpm).toBeLessThan(linearBrisk);
+    }
+
+    // Zone-mean 3★ and 2★ par times increase strictly across Zones 1 < 2 < 3 < 4 < 5 < 6
+    const zoneAvg3Star = Array.from({ length: 6 }, (_, z) => {
+      let sum = 0;
+      for (let lv = z * 5 + 1; lv <= z * 5 + 5; lv++) {
+        sum += getStarTargetsForLevel(lv).threeStarMaxClearSec;
+      }
+      return sum / 5;
+    });
+    for (let z = 0; z < 5; z++) {
+      expect(zoneAvg3Star[z + 1]).toBeGreaterThan(zoneAvg3Star[z]);
+    }
 
     for (let n = 1; n <= 30; n++) {
       const targets = getStarTargetsForLevel(n);
-      // Realistic human typing paces (capped at <= 90 WPM even at apex Level 30):
-      const briskHumanWpm = 38 + ((n - 1) / 29) * 52;  // 38 WPM (L1) -> 90 WPM (L30)
-      const steadyHumanWpm = 28 + ((n - 1) / 29) * 40; // 28 WPM (L1) -> 68 WPM (L30)
+      const { briskWpm: briskHumanWpm, steadyWpm: steadyHumanWpm } =
+        getReferenceHumanWpm(n);
 
       const briskTimes = seeds
         .map((s) =>

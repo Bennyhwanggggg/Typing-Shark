@@ -200,9 +200,13 @@ async function run() {
         const g = window.__phaserGame;
         const s = g?.scene?.getScene('BossScene');
         if (!g || !s) return;
-        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
-        for (let i = 0; i < 120 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
-          t += 16.67;
+        if (s.getPhaseForTest() === 'intro') {
+          s.skipIntro();
+        }
+        let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+        for (let i = 0; i < 90 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+          if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+          t += 20;
           g.loop.step(t);
         }
       });
@@ -231,9 +235,10 @@ async function run() {
         const g = window.__phaserGame;
         const s = g?.scene?.getScene('BossScene');
         if (!g || !s) return;
-        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
+        let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
         for (let i = 0; i < 60 && s.getBossHpForTest() > 11; i++) {
-          t += 16.67;
+          if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+          t += 20;
           g.loop.step(t);
         }
       });
@@ -335,9 +340,16 @@ async function run() {
       });
       assert.equal(pauseSnap1.paused, true);
 
-      await page.waitForTimeout(160);
+      await page.waitForTimeout(80);
       const pauseSnap2 = await page.evaluate(() => {
-        const s = window.__phaserGame.scene.getScene('BossScene');
+        const g = window.__phaserGame;
+        const s = g.scene.getScene('BossScene');
+        let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+        for (let i = 0; i < 10; i++) {
+          if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+          t += 20;
+          g.loop.step(t);
+        }
         return {
           bossSwimPhase: s.getBossRigForTest().getSwimPhase(),
           helperX: s.getHelpersForTest()[0].x,
@@ -349,7 +361,8 @@ async function run() {
 
       // 6. Phase 3 Final Stand (HP = 1): crack 2-word Hammerhead, then finish Megalodon -> CHAMPION!
       const finalSetup = await page.evaluate(() => {
-        const s = window.__phaserGame.scene.getScene('BossScene');
+        const g = window.__phaserGame;
+        const s = g.scene.getScene('BossScene');
         for (const c of [...s.getHelpersForTest()]) c.destroy();
         s.getHelpersForTest().length = 0;
         for (const p of [...s.getProjectilesForTest()]) {
@@ -369,6 +382,13 @@ async function run() {
         hammer.word = 'lance';
         hammer.pill.setWord('lance');
         hammer.pill.setArmorPips(2, 0);
+
+        let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+        for (let i = 0; i < 30 && (s.getProjectilesForTest()?.length ?? 0) < 1; i++) {
+          if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+          t += 20;
+          g.loop.step(t);
+        }
 
         return {
           hammerWords: [...hammer.wordsQueue],
@@ -414,10 +434,11 @@ async function run() {
       await page.evaluate(() => {
         const g = window.__phaserGame;
         if (!g) return;
-        let t = Math.max(g.loop.lastTime || 0, g.loop.time || 0, performance.now());
-        for (let i = 0; i < 90; i++) {
-          if (typeof g.loop?.callback !== 'function') break;
-          t += 16.67;
+        if (g.loop.raf) g.loop.raf.stop();
+        let t = Math.max(g.loop.lastTime || 0, g.loop.now || 0, performance.now());
+        for (let i = 0; i < 130; i++) {
+          if (g.pendingDestroy || typeof g.loop?.callback !== 'function') break;
+          t += 20;
           g.loop.step(t);
         }
       });

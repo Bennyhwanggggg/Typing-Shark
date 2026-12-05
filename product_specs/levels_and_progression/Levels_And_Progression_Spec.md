@@ -27,9 +27,9 @@ The Adventure mode is divided into **6 Depth Zones** containing **5 levels each*
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Surface Shallows | 0–15 m | Sunlit reef, calm waves | 1–5 | `5, 7, 9, 12, 15` | `54 → 72` | `0.46 → 0.62` | `2 → 4` | `T1` gentle (`L1 <= 4` chars, `L2–3 <= 5`, `L4–5 <= 6`) |
 | 2 | Coral Gardens | 15–40 m | Vibrant coral, schools of fish | 6–10 | `17, 19, 22, 24, 27` | `78 → 98` | `0.68 → 0.86` | `4 → 5` | `T1–T2` (`5–8` chars, `LONG` unlocked) |
-| 3 | Kelp Forest | 40–80 m | Swaying kelp, dappled light | 11–15 | `29, 31, 34, 36, 39` | `104 → 124` | `0.92 → 1.10` | `5 → 6` | `T2–T3` (`6–11` chars, early `XLONG`) |
-| 4 | Twilight Drop-off | 80–200 m | Dimming light, bioluminescence appears | 16–20 | `41, 43, 46, 48, 51` | `130 → 150` | `1.16 → 1.34` | `6 → 7` | `T2–T3` (`6–11` chars, heavy `LONG`+`XLONG`) |
-| 5 | Midnight Abyss | 200–1000 m | Pitch black, glowing creatures | 21–25 | `53, 55, 58, 60, 63` | `156 → 178` | `1.40 → 1.58` | `7 → 8` | `T3` complex (`8–13` chars, `short` rare) |
+| 3 | Kelp Forest | 40–80 m | Swaying kelp, dappled light | 11–15 | `28, 30, 32, 34, 36` | `101 → 113` | `0.89 → 1.01` | `5 → 6` | `T1–T2` (`4–11` chars, gentle `XLONG` intro) |
+| 4 | Twilight Drop-off | 80–200 m | Dimming light, bioluminescence appears | 16–20 | `38, 40, 42, 44, 46` | `117 → 133` | `1.05 → 1.19` | `6` | `T2` core + light `T3` (`4–11` chars, moderated `XLONG`) |
+| 5 | Midnight Abyss | 200–1000 m | Pitch black, glowing creatures | 21–25 | `48, 50, 52, 55, 58` | `138 → 160` | `1.24 → 1.42` | `6 → 7` | `T2–T3` (`4–13` chars, smooth ramp toward Zone 6) |
 | 6 | Hadal Trench | 1000 m+ | Hydrothermal vents, ancient creatures | 26–30 | `65, 68, 71, 74, 78` | `184 → 208` | `1.64 → 1.85` | `8 → 10` | `T3` apex (`8–13` chars -> Megalodon Boss) |
 
 Each zone introduces:
@@ -111,8 +111,8 @@ Each level pulls from a `word_list` that is curated, not random. Word lists have
 | `warmup-3to4` | Gentle `T1` common English, strictly `3–4` chars (`fishQuota = 5`, waves `[1, 1, 1, 2]`) | Level 1 |
 | `common-3to6` | Gentle `T1` English unlocking `5`-char (L2–3) then `6`-char (L4–5) as `3`-char share drops | Levels 2–5 (Zone 1) |
 | `coral-5to8` | `T1–T2` English shifting center of mass to `5–7` chars + `7–8` char `LONG` words | Zone 2 (Levels 6–10) |
-| `mixed-6to11` | `T2–T3` English escalating into `6–9` char `LONG` + `10–11` char `XLONG` words | Zones 3–4 (Levels 11–20) |
-| `abyssal-8to13` | `T3` high-complexity `8–13` char `LONG` & `XLONG` words (`short` words rare) | Zones 5–6 (Levels 21–30) |
+| `mixed-4to11` | `T1–T2` core with gradual late-Z4 `T3` & `10–11` char `XLONG` words while retaining `4–6` char breather pools | Zones 3–4 (Levels 11–20) |
+| `abyssal-6to13` | `T2–T3` bridge in Zone 5 escalating into `T3` apex `8–13` char `LONG` & `XLONG` words in Zone 6 | Zones 5–6 (Levels 21–30) |
 
 ---
 
