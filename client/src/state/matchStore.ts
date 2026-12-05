@@ -100,6 +100,6 @@ export const useMatchStore = create<MatchState>((set) => ({
   setLives: (n) => set({ lives: n }),
   setZapper: (pct) => set({ zapperPct: pct }),
   setPaused: (b) => set({ paused: b }),
-  end: (winner) => set({ status: 'ended', winner }),
+  end: (winner) => set({ status: 'ended', winner, paused: false }),
   setFishProcessed: (n) => set({ fishProcessed: n }),
 }));

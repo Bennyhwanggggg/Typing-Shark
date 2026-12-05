@@ -10,6 +10,11 @@ interface InternalWebGLRenderer {
   gl?: WebGLRenderingContext | WebGL2RenderingContext | null;
 }
 
+interface InternalKeyboardManager {
+  enabled?: boolean;
+  stopListeners?: () => void;
+}
+
 export function exposePhaserGameForDiagnostics(game: Phaser.Game): void {
   if (import.meta.env.DEV && typeof window !== 'undefined') {
     (window as unknown as { __phaserGame?: Phaser.Game }).__phaserGame = game;
@@ -29,10 +34,12 @@ export function clearExposedPhaserGame(game: Phaser.Game | null): void {
  * mount/unmount cycles without leaking WebGL contexts or firing post-unmount
  * scene boot callbacks:
  *
- * 1. If unmount occurs before Phaser's async `TextureManager` `READY` event,
+ * 1. Immediately detaches global `window` keyboard listeners so an unmounted
+ *    game whose RAF loop was paused/stopped can never swallow `Space`/`Enter`.
+ * 2. If unmount occurs before Phaser's async `TextureManager` `READY` event,
  *    clears pending auto-start scenes so `SceneManager.bootQueue()` still
  *    creates `systemScene` safely without starting `BootScene`/`BossScene`/`BonusScene`.
- * 2. Listens to `Phaser.Core.Events.DESTROY` and defers `WEBGL_lose_context`
+ * 3. Listens to `Phaser.Core.Events.DESTROY` and defers `WEBGL_lose_context`
  *    onto a microtask so `WebGLRenderer.destroy()` detaches `webglcontextlost`
  *    and removes the `<canvas>` from the DOM before releasing the GPU slot.
  */
@@ -43,6 +50,14 @@ export function destroyPhaserGameCleanly(game: Phaser.Game | null): void {
   const sceneMgr = game.scene as unknown as InternalSceneManager | undefined;
   const initialGl =
     (game.renderer as unknown as InternalWebGLRenderer | undefined)?.gl ?? null;
+
+  const kbMgr = game.input?.keyboard as unknown as
+    | InternalKeyboardManager
+    | undefined;
+  if (kbMgr) {
+    kbMgr.enabled = false;
+    kbMgr.stopListeners?.();
+  }
 
   if (sceneMgr && !sceneMgr.isBooted) {
     if (Array.isArray(sceneMgr._pending)) {

@@ -20,6 +20,7 @@ const SUITES = [
   'e2e/static-catalog.e2e.mjs',
   'e2e/github-pages-preview.e2e.mjs',
   'e2e/multi-word-prefix.e2e.mjs',
+  'e2e/pause-button-shortcut.e2e.mjs',
   'e2e/animation-backdrop.e2e.mjs',
   'e2e/sea-creatures.e2e.mjs',
   'e2e/audio-system.e2e.mjs',

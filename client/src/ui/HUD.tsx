@@ -9,9 +9,15 @@ interface HUDProps {
   onQuit: () => void;
   fishProcessed?: number;
   fishQuota?: number;
+  isBoss?: boolean;
 }
 
-export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
+export function HUD({
+  onQuit,
+  fishProcessed,
+  fishQuota = 0,
+  isBoss = false,
+}: HUDProps) {
   const score = useMatchStore((s) => s.score);
   const clearTimeSec = useMatchStore((s) => s.clearTimeSec);
   const accuracy = useMatchStore((s) => s.accuracy);
@@ -48,7 +54,11 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
   const effectiveCleared = totalThreats > 0 ? threatsCleared : fallbackProcessed;
 
   return (
-    <div className="hud" role="region" aria-label="Gameplay HUD">
+    <div
+      className={`hud${paused ? ' hud--paused' : ''}${isBoss ? ' hud--boss' : ''}`}
+      role="region"
+      aria-label="Gameplay HUD"
+    >
       <span className="hud-pill">
         <span className="hud-label">Run Score:</span>{' '}
         <strong className="hud-value">{runTotal}</strong>
@@ -100,41 +110,43 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
         {hearts || '💀'}
       </span>
 
-      <span
-        className={`hud-pill hud-zapper${zapperReady ? ' hud-zapper-ready' : ''}`}
-        title={zapperReady ? 'Fire laser: Space or click' : 'Type creature words to charge the laser'}
-        onClick={() => {
-          if (zapperReady && !paused) eventBus.emit('match:zapperRequested', undefined);
-        }}
-      >
-        <button
-          type="button"
-          className="hud-zapper-fire"
-          aria-label={zapperReady ? 'Fire laser (Space)' : `Laser charging: ${Math.round(clampedZapper)}%`}
-          aria-disabled={!zapperReady || paused}
-          tabIndex={-1}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => e.currentTarget.blur()}
-        >
-          <span className="hud-zapper-icon" aria-hidden="true">⚡</span>
-        </button>
+      {!isBoss && (
         <span
-          className="hud-zapper-track"
-          role="progressbar"
-          aria-label="Shark Zapper charge"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(clampedZapper)}
+          className={`hud-pill hud-zapper${zapperReady ? ' hud-zapper-ready' : ''}`}
+          title={zapperReady ? 'Fire laser: Space or click' : 'Type creature words to charge the laser'}
+          onClick={() => {
+            if (zapperReady && !paused) eventBus.emit('match:zapperRequested', undefined);
+          }}
         >
+          <button
+            type="button"
+            className="hud-zapper-fire"
+            aria-label={zapperReady ? 'Fire laser (Space)' : `Laser charging: ${Math.round(clampedZapper)}%`}
+            aria-disabled={!zapperReady || paused}
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => e.currentTarget.blur()}
+          >
+            <span className="hud-zapper-icon" aria-hidden="true">⚡</span>
+          </button>
           <span
-            className="hud-zapper-bar"
-            style={{ width: `${clampedZapper}%` }}
-          />
+            className="hud-zapper-track"
+            role="progressbar"
+            aria-label="Shark Zapper charge"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(clampedZapper)}
+          >
+            <span
+              className="hud-zapper-bar"
+              style={{ width: `${clampedZapper}%` }}
+            />
+          </span>
+          <strong className="hud-zapper-pct">
+            {zapperReady ? 'READY!' : `${Math.round(clampedZapper)}%`}
+          </strong>
         </span>
-        <strong className="hud-zapper-pct">
-          {zapperReady ? 'READY!' : `${Math.round(clampedZapper)}%`}
-        </strong>
-      </span>
+      )}
 
       {multiplier > 1 && (
         <span className="hud-pill hud-combo">
@@ -142,33 +154,35 @@ export function HUD({ onQuit, fishProcessed, fishQuota = 0 }: HUDProps) {
         </span>
       )}
 
-      <button
-        type="button"
-        className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
-        data-testid="hud-mute-toggle"
-        aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
-        aria-pressed={muted}
-        tabIndex={-1}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => {
-          e.currentTarget.blur();
-          toggleMute();
-        }}
-      >
-        {muted ? '🔇 Muted' : '🔊 Sound On'}
-      </button>
+      <div className="hud-actions">
+        <button
+          type="button"
+          className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
+          data-testid="hud-mute-toggle"
+          aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
+          aria-pressed={muted}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleMute();
+          }}
+        >
+          {muted ? '🔇 Muted' : '🔊 Sound On'}
+        </button>
 
-      <PauseButton />
+        <PauseButton />
 
-      <button
-        type="button"
-        className="hud-quit"
-        tabIndex={-1}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={handleQuit}
-      >
-        Quit to menu
-      </button>
+        <button
+          type="button"
+          className="hud-quit"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleQuit}
+        >
+          Quit to menu
+        </button>
+      </div>
     </div>
   );
 }

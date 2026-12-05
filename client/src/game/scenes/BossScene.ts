@@ -2177,19 +2177,19 @@ export class BossScene extends Phaser.Scene {
       this.bossRig?.setXrayMode(true);
       this.redrawBossAbyssalAccents();
       this.time?.delayedCall?.(55, () => {
-        if (!this.gameEnded) {
+        if (!this.gameEnded && !this.sceneShuttingDown) {
           this.bossRig?.setXrayMode(false);
           this.redrawBossAbyssalAccents();
         }
       });
       this.time?.delayedCall?.(110, () => {
-        if (!this.gameEnded) {
+        if (!this.gameEnded && !this.sceneShuttingDown) {
           this.bossRig?.setXrayMode(true);
           this.redrawBossAbyssalAccents();
         }
       });
       this.time?.delayedCall?.(165, () => {
-        if (!this.gameEnded) {
+        if (!this.gameEnded && !this.sceneShuttingDown) {
           this.bossRig?.setXrayMode(false);
           this.redrawBossAbyssalAccents();
         }
@@ -2266,7 +2266,7 @@ export class BossScene extends Phaser.Scene {
     if (this.boss) {
       for (let i = 0; i < 6; i++) {
         this.time?.delayedCall?.(i * 115, () => {
-          if (this.boss) {
+          if (this.boss && !this.sceneShuttingDown) {
             const sx = this.boss.x + Phaser.Math.Between(-150, 150);
             const sy = this.boss.y + Phaser.Math.Between(-65, 65);
             sparkBurst(this, sx, sy, 16);

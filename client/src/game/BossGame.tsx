@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import { BOSS_MAX_HP, BossScene, getBossHpTier } from './scenes/BossScene';
 import { eventBus } from './eventBus';
@@ -36,6 +36,33 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
   onEndRef.current = onEnd;
 
   const [hpPct, setHpPct] = useState(100);
+  const [bossHudTopPx, setBossHudTopPx] = useState(46);
+  const multiplier = useMatchStore((s) => s.multiplier);
+  const paused = useMatchStore((s) => s.paused);
+
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const hudEl = document.querySelector('.hud');
+    if (!hudEl) return undefined;
+
+    const syncTop = () => {
+      const bottom = hudEl.getBoundingClientRect().bottom;
+      if (Number.isFinite(bottom) && bottom > 0) {
+        // Keep Boss HP HUD strictly below `.hud` and strictly above BOSS_HUD_SAFE_TOP_Y (132px).
+        setBossHudTopPx(Math.min(72, Math.max(44, Math.ceil(bottom) + 6)));
+      }
+    };
+    syncTop();
+
+    const ro =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncTop) : null;
+    ro?.observe(hudEl, { box: 'border-box' });
+    window.addEventListener('resize', syncTop);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncTop);
+    };
+  }, [multiplier, paused]);
 
   const setStats = useMatchStore((s) => s.setStats);
   const setLives = useMatchStore((s) => s.setLives);
@@ -158,7 +185,7 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
         data-boss-tier={tier}
         style={{
           position: 'fixed',
-          top: 46,
+          top: bossHudTopPx,
           left: '50%',
           transform: 'translateX(-50%)',
           width: 'min(64vw, 680px)',
