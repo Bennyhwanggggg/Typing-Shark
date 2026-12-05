@@ -14,40 +14,125 @@
 
 ---
 
-## 2. Stack Summary
+## 2. Complete Tech Stack Overview (High Level)
 
-| Layer | Choice | Why |
+| Layer | Technology | Role in the app |
 |---|---|---|
-| **Language** | TypeScript 5.x | Strict type safety across catalog, game systems, stores, and UI |
-| **Game engine / renderer** | **Phaser 3** (`^3.85.0`) | WebGL + Canvas2D 2D game framework: scene lifecycle, input, tweens, procedural textures |
-| **UI shell (menus, HUD, results)** | **React 18** + Vite 5 | Declarative menus, HUD overlays, post-level summary, and leaderboard UI |
-| **State management** | **Zustand** (`^4.5.0`) | Lightweight reactive stores (`matchStore`, `runStore`, `audioStore`) bridging React, audio, and Phaser |
-| **Procedural Audio** | **Web Audio API** (`src/audio/SoundEngine.ts`) | Zero-asset synthesis for subtle underwater ambience, tactile typing/zap SFX, and 3-phase Megalodon boss music |
-| **Catalog & Word Lists** | In-memory TypeScript (`src/catalog/`) | Seeded Mulberry32 PRNG (`8675309`) + fail-fast bucket validators guaranteeing 30 deterministic, cross-level word-unique stages |
-| **High-Score Leaderboard** | `LeaderboardService` + `localStorage` (`src/leaderboard/`) | Async `LeaderboardRepository` upserting top runs by `runId`; ready for Phase 2 Cloudflare Workers + D1 adapter |
-| **Testing** | Vitest + Testing Library (unit), Playwright (E2E) | Fast unit tests in `jsdom` + headless Chromium verification of live Phaser canvas & static build |
-| **Package manager** | Yarn Classic (`1.22.22`) | Pinned via `packageManager` in `client/package.json`; Node pinned via `client/.nvmrc` |
+| **Language + runtime target** | TypeScript 5.x + modern desktop browsers | Shared static typing for UI, game systems, and data contracts (`dto.ts`) |
+| **App shell** | React 18 + React DOM 18 | Menus, HUD, pause/win/game-over screens, and non-canvas controls |
+| **Bundler / dev runtime** | Vite 5 + `@vitejs/plugin-react` | Local HMR, production bundling, static output for GitHub Pages |
+| **Game engine** | Phaser 3 (`^3.85.0`) | Canvas/WebGL gameplay loop, scenes, sprites, tweens, and combat effects |
+| **State + synchronization** | Zustand (`matchStore`, `runStore`, `audioStore`) + typed `eventBus` | Predictable React ↔ Phaser coordination without direct cross-mutation |
+| **Game data** | In-repo deterministic catalog (`src/catalog/`) | 2,301-word master list and seeded level generation (`SHUFFLE_SEED = 8675309`) |
+| **Persistence seam** | `LeaderboardRepository` + localStorage implementation | Async storage boundary for top scores now, cloud adapter later |
+| **Testing + quality gates** | Vitest, Testing Library, Playwright, ESLint, `tsc`, bundle budget guard | Unit/fuzz/E2E correctness plus static quality/perf budgets |
+| **CI/CD** | GitHub Actions + GitHub Pages | PR verification and automatic static deployment from `main` |
+
+### High-Level Architecture (Mermaid)
+
+```mermaid
+flowchart LR
+  Player[Player Keyboard Input]
+  UI[React 18 UI\nmenus + HUD + overlays]
+  Phaser[Phaser 3 Scenes\nGameScene + BossScene]
+  Stores[Zustand Stores\nmatch/run/audio]
+  Bus[Typed Event Bus]
+  Catalog[Deterministic Catalog\nMasterWordList + LevelRepository]
+  API[In-memory API Facade\nnet/api.ts]
+  Leaderboard[Leaderboard Service\nLocalStorage repository]
+  Build[Vite Build Output\nStatic dist/]
+  Pages[GitHub Pages]
+
+  Player --> Phaser
+  Phaser --> Bus
+  UI --> Bus
+  Bus <--> Stores
+  Catalog --> API --> Stores
+  Stores --> UI
+  Stores --> Leaderboard
+  UI --> Leaderboard
+  UI --> Build
+  Phaser --> Build
+  Build --> Pages
+```
 
 ---
 
-## 3. High-Level Architecture & Layering
+## 3. Tech Stack Deep Dive
 
-```
-types/ (dto.ts)
-  ├──► catalog/ (masterWordList, levelRepository) ──► net/ (api.ts)
-  └──► leaderboard/ (LeaderboardRepository, LocalStorageLeaderboardRepository, LeaderboardService)
-                                                           │
-                                                           ▼
-                                               state/ (matchStore, runStore)
-                                                    ↙               ↘
-                                        ui/ (React DOM)     game/ (Phaser 3 Canvas)
-                                                    ↖─── eventBus ───↗
+### 3.1 Frontend framework and runtime
+
+- **Framework:** React 18 powers all DOM-rendered surfaces outside the gameplay canvas:
+  - main menu and level selection,
+  - pause overlay and HUD widgets,
+  - win/game-over summary screens, and
+  - leaderboard and settings controls.
+- **Runtime target:** latest 2 versions of desktop Chrome/Firefox/Safari/Edge; coarse-pointer devices are intentionally routed to `<UnsupportedDevice />`.
+- **Build/dev runtime:** Vite 5 handles dev server/HMR and production bundling with relative-path-compatible output (`base: './'` by default, overridable via `VITE_BASE_PATH`).
+
+### 3.2 Game engine and rendering pipeline
+
+- **Engine:** Phaser 3 (`^3.85.0`) is responsible for all live gameplay and the frame loop.
+- **Scene stack:**
+  1. `BootScene` (bootstrap),
+  2. `PreloadScene` (procedural texture generation/loading),
+  3. `GameScene` (Adventure mode systems),
+  4. `BossScene` (Megalodon encounter).
+- **Core gameplay systems (`src/game/systems/`):**
+  - `SpawnSystem` for weighted spawn pacing and anti-repeat controls,
+  - `TypingSystem` for dynamic prefix matching,
+  - `ScoringSystem` for score/time/accuracy/star calculations,
+  - `ZapperSystem` for shark-zapper charge/discharge flow.
+- **Rendering details:** Phaser Canvas/WebGL rendering plus procedural sprites/effects in `src/game/rendering/` and `src/game/sprites/`.
+
+### 3.3 State management and data flow
+
+- **Global reactive state:** Zustand stores (`matchStore`, `runStore`, `audioStore`) provide the integration boundary for UI, gameplay, and audio.
+- **Data sources:**
+  - `src/catalog/` provides deterministic level/word data (no runtime network dependency),
+  - `src/net/api.ts` exposes an async seam over in-memory catalog access,
+  - `src/leaderboard/` exposes async leaderboard persistence via the `LeaderboardRepository` contract.
+- **Critical invariant:** React and Phaser coordinate through stores and `game/eventBus.ts`; they do not directly mutate each other.
+
+```mermaid
+sequenceDiagram
+  participant Player
+  participant Phaser as Phaser TypingSystem
+  participant Bus as eventBus
+  participant Store as Zustand Stores
+  participant UI as React HUD/UI
+  participant Repo as LeaderboardRepository
+
+  Player->>Phaser: keydown(a-z/backspace/tab/space/enter)
+  Phaser->>Bus: emit typing/combat/run events
+  Bus->>Store: update match/run/audio state
+  Store-->>UI: reactive state update
+  UI-->>Player: updated HUD, progress, overlays
+  Store->>Repo: persist run summary / high score
+  Repo-->>Store: async save/load result
 ```
 
-### Layer Invariants
-1. **`types/`** depends on nothing project-local.
-2. **`catalog/`** and **`leaderboard/`** are pure TypeScript modules with no React or Phaser imports.
-3. **React and Phaser never mutate each other directly.** All runtime communication flows through `game/eventBus.ts` and Zustand stores (`matchStore`, `runStore`).
+### 3.4 Testing stack
+
+- **Unit + integration tests:** Vitest (`yarn test`, `yarn test:unit`) with Testing Library for React surfaces.
+- **Fuzz/property coverage:** deterministic Vitest fuzz suites (`yarn test:fuzz`) for edge-case stability.
+- **End-to-end validation:** Playwright (`yarn test:e2e`) drives headless Chromium against the live Phaser canvas and static build flows.
+- **Static quality gates:** ESLint (`yarn lint`) and TypeScript strict checking (`yarn tsc --noEmit`).
+
+### 3.5 Build, deploy, and CI pipeline
+
+- **Build steps:** `yarn build` plus bundle budget enforcement (`node scripts/check-bundle-size.mjs dist`, `<= 1.6 MB` gzipped JS chunk cap).
+- **PR/main verification:** `.github/workflows/frontend-ci.yml` runs install → lint → type-check → tests/fuzz → build(s) → bundle checks → E2E.
+- **Production deployment:** `.github/workflows/deploy-pages.yml` builds with `VITE_BASE_PATH=/Typing-Shark/` and publishes static artifacts to GitHub Pages.
+- **Deployment target:** static hosting first (GitHub Pages); architecture preserves seams for planned Cloudflare Workers + D1 + Durable Objects extensions.
+
+### 3.6 Tooling and developer ergonomics
+
+- **Package management:** Yarn Classic `1.22.22` pinned in `packageManager` fields.
+- **Node version pinning:** `client/.nvmrc` (also mirrored at repo root).
+- **One-command local boot:** root scripts (`npm start` / `node scripts/run-client.mjs`) bootstrap and run `client/` consistently.
+- **Size/perf guardrail:** explicit bundle-size check script fails fast when chunks exceed budget.
+- **Testing ergonomics:** root script wrappers mirror client commands so contributors can work from repo root or `client/`.
 
 ---
 
