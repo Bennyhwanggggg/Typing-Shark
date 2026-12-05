@@ -765,7 +765,7 @@ async function run() {
 
     await page.getByTestId('bonus-continue-btn').click();
     await page.getByTestId('dive-transition').waitFor({ state: 'visible', timeout: 5000 });
-    await page.getByTestId('dive-transition').click();
+    await page.keyboard.press('Space');
     await waitForActiveScene(page, 'GameScene');
     await page.locator('.hud', { hasText: '6/30' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: /Quit to menu/i }).click();
