@@ -10,6 +10,8 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0051-complete-tech-stack-documentation`](../change_log/0051-complete-tech-stack-documentation/) — _(no change_summary.md)_
+- [`0050-dive-transition-e2e-stability`](../change_log/0050-dive-transition-e2e-stability/) — _(no change_summary.md)_
 - [`0049-stricter-star-rating-formula`](../change_log/0049-stricter-star-rating-formula/change_summary.md) — 0049 — Stricter Dual Accuracy + Clear-Time Star Rating Formula
 - [`0048-local-progress-persistence`](../change_log/0048-local-progress-persistence/change_summary.md) — 0048 — Local Campaign Progress Persistence & Resume
 - [`0047-pause-button-shortcut-indicator`](../change_log/0047-pause-button-shortcut-indicator/change_summary.md) — 0047 — HUD Pause Button & `Enter` Shortcut Keycap Indicator
@@ -28,8 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
 - [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
 - [`0036-boss-megalodon-intro-and-helpers`](../change_log/0036-boss-megalodon-intro-and-helpers/change_summary.md) — 0034 — Colossal Megalodon Boss Intro Animation & Helper Sea Creatures
-- [`0035-skeleton-zap-and-bite-wounded-fx`](../change_log/0035-skeleton-zap-and-bite-wounded-fx/change_summary.md) — 0035 — X-Ray Skeleton Vibrate-Shrink-Vanish Zap Death & Creature Bite + Wounded Diver FX
-- [`0033-underwater-audio-boss-music`](../change_log/0033-underwater-audio-boss-music/change_summary.md) — 0033 — Procedural Web Audio Sound Effects, Underwater Ambience, and Boss Battle Music
 
 ## Git commits (last 20)
 
@@ -37,6 +37,11 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+599bb67  2026-12-09  Merge pull request #48 from Bennyhwanggggg/cursor/tech-stack-docs-9612
+11a2b5b  2026-12-09  Merge pull request #47 from Bennyhwanggggg/cursor/fix-clam-bonus-e2e-flake-d0a9
+c648873  2026-12-05  docs: add complete frontend tech stack guide
+b884d7b  2026-12-05  test(e2e): stabilize dive transition continuation
+9520418  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
 be31bd1  2026-12-05  Merge pull request #46 from Bennyhwanggggg/cursor/stricter-star-rating-formula-1265
 b9d21f0  2026-12-05  perf(e2e): use Phaser headlessStep on intermediate ticks in leveling-waves E2E
 ae1fedb  2026-12-05  feat(mastery): tighten dual accuracy and clear-time 1-3 star rating formula
@@ -52,9 +57,4 @@ fc48821  2026-12-05  feat(progress): persist campaign unlocks, stars, best score
 85805ed  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
 ef933f3  2026-12-05  Merge pull request #45 from Bennyhwanggggg/cursor/rebalance-zones-3-to-5
 68b685f  2026-12-05  test(e2e): guard BossScene defeat RAF teardown and g.loop.now stepping
-e0871ac  2026-12-05  test(e2e): step BossScene loop deterministically in Journey 5 under CI load
-5488505  2026-12-05  feat(catalog): rebalance Zones 3-5 difficulty curve for smoother progression
-1ee3146  2026-12-04  chore(docs): regenerate recent-changes digest [skip ci]
-d83f584  2026-12-04  fix: preserve laser energy and add Enter pause controls
-13750ae  2026-11-30  chore(docs): regenerate recent-changes digest [skip ci]
 ```
