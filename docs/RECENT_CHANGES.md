@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0052-keyboard-assist-mode`](../change_log/0052-keyboard-assist-mode/change_summary.md) — 0052 — Keyboard Assist Mode
 - [`0051-complete-tech-stack-documentation`](../change_log/0051-complete-tech-stack-documentation/) — _(no change_summary.md)_
 - [`0050-dive-transition-e2e-stability`](../change_log/0050-dive-transition-e2e-stability/) — _(no change_summary.md)_
 - [`0049-stricter-star-rating-formula`](../change_log/0049-stricter-star-rating-formula/change_summary.md) — 0049 — Stricter Dual Accuracy + Clear-Time Star Rating Formula
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
 - [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
-- [`0036-boss-megalodon-intro-and-helpers`](../change_log/0036-boss-megalodon-intro-and-helpers/change_summary.md) — 0034 — Colossal Megalodon Boss Intro Animation & Helper Sea Creatures
 
 ## Git commits (last 20)
 
@@ -37,6 +37,9 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+97c6d33  2026-12-19  Merge pull request #49 from Bennyhwanggggg/cursor/keyboard-assist-mode-a686
+0b6fefc  2026-12-19  Add non-blocking Keyboard Assist Mode with QWERTY & SVG hand guide
+e856d75  2026-12-09  chore(docs): regenerate recent-changes digest [skip ci]
 599bb67  2026-12-09  Merge pull request #48 from Bennyhwanggggg/cursor/tech-stack-docs-9612
 11a2b5b  2026-12-09  Merge pull request #47 from Bennyhwanggggg/cursor/fix-clam-bonus-e2e-flake-d0a9
 c648873  2026-12-05  docs: add complete frontend tech stack guide
@@ -54,7 +57,4 @@ ed9c81b  2026-12-05  Merge pull request #44 from Bennyhwanggggg/cursor/local-pro
 4f86662  2026-12-05  test(e2e): schedule user-journeys first and avoid CI SwiftShader contention timeouts
 4a466ac  2026-12-05  fix(progress): terminate dead runs on Game Over, gate zone-end bonus unlocks & seed BonusGame deterministically
 fc48821  2026-12-05  feat(progress): persist campaign unlocks, stars, best scores & active run locally with Resume
-85805ed  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
-ef933f3  2026-12-05  Merge pull request #45 from Bennyhwanggggg/cursor/rebalance-zones-3-to-5
-68b685f  2026-12-05  test(e2e): guard BossScene defeat RAF teardown and g.loop.now stepping
 ```
