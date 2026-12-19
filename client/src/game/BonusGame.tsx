@@ -12,9 +12,14 @@ import {
   destroyPhaserGameCleanly,
   exposePhaserGameForDiagnostics,
 } from './phaserLifecycle';
+import {
+  observePhaserContainerSize,
+  subscribeKeyboardAssistBridge,
+} from './phaserResizeObserver';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
+import { useSettingsStore } from '../state/settingsStore';
 import { getZoneProfileForLevel } from '../catalog/waveScripts';
 
 export interface BonusGameProps {
@@ -74,6 +79,8 @@ export function BonusGame({
     useRunStore((s) => s.bonusBestScores?.[telemetry.zoneNumber]) ?? 0;
   const muted = useAudioStore((s) => s.muted);
   const toggleMute = useAudioStore((s) => s.toggleMute);
+  const keyboardAssist = useSettingsStore((s) => s.keyboardAssist);
+  const toggleKeyboardAssist = useSettingsStore((s) => s.toggleKeyboardAssist);
 
   useEffect(() => {
     setTelemetry(buildInitialSummary(zoneNumber));
@@ -82,10 +89,13 @@ export function BonusGame({
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
 
+    const initialW = containerRef.current.clientWidth || window.innerWidth;
+    const initialH = containerRef.current.clientHeight || window.innerHeight;
+
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: window.innerWidth,
-      height: window.innerHeight,
+      width: initialW,
+      height: initialH,
       backgroundColor: '#063354',
       parent: containerRef.current,
       scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
@@ -96,6 +106,12 @@ export function BonusGame({
     const game = new Phaser.Game(config);
     gameRef.current = game;
     exposePhaserGameForDiagnostics(game);
+
+    const stopResizeObserver = observePhaserContainerSize(
+      containerRef.current,
+      () => (disposed ? null : gameRef.current),
+    );
+    const stopAssistBridge = subscribeKeyboardAssistBridge(() => !disposed);
 
     // R2 guard: wait for READY, stop any auto-started BonusScene, then start cleanly with payload
     const onReady = () => {
@@ -126,6 +142,8 @@ export function BonusGame({
 
     return () => {
       disposed = true;
+      stopResizeObserver();
+      stopAssistBridge();
       game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('bonus:stateChanged', onStateChanged);
       eventBus.off('match:paused', onPaused);
@@ -146,7 +164,7 @@ export function BonusGame({
   const timerUrgent = telemetry.remainingSec <= 5;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
       <div
         className={`hud${paused ? ' hud--paused' : ''}`}
         role="region"
@@ -221,6 +239,31 @@ export function BonusGame({
         <div className="hud-actions">
           <button
             type="button"
+            className={`assist-toggle-btn hud-assist-btn${keyboardAssist ? ' is-active' : ''}`}
+            data-testid="hud-keyboard-assist-toggle"
+            aria-label={
+              keyboardAssist
+                ? 'Disable Keyboard Assist Mode'
+                : 'Enable Keyboard Assist Mode'
+            }
+            aria-pressed={keyboardAssist}
+            title={
+              keyboardAssist
+                ? 'Keyboard Assist Mode: ON (click to hide)'
+                : 'Keyboard Assist Mode: OFF (click to show)'
+            }
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              toggleKeyboardAssist();
+            }}
+          >
+            ⌨ {keyboardAssist ? 'Keys On' : 'Keys'}
+          </button>
+
+          <button
+            type="button"
             className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}
             data-testid="hud-mute-toggle"
             aria-label={muted ? 'Unmute game audio' : 'Mute game audio'}
@@ -251,11 +294,12 @@ export function BonusGame({
 
       <div
         ref={containerRef}
+        data-testid="phaser-canvas-container"
         style={{
-          position: 'fixed',
+          position: 'absolute',
           inset: 0,
-          width: '100vw',
-          height: '100vh',
+          width: '100%',
+          height: '100%',
         }}
       />
     </div>

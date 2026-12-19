@@ -71,6 +71,20 @@ export type GameEvents = {
   'bonus:stateChanged': BonusStageSummary;
   /** Clam & Pearl Bonus Stage completion summary. */
   'bonus:ended': BonusStageSummary;
+  /** Live active/suggested target word & next expected key for Keyboard Assist Mode. */
+  'typing:cueChanged': {
+    targetWord: string | null;
+    typedPrefix: string;
+    nextKey: string | null;
+    mode: 'locked' | 'suggested' | 'idle';
+  };
+  /** Live keystroke outcome feedback for Keyboard Assist Mode. */
+  'typing:keyFeedback': {
+    key: string;
+    code?: string;
+    outcome: 'correct' | 'wrong' | 'action';
+    timestamp: number;
+  };
   /** Decoupled procedural Web Audio SFX trigger from Phaser scenes or UI transitions. */
   'audio:sfx': { sfx: AudioSfxName; typedLength?: number };
 };

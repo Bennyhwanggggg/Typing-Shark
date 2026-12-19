@@ -191,15 +191,21 @@ export function computeClamSeabedLayout(
   const finiteH =
     Number.isFinite(viewportH) && viewportH > 0 ? Math.min(8640, viewportH) : 720;
   const safeW = Math.max(960, Math.round(finiteW));
-  const safeH = Math.max(600, Math.round(finiteH));
+  const safeH = Math.max(420, Math.round(finiteH));
 
   const marginX = Math.max(96, Math.round(safeW * 0.088));
   const rowShiftPx = Math.min(14, Math.round(safeW * 0.01));
   const usableW = Math.max(480, safeW - marginX * 2 - rowShiftPx * 2);
   const colStep = usableW / (BONUS_GRID_COLS - 1);
 
-  const topRowY = Math.max(182, Math.round(safeH * 0.275));
-  const bottomRowY = Math.min(safeH - 44, Math.round(safeH * 0.89));
+  const topRowY =
+    safeH >= 600
+      ? Math.max(182, Math.round(safeH * 0.275))
+      : Math.max(174, Math.round(safeH * 0.34));
+  const bottomRowY =
+    safeH >= 600
+      ? Math.min(safeH - 44, Math.round(safeH * 0.89))
+      : Math.min(safeH - 34, Math.round(safeH * 0.91));
   const rowStep = (bottomRowY - topRowY) / Math.max(1, BONUS_GRID_ROWS - 1);
 
   const charAdvance = CLAM_PILL_FONT_PX * 0.6;

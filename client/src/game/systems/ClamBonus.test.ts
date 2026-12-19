@@ -131,8 +131,10 @@ describe('ClamBonus — 24 single-character clams & 5..7 pearl distribution', ()
 describe('ClamBonus — non-overlapping seabed & single-character WordPill coordinates', () => {
   it.each([
     [1024, 720],
+    [1280, 504],
     [1280, 720],
     [1280, 800],
+    [1440, 660],
     [1440, 900],
     [1920, 1080],
   ])(

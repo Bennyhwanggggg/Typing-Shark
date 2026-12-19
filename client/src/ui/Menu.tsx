@@ -5,6 +5,7 @@ import { leaderboardService, type LeaderboardEntry } from '../leaderboard';
 import { FALLBACK_LEVEL } from '../game/levels';
 import { useRunStore, type ResumeTarget } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
+import { useSettingsStore } from '../state/settingsStore';
 import { ZONE_PROFILES, getZoneProfileForLevel } from '../catalog/waveScripts';
 import {
   formatClearTime,
@@ -117,6 +118,8 @@ export function Menu({ onPlay, onResume, onBoss }: MenuProps) {
   const resetProgress = useRunStore((s) => s.resetProgress);
   const muted = useAudioStore((s) => s.muted);
   const toggleMute = useAudioStore((s) => s.toggleMute);
+  const keyboardAssist = useSettingsStore((s) => s.keyboardAssist);
+  const toggleKeyboardAssist = useSettingsStore((s) => s.toggleKeyboardAssist);
 
   useEffect(() => {
     let active = true;
@@ -272,6 +275,25 @@ export function Menu({ onPlay, onResume, onBoss }: MenuProps) {
           }}
         >
           {muted ? '🔇 Muted' : '🔊 Sound On'}
+        </button>
+        <button
+          type="button"
+          className={`assist-toggle-btn${keyboardAssist ? ' is-active' : ''}`}
+          data-testid="menu-keyboard-assist-toggle"
+          aria-label={
+            keyboardAssist
+              ? 'Disable Keyboard Assist Mode'
+              : 'Enable Keyboard Assist Mode'
+          }
+          aria-pressed={keyboardAssist}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleKeyboardAssist();
+          }}
+        >
+          ⌨ Keyboard Assist: {keyboardAssist ? 'ON' : 'OFF'}
         </button>
         <span
           data-testid="menu-total-stars"

@@ -7,6 +7,7 @@ import { DiveTransition } from './ui/DiveTransition';
 import { PauseOverlay } from './ui/PauseOverlay';
 import { BonusSummaryModal } from './ui/BonusSummaryModal';
 import { UnsupportedDevice } from './ui/UnsupportedDevice';
+import { KeyboardAssistDock } from './ui/keyboardAssist/KeyboardAssistDock';
 import { PhaserGame } from './game/PhaserGame';
 import { BossGame } from './game/BossGame';
 import { BonusGame } from './game/BonusGame';
@@ -25,6 +26,7 @@ import {
 } from './catalog/starTargets';
 import { useMatchStore } from './state/matchStore';
 import { deriveBonusSeed, useRunStore } from './state/runStore';
+import { useSettingsStore } from './state/settingsStore';
 import { getLevel } from './net/api';
 import { leaderboardService } from './leaderboard';
 import { soundEngine } from './audio';
@@ -167,6 +169,7 @@ export function App() {
   const completeCampaignRun = useRunStore((s) => s.completeCampaignRun);
   const setLevelIndex = useRunStore((s) => s.setLevelIndex);
   const startRun = useRunStore((s) => s.startRun);
+  const keyboardAssist = useSettingsStore((s) => s.keyboardAssist);
 
   const isCoarsePointer =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -644,9 +647,12 @@ export function App() {
 
   if (keepOceanCanvas && level) {
     const isPlaying = appState === 'playing';
+    const showKeyboardAssist = isPlaying && keyboardAssist;
     return (
-      <div style={{ position: 'relative' }}>
+      <div className="gameplay-shell" data-testid="gameplay-shell">
         <div
+          className="gameplay-viewport"
+          data-testid="gameplay-viewport"
           aria-hidden={!isPlaying}
           style={{ pointerEvents: isPlaying ? 'auto' : 'none' }}
         >
@@ -660,6 +666,7 @@ export function App() {
           />
           {isPlaying && <PauseOverlay />}
         </div>
+        {showKeyboardAssist && <KeyboardAssistDock />}
 
         {appState === 'win' && winResult && (
           <div
@@ -748,15 +755,18 @@ export function App() {
 
   if (appState === 'bonus' && bonusConfig) {
     return (
-      <div style={{ position: 'relative' }}>
-        <BonusGame
-          zoneNumber={bonusConfig.zoneNumber}
-          runNonce={bonusConfig.runNonce}
-          seed={bonusConfig.seed}
-          onQuit={handleQuit}
-          onEnd={handleBonusEnd}
-        />
-        <PauseOverlay />
+      <div className="gameplay-shell" data-testid="gameplay-shell">
+        <div className="gameplay-viewport" data-testid="gameplay-viewport">
+          <BonusGame
+            zoneNumber={bonusConfig.zoneNumber}
+            runNonce={bonusConfig.runNonce}
+            seed={bonusConfig.seed}
+            onQuit={handleQuit}
+            onEnd={handleBonusEnd}
+          />
+          <PauseOverlay />
+        </div>
+        {keyboardAssist && <KeyboardAssistDock />}
       </div>
     );
   }
@@ -787,10 +797,13 @@ export function App() {
 
   if (appState === 'boss') {
     return (
-      <div style={{ position: 'relative' }}>
-        <HUD onQuit={handleQuit} isBoss />
-        <BossGame initialLives={initialLives} onEnd={handleBossEnd} />
-        <PauseOverlay />
+      <div className="gameplay-shell" data-testid="gameplay-shell">
+        <div className="gameplay-viewport" data-testid="gameplay-viewport">
+          <HUD onQuit={handleQuit} isBoss />
+          <BossGame initialLives={initialLives} onEnd={handleBossEnd} />
+          <PauseOverlay />
+        </div>
+        {keyboardAssist && <KeyboardAssistDock />}
       </div>
     );
   }

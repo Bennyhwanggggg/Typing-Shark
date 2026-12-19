@@ -22,8 +22,70 @@ export type BackspaceResult =
   | { kind: 'noop'; typedPrefix: ''; matchingIds: [] }
   | { kind: 'backspaced'; typedPrefix: string; matchingIds: number[] };
 
+export interface TypingCueSnapshot {
+  targetWord: string | null;
+  typedPrefix: string;
+  nextKey: string | null;
+  mode: 'locked' | 'suggested' | 'idle';
+}
+
 function sortByProximity<T extends Targetable>(targets: readonly T[]): T[] {
   return [...targets].sort((a, b) => (a.x !== b.x ? a.x - b.x : a.id - b.id));
+}
+
+/**
+ * Derives the live next-key typing cue for Keyboard Assist Mode from the
+ * active target pool and current `typedPrefix`.
+ */
+export function computeTypingCue(
+  targets: readonly Targetable[],
+  typedPrefix: string,
+): TypingCueSnapshot {
+  if (typedPrefix.length > 0) {
+    const matches = sortByProximity(
+      targets.filter((t) => t.word.toLowerCase().startsWith(typedPrefix)),
+    );
+    const primary = matches[0];
+    if (primary) {
+      const nextChar = primary.word.charAt(typedPrefix.length).toLowerCase() || null;
+      return {
+        targetWord: primary.word,
+        typedPrefix,
+        nextKey: nextChar,
+        mode: 'locked',
+      };
+    }
+  }
+
+  if (targets.length > 0) {
+    const closest = sortByProximity(targets)[0];
+    return {
+      targetWord: closest.word,
+      typedPrefix: '',
+      nextKey: closest.word.charAt(0).toLowerCase() || null,
+      mode: 'suggested',
+    };
+  }
+
+  return {
+    targetWord: null,
+    typedPrefix: '',
+    nextKey: null,
+    mode: 'idle',
+  };
+}
+
+export function typingCuesEqual(
+  a: TypingCueSnapshot | null,
+  b: TypingCueSnapshot,
+): boolean {
+  if (!a) return false;
+  return (
+    a.targetWord === b.targetWord &&
+    a.typedPrefix === b.typedPrefix &&
+    a.nextKey === b.nextKey &&
+    a.mode === b.mode
+  );
 }
 
 export class TypingSystem {

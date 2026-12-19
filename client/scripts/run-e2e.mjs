@@ -33,6 +33,7 @@ const SUITES = [
   'e2e/clam-bonus.e2e.mjs',
   'e2e/species-swim-locomotion.e2e.mjs',
   'e2e/progress-persistence.e2e.mjs',
+  'e2e/keyboard-assist-mode.e2e.mjs',
 ];
 
 const cpuCount = os.availableParallelism?.() ?? os.cpus().length;

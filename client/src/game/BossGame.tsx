@@ -6,6 +6,10 @@ import {
   destroyPhaserGameCleanly,
   exposePhaserGameForDiagnostics,
 } from './phaserLifecycle';
+import {
+  observePhaserContainerSize,
+  subscribeKeyboardAssistBridge,
+} from './phaserResizeObserver';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 
@@ -72,10 +76,13 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
 
+    const initialW = containerRef.current.clientWidth || window.innerWidth;
+    const initialH = containerRef.current.clientHeight || window.innerHeight;
+
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: window.innerWidth,
-      height: window.innerHeight,
+      width: initialW,
+      height: initialH,
       backgroundColor: '#04122a',
       parent: containerRef.current,
       scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
@@ -85,6 +92,12 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
     const game = new Phaser.Game(config);
     gameRef.current = game;
     exposePhaserGameForDiagnostics(game);
+
+    const stopResizeObserver = observePhaserContainerSize(
+      containerRef.current,
+      () => (disposed ? null : gameRef.current),
+    );
+    const stopAssistBridge = subscribeKeyboardAssistBridge(() => !disposed);
 
     const onReady = () => {
       if (disposed || gameRef.current !== game) return;
@@ -135,6 +148,8 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
 
     return () => {
       disposed = true;
+      stopResizeObserver();
+      stopAssistBridge();
       game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('match:scoreChanged', onScore);
       eventBus.off('match:livesChanged', onLives);
@@ -177,14 +192,15 @@ export function BossGame({ initialLives = 3, onEnd }: BossGameProps) {
       </style>
       <div
         ref={containerRef}
-        style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh' }}
+        data-testid="phaser-canvas-container"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
       />
       {/* Segmented Boss HP Bar */}
       <div
         data-testid="boss-hp-hud"
         data-boss-tier={tier}
         style={{
-          position: 'fixed',
+          position: 'absolute',
           top: bossHudTopPx,
           left: '50%',
           transform: 'translateX(-50%)',
