@@ -3,7 +3,12 @@ import type { Level } from '../../types/dto';
 import { eventBus } from '../eventBus';
 import { SpawnSystem } from '../systems/SpawnSystem';
 import type { SpawnRequest, WaveDirectorStatus } from '../systems/SpawnSystem';
-import { TypingSystem } from '../systems/TypingSystem';
+import {
+  TypingSystem,
+  computeTypingCue,
+  typingCuesEqual,
+  type TypingCueSnapshot,
+} from '../systems/TypingSystem';
 import { ScoringSystem, calculateStageMastery } from '../systems/ScoringSystem';
 import { ZapperSystem } from '../systems/ZapperSystem';
 import { createDiver } from '../entities/Diver';
@@ -105,6 +110,7 @@ export class GameScene extends Phaser.Scene {
   private nextEnemyId = 1;
   private lastBannerText = '';
   private lastWaveBannerText = '';
+  private lastTypingCue: TypingCueSnapshot | null = null;
   // R5: deduplicate intra-frame Phaser KeyboardManager event queue replays
   private seenKeyEvents = new WeakSet<object>();
 
@@ -138,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.nextEnemyId = 1;
     this.lastBannerText = '';
     this.lastWaveBannerText = '';
+    this.lastTypingCue = null;
     this.schoolTracker.reset();
 
     useMatchStore.getState().setFishProcessed(0);
@@ -265,6 +272,7 @@ export class GameScene extends Phaser.Scene {
     eventBus.emit('match:livesChanged', { lives: this.lives });
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
     this.emitWaveTelemetry();
+    this.emitTypingCue();
     this.emitScore();
   }
 
@@ -370,6 +378,8 @@ export class GameScene extends Phaser.Scene {
     if (this.typingSystem.typedPrefix.length > 0) {
       this.typingSystem.syncTargets(this.enemies);
       this.syncHighlights();
+    } else {
+      this.emitTypingCue();
     }
 
     if (requests.length > 0 || removedAnyThisFrame) {
@@ -467,34 +477,58 @@ export class GameScene extends Phaser.Scene {
       case 'Enter':
         event.preventDefault?.();
         if (event.repeat) return;
+        eventBus.emit('typing:keyFeedback', {
+          key: 'Enter',
+          code: event.code,
+          outcome: 'action',
+          timestamp: Date.now(),
+        });
         this.togglePause();
         return;
 
       case ' ':
         event.preventDefault?.();
         if (event.repeat || this.paused) return;
+        eventBus.emit('typing:keyFeedback', {
+          key: ' ',
+          code: event.code,
+          outcome: this.zapperSystem.isFull() && this.enemies.length > 0 ? 'correct' : 'action',
+          timestamp: Date.now(),
+        });
         this.handleSpace();
         return;
 
       case 'Backspace':
         if (this.paused) return;
+        eventBus.emit('typing:keyFeedback', {
+          key: 'Backspace',
+          code: event.code,
+          outcome: 'action',
+          timestamp: Date.now(),
+        });
         this.handleBackspace();
         return;
 
       case 'Tab':
         event.preventDefault();
         if (this.paused) return;
+        eventBus.emit('typing:keyFeedback', {
+          key: 'Tab',
+          code: event.code,
+          outcome: 'action',
+          timestamp: Date.now(),
+        });
         this.handleTab();
         return;
     }
 
     if (this.paused) return;
     if (event.key.length === 1 && /^[a-zA-Z]$/.test(event.key)) {
-      this.handleLetter(event.key.toLowerCase());
+      this.handleLetter(event.key.toLowerCase(), event.code);
     }
   };
 
-  private handleLetter(letter: string): void {
+  private handleLetter(letter: string, code?: string): void {
     const result = this.typingSystem.pressLetter(letter, this.enemies);
 
     switch (result.kind) {
@@ -504,6 +538,12 @@ export class GameScene extends Phaser.Scene {
         if (primary) {
           this.fireHarpoonAtEnemy(primary);
         }
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         eventBus.emit('audio:sfx', {
           sfx: 'key_match',
           typedLength: this.typingSystem.typedPrefix.length,
@@ -513,6 +553,12 @@ export class GameScene extends Phaser.Scene {
 
       case 'complete': {
         this.scoringSystem.onCorrectChar();
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         const idx = this.enemies.findIndex((e) => e.id === result.enemyId);
         if (idx !== -1) {
           const enemy = this.enemies[idx];
@@ -614,6 +660,12 @@ export class GameScene extends Phaser.Scene {
         this.scoringSystem.onMiss();
         const primary = this.syncHighlights();
         primary?.flashTypo?.();
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'wrong',
+          timestamp: Date.now(),
+        });
         eventBus.emit('audio:sfx', { sfx: 'key_miss' });
         this.emitScore();
         break;
@@ -767,6 +819,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.typingSystem.clearPrefix();
+    this.emitTypingCue();
 
     this.zapperSystem.discharge();
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
@@ -788,6 +841,15 @@ export class GameScene extends Phaser.Scene {
     this.syncHighlights();
   }
 
+  private emitTypingCue(): void {
+    if (!this.typingSystem) return;
+    const next = computeTypingCue(this.enemies, this.typingSystem.typedPrefix);
+    if (!typingCuesEqual(this.lastTypingCue, next)) {
+      this.lastTypingCue = next;
+      eventBus.emit('typing:cueChanged', next);
+    }
+  }
+
   /**
    * Synchronizes stationary WordPill prefix highlights across ALL matching
    * enemies: closest threat receives `'primary'` (electric cyan), while
@@ -799,6 +861,7 @@ export class GameScene extends Phaser.Scene {
       for (const enemy of this.enemies) {
         enemy.clearHighlight();
       }
+      this.emitTypingCue();
       return undefined;
     }
 
@@ -819,6 +882,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    this.emitTypingCue();
     return matches[0];
   }
 
@@ -878,6 +942,8 @@ export class GameScene extends Phaser.Scene {
 
     if (this.typingSystem.typedPrefix.length > 0) {
       this.syncHighlights();
+    } else {
+      this.emitTypingCue();
     }
   }
 
@@ -903,6 +969,8 @@ export class GameScene extends Phaser.Scene {
     this.enemies.push(enemy);
     if (this.typingSystem.typedPrefix.length > 0) {
       this.syncHighlights();
+    } else {
+      this.emitTypingCue();
     }
   }
 

@@ -23,8 +23,13 @@
  */
 import Phaser from 'phaser';
 import { eventBus, type AudioSfxName } from '../eventBus';
-import { TypingSystem } from '../systems/TypingSystem';
-import type { Targetable } from '../systems/TypingSystem';
+import {
+  TypingSystem,
+  computeTypingCue,
+  typingCuesEqual,
+  type Targetable,
+  type TypingCueSnapshot,
+} from '../systems/TypingSystem';
 import { hasPrefixCollision, pickUniqueSchoolLetters } from '../systems/SpawnSystem';
 import { ScoringSystem, calculateStageMastery } from '../systems/ScoringSystem';
 import { createDiver } from '../entities/Diver';
@@ -642,6 +647,7 @@ function createBossHelperEntity(
 export class BossScene extends Phaser.Scene {
   private typingSystem = new TypingSystem();
   private scoringSystem = new ScoringSystem();
+  private lastTypingCue: TypingCueSnapshot | null = null;
   private schoolTracker = new PiranhaSchoolTracker(
     CREATURE_ARCHETYPES.piranha.schoolClearBonusPts,
   );
@@ -727,6 +733,7 @@ export class BossScene extends Phaser.Scene {
 
     this.typingSystem = new TypingSystem();
     this.scoringSystem = new ScoringSystem();
+    this.lastTypingCue = null;
     this.schoolTracker.reset();
 
     this.projectiles = [];
@@ -856,6 +863,7 @@ export class BossScene extends Phaser.Scene {
     eventBus.emit('match:zapperChanged', { chargePct: 0 });
     eventBus.emit('boss:hpChanged', { hpPct: 100 });
     emitBossAudioSfx('boss_intro');
+    this.emitTypingCue();
     this.emitScore();
   }
 
@@ -1175,6 +1183,8 @@ export class BossScene extends Phaser.Scene {
     if (this.typingSystem.typedPrefix.length > 0) {
       this.typingSystem.syncTargets(this.getUnifiedTargets());
       this.syncHighlights();
+    } else {
+      this.emitTypingCue();
     }
 
     if (this.scoreEmitAccMs >= SCORE_EMIT_INTERVAL) {
@@ -1779,6 +1789,12 @@ export class BossScene extends Phaser.Scene {
     if (event.key === 'Enter') {
       event.preventDefault?.();
       if (event.repeat) return;
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Enter',
+        code: event.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       this.togglePause();
       return;
     }
@@ -1787,6 +1803,12 @@ export class BossScene extends Phaser.Scene {
     if (this.phase === 'intro') {
       if (event.key === ' ') {
         event.preventDefault?.();
+        eventBus.emit('typing:keyFeedback', {
+          key: ' ',
+          code: event.code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         this.enterBattlePhase();
       }
       return;
@@ -1794,6 +1816,12 @@ export class BossScene extends Phaser.Scene {
 
     if (event.key === 'Tab') {
       event.preventDefault?.();
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Tab',
+        code: event.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       if (this.typingSystem.typedPrefix.length > 0) {
         emitBossAudioSfx('backspace');
       }
@@ -1802,17 +1830,23 @@ export class BossScene extends Phaser.Scene {
       return;
     }
     if (event.key === 'Backspace') {
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Backspace',
+        code: event.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       this.typingSystem.backspace(this.getUnifiedTargets());
       this.syncHighlights();
       emitBossAudioSfx('backspace');
       return;
     }
     if (event.key.length === 1 && /^[a-zA-Z]$/.test(event.key)) {
-      this.handleLetter(event.key.toLowerCase());
+      this.handleLetter(event.key.toLowerCase(), event.code);
     }
   };
 
-  private handleLetter(letter: string): void {
+  private handleLetter(letter: string, code?: string): void {
     const unified = this.getUnifiedTargets();
     const result = this.typingSystem.pressLetter(letter, unified);
 
@@ -1824,6 +1858,12 @@ export class BossScene extends Phaser.Scene {
         if (primary?.kind === 'helper') {
           this.fireHarpoonAtHelper(primary);
         }
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         emitBossAudioSfx('key_match', this.typingSystem.typedPrefix.length);
         break;
       }
@@ -1831,6 +1871,12 @@ export class BossScene extends Phaser.Scene {
       case 'complete': {
         this.scoringSystem.onCorrectChar();
         this.diver?.rig.triggerSpearRecoil();
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
 
         const projIdx = this.projectiles.findIndex((p) => p.id === result.enemyId);
         if (projIdx !== -1) {
@@ -1857,6 +1903,12 @@ export class BossScene extends Phaser.Scene {
         this.scoringSystem.onMiss();
         const primary = this.syncHighlights();
         primary?.pill?.flashTypo();
+        eventBus.emit('typing:keyFeedback', {
+          key: letter,
+          code,
+          outcome: 'wrong',
+          timestamp: Date.now(),
+        });
         emitBossAudioSfx('key_miss');
         this.emitScore();
         break;
@@ -2059,6 +2111,35 @@ export class BossScene extends Phaser.Scene {
     return (target as { kind?: string }).kind === 'helper';
   }
 
+  private emitTypingCue(): void {
+    let next: TypingCueSnapshot;
+    if (this.phase === 'intro') {
+      next = {
+        targetWord: 'SKIP INTRO',
+        typedPrefix: '',
+        nextKey: ' ',
+        mode: 'suggested',
+      };
+    } else if (this.phase === 'battle') {
+      next = computeTypingCue(
+        this.getUnifiedTargets(),
+        this.typingSystem.typedPrefix,
+      );
+    } else {
+      next = {
+        targetWord: null,
+        typedPrefix: '',
+        nextKey: null,
+        mode: 'idle',
+      };
+    }
+
+    if (!typingCuesEqual(this.lastTypingCue, next)) {
+      this.lastTypingCue = next;
+      eventBus.emit('typing:cueChanged', next);
+    }
+  }
+
   private syncHighlights(): UnifiedBossTarget | undefined {
     const prefix = this.typingSystem.typedPrefix;
     const unified = this.getUnifiedTargets();
@@ -2071,6 +2152,7 @@ export class BossScene extends Phaser.Scene {
           this.setTorpedoProgress(target, 0, 'idle');
         }
       }
+      this.emitTypingCue();
       return undefined;
     }
 
@@ -2094,6 +2176,7 @@ export class BossScene extends Phaser.Scene {
       }
     }
 
+    this.emitTypingCue();
     return matches[0];
   }
 

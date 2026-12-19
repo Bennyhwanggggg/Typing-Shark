@@ -9,6 +9,10 @@ import {
   destroyPhaserGameCleanly,
   exposePhaserGameForDiagnostics,
 } from './phaserLifecycle';
+import {
+  observePhaserContainerSize,
+  subscribeKeyboardAssistBridge,
+} from './phaserResizeObserver';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 
@@ -65,10 +69,13 @@ export function PhaserGame({
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
 
+    const initialW = containerRef.current.clientWidth || window.innerWidth;
+    const initialH = containerRef.current.clientHeight || window.innerHeight;
+
     const config: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: window.innerWidth,
-      height: window.innerHeight,
+      width: initialW,
+      height: initialH,
       backgroundColor: '#062c4d',
       parent: containerRef.current,
       scale: {
@@ -82,6 +89,14 @@ export function PhaserGame({
     const game = new Phaser.Game(config);
     gameRef.current = game;
     exposePhaserGameForDiagnostics(game);
+
+    const stopResizeObserver = observePhaserContainerSize(
+      containerRef.current,
+      () => (disposed ? null : gameRef.current),
+    );
+    const stopAssistBridge = subscribeKeyboardAssistBridge(
+      () => !disposed && activeRef.current,
+    );
 
     // R2: wait for READY, stop any auto-started scenes, then start BootScene once with payload.
     // Guard against React StrictMode's discarded first mount (`disposed || gameRef.current !== game`).
@@ -161,6 +176,8 @@ export function PhaserGame({
 
     return () => {
       disposed = true;
+      stopResizeObserver();
+      stopAssistBridge();
       game.events?.off?.(Phaser.Core.Events.READY, onReady);
       eventBus.off('match:scoreChanged', onScoreChanged);
       eventBus.off('match:waveChanged', onWaveChanged);
@@ -207,11 +224,12 @@ export function PhaserGame({
   return (
     <div
       ref={containerRef}
+      data-testid="phaser-canvas-container"
       style={{
-        position: 'fixed',
+        position: 'absolute',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
       }}
     />
   );

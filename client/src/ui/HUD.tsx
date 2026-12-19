@@ -4,6 +4,7 @@ import { formatClearTime } from '../catalog/starTargets';
 import { useMatchStore } from '../state/matchStore';
 import { useRunStore } from '../state/runStore';
 import { useAudioStore } from '../state/audioStore';
+import { useSettingsStore } from '../state/settingsStore';
 
 interface HUDProps {
   onQuit: () => void;
@@ -39,6 +40,8 @@ export function HUD({
   const levelIndex = useRunStore((s) => s.levelIndex);
   const muted = useAudioStore((s) => s.muted);
   const toggleMute = useAudioStore((s) => s.toggleMute);
+  const keyboardAssist = useSettingsStore((s) => s.keyboardAssist);
+  const toggleKeyboardAssist = useSettingsStore((s) => s.toggleKeyboardAssist);
 
   const handleQuit = () => {
     resetMatch();
@@ -155,6 +158,31 @@ export function HUD({
       )}
 
       <div className="hud-actions">
+        <button
+          type="button"
+          className={`assist-toggle-btn hud-assist-btn${keyboardAssist ? ' is-active' : ''}`}
+          data-testid="hud-keyboard-assist-toggle"
+          aria-label={
+            keyboardAssist
+              ? 'Disable Keyboard Assist Mode'
+              : 'Enable Keyboard Assist Mode'
+          }
+          aria-pressed={keyboardAssist}
+          title={
+            keyboardAssist
+              ? 'Keyboard Assist Mode: ON (click to hide)'
+              : 'Keyboard Assist Mode: OFF (click to show)'
+          }
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleKeyboardAssist();
+          }}
+        >
+          ⌨ {keyboardAssist ? 'Keys On' : 'Keys'}
+        </button>
+
         <button
           type="button"
           className={`audio-toggle-btn hud-audio-btn${muted ? ' is-muted' : ''}`}

@@ -36,6 +36,10 @@ import {
   type OceanZoneIndex,
 } from '../rendering/UnderwaterBackdrop';
 import {
+  typingCuesEqual,
+  type TypingCueSnapshot,
+} from '../systems/TypingSystem';
+import {
   BONUS_GRID_ROWS,
   CLAM_PILL_FONT_PX,
   CLAM_PILL_OFFSET_Y_PX,
@@ -123,6 +127,7 @@ export class BonusScene extends Phaser.Scene {
   private finishHoldElapsedSec = 0;
   private finishDispatched = false;
   private texturesReady = false;
+  private lastTypingCue: TypingCueSnapshot | null = null;
 
   constructor() {
     super({ key: 'BonusScene' });
@@ -152,6 +157,7 @@ export class BonusScene extends Phaser.Scene {
     this.finishHoldElapsedSec = 0;
     this.finishDispatched = false;
     this.texturesReady = false;
+    this.lastTypingCue = null;
   }
 
   create(): void {
@@ -194,6 +200,7 @@ export class BonusScene extends Phaser.Scene {
 
     // Emit initial telemetry snapshot so BonusHUD renders 0/24 & 0/totalPearls immediately
     eventBus.emit('bonus:stateChanged', this.session.getSummary());
+    this.emitTypingCue();
   }
 
   update(_time: number, delta: number): void {
@@ -264,6 +271,12 @@ export class BonusScene extends Phaser.Scene {
     if (ev.key === 'Enter') {
       ev.preventDefault?.();
       if (ev.repeat) return;
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Enter',
+        code: ev.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       this.togglePause();
       return;
     }
@@ -272,6 +285,12 @@ export class BonusScene extends Phaser.Scene {
 
     if (ev.key === 'Backspace') {
       ev.preventDefault?.();
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Backspace',
+        code: ev.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       const bs = this.session.backspace();
       if (bs.kind === 'backspaced') {
         emitBonusSfx('backspace');
@@ -282,6 +301,12 @@ export class BonusScene extends Phaser.Scene {
 
     if (ev.key === 'Tab') {
       ev.preventDefault?.();
+      eventBus.emit('typing:keyFeedback', {
+        key: 'Tab',
+        code: ev.code,
+        outcome: 'action',
+        timestamp: Date.now(),
+      });
       if (this.session.typing.typedLength > 0) {
         this.session.clearPrefix();
         emitBonusSfx('backspace');
@@ -295,18 +320,36 @@ export class BonusScene extends Phaser.Scene {
       if (res.kind === 'noop') return;
 
       if (res.kind === 'match') {
+        eventBus.emit('typing:keyFeedback', {
+          key: ev.key.toLowerCase(),
+          code: ev.code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         emitBonusSfx('key_match', res.typedPrefix.length);
         this.syncWordPillHighlights();
         return;
       }
 
       if (res.kind === 'miss') {
+        eventBus.emit('typing:keyFeedback', {
+          key: ev.key.toLowerCase(),
+          code: ev.code,
+          outcome: 'wrong',
+          timestamp: Date.now(),
+        });
         emitBonusSfx('key_miss');
         this.flashTypoOnCandidates(res.matchingIds);
         return;
       }
 
       if (res.kind === 'opened') {
+        eventBus.emit('typing:keyFeedback', {
+          key: ev.key.toLowerCase(),
+          code: ev.code,
+          outcome: 'correct',
+          timestamp: Date.now(),
+        });
         this.diverRig?.triggerSpearRecoil();
         this.triggerClamOpenVisuals(
           res.clam,
@@ -326,6 +369,33 @@ export class BonusScene extends Phaser.Scene {
           );
         }
       }
+    }
+  }
+
+  private emitTypingCue(): void {
+    if (!this.session) return;
+    let next: TypingCueSnapshot;
+    if (this.session.isCompleted()) {
+      next = { targetWord: null, typedPrefix: '', nextKey: null, mode: 'idle' };
+    } else {
+      const active = this.session
+        .getActiveClams()
+        .slice()
+        .sort((a, b) => (a.row !== b.row ? a.row - b.row : a.col - b.col));
+      const suggested = active[0];
+      next = suggested
+        ? {
+            targetWord: suggested.word,
+            typedPrefix: '',
+            nextKey: suggested.word.charAt(0).toLowerCase() || null,
+            mode: 'suggested',
+          }
+        : { targetWord: null, typedPrefix: '', nextKey: null, mode: 'idle' };
+    }
+
+    if (!typingCuesEqual(this.lastTypingCue, next)) {
+      this.lastTypingCue = next;
+      eventBus.emit('typing:cueChanged', next);
     }
   }
 
@@ -354,6 +424,8 @@ export class BonusScene extends Phaser.Scene {
         actor.pill.clearHighlight();
       }
     }
+
+    this.emitTypingCue();
   }
 
   private flashTypoOnCandidates(matchingIds: readonly number[]): void {
@@ -936,7 +1008,7 @@ export class BonusScene extends Phaser.Scene {
     const safeW =
       Number.isFinite(width) && width > 0 ? Math.min(15360, Math.max(640, width)) : 1280;
     const safeH =
-      Number.isFinite(height) && height > 0 ? Math.min(8640, Math.max(480, height)) : 720;
+      Number.isFinite(height) && height > 0 ? Math.min(8640, Math.max(420, height)) : 720;
 
     this.session.updateViewport(safeW, safeH);
     this.reefBgImage?.setDisplaySize?.(safeW, safeH);
