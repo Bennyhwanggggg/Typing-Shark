@@ -17,6 +17,7 @@ const clientRoot = path.resolve(__dirname, '..');
 
 const SUITES = [
   'e2e/user-journeys-and-fuzz.e2e.mjs',
+  'e2e/progress-persistence.e2e.mjs',
   'e2e/static-catalog.e2e.mjs',
   'e2e/github-pages-preview.e2e.mjs',
   'e2e/multi-word-prefix.e2e.mjs',
@@ -32,14 +33,14 @@ const SUITES = [
   'e2e/creature-vertical-bounds.e2e.mjs',
   'e2e/clam-bonus.e2e.mjs',
   'e2e/species-swim-locomotion.e2e.mjs',
-  'e2e/progress-persistence.e2e.mjs',
   'e2e/keyboard-assist-mode.e2e.mjs',
 ];
 
 const cpuCount = os.availableParallelism?.() ?? os.cpus().length;
-// Each SwiftShader WebGL Chromium instance uses ~2 CPU cores; run 1 at a time on
-// 2-vCPU CI VMs to prevent GPU/compositor starvation, and up to 4 on larger hosts.
-const defaultConcurrency = cpuCount <= 2 ? 1 : Math.min(4, Math.floor(cpuCount / 2));
+// Run 1 suite at a time on 2-vCPU VMs to prevent SwiftShader starvation, 3 on
+// 4-vCPU GitHub Actions runners so all 18 suites finish well inside the 12m cap,
+// and up to 4 on larger hosts.
+const defaultConcurrency = cpuCount <= 2 ? 1 : Math.min(4, Math.ceil(cpuCount * 0.75));
 const concurrency = Math.max(
   1,
   Number.parseInt(process.env.E2E_CONCURRENCY ?? String(defaultConcurrency), 10) || defaultConcurrency,
