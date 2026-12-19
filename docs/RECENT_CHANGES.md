@@ -37,6 +37,8 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+619a4eb  2026-12-19  Speed up CI E2E runner scheduling (LJF + 3 workers on 4-vCPU runners)
+4c697b2  2026-12-19  chore(docs): regenerate recent-changes digest [skip ci]
 97c6d33  2026-12-19  Merge pull request #49 from Bennyhwanggggg/cursor/keyboard-assist-mode-a686
 0b6fefc  2026-12-19  Add non-blocking Keyboard Assist Mode with QWERTY & SVG hand guide
 e856d75  2026-12-09  chore(docs): regenerate recent-changes digest [skip ci]
@@ -55,6 +57,4 @@ fde2f94  2026-12-05  feat(ui): add Enter shortcut keycap badge to HUD Pause butt
 3ea022b  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
 ed9c81b  2026-12-05  Merge pull request #44 from Bennyhwanggggg/cursor/local-progress-persistence
 4f86662  2026-12-05  test(e2e): schedule user-journeys first and avoid CI SwiftShader contention timeouts
-4a466ac  2026-12-05  fix(progress): terminate dead runs on Game Over, gate zone-end bonus unlocks & seed BonusGame deterministically
-fc48821  2026-12-05  feat(progress): persist campaign unlocks, stars, best scores & active run locally with Resume
 ```
