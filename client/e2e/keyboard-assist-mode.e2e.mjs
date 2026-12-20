@@ -69,6 +69,10 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
     const dock = document.querySelector('[data-testid="keyboard-assist-dock"]');
     const keyboard = document.querySelector('[data-testid="ka-keyboard"]');
     const handOverlay = document.querySelector('[data-testid="ka-hand-overlay"]');
+    const palmLeft = document.querySelector('[data-testid="palm-left"]');
+    const palmRight = document.querySelector('[data-testid="palm-right"]');
+    const palmLabelLeft = document.querySelector('[data-testid="palm-label-left"]');
+    const palmLabelRight = document.querySelector('[data-testid="palm-label-right"]');
     const bossHp = document.querySelector('[data-testid="boss-hp-hud"]');
     const g = window.__phaserGame;
     return {
@@ -82,6 +86,10 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
       dockBox: dock?.getBoundingClientRect().toJSON() ?? null,
       keyboardBox: keyboard?.getBoundingClientRect().toJSON() ?? null,
       handOverlayBox: handOverlay?.getBoundingClientRect().toJSON() ?? null,
+      palmLeftBox: palmLeft?.getBoundingClientRect().toJSON() ?? null,
+      palmRightBox: palmRight?.getBoundingClientRect().toJSON() ?? null,
+      palmLabelLeftBox: palmLabelLeft?.getBoundingClientRect().toJSON() ?? null,
+      palmLabelRightBox: palmLabelRight?.getBoundingClientRect().toJSON() ?? null,
       handOverlayPointerEvents: handOverlay
         ? getComputedStyle(handOverlay).pointerEvents
         : null,
@@ -95,6 +103,10 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
   assert.ok(metrics.canvasBox && metrics.canvasBox.height > 300, `${label}: canvas must be visible`);
   assert.ok(metrics.hudBox && metrics.hudBox.height > 20, `${label}: HUD must be visible`);
   assert.ok(metrics.keyboardBox && metrics.handOverlayBox, `${label}: keyboard and hand overlay must exist`);
+  assert.ok(
+    metrics.palmLeftBox && metrics.palmRightBox && metrics.palmLabelLeftBox && metrics.palmLabelRightBox,
+    `${label}: palm silhouettes and L/R labels must render`,
+  );
 
   // Hand overlay SVG must sit directly on top of the QWERTY keyboard with pointer-events: none
   assert.equal(
@@ -107,9 +119,25 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
       Math.abs(metrics.handOverlayBox.right - metrics.keyboardBox.right) <= 2 &&
       Math.abs(metrics.handOverlayBox.top - metrics.keyboardBox.top) <= 2 &&
       metrics.handOverlayBox.bottom >= metrics.keyboardBox.bottom - 2 &&
-      metrics.handOverlayBox.bottom <= metrics.dockBox.bottom + 2,
-    `${label} @ ${viewportW}x${viewportH}: hand overlay (${JSON.stringify(metrics.handOverlayBox)}) must directly overlay keyboard (${JSON.stringify(metrics.keyboardBox)}) inside dock`,
+      metrics.handOverlayBox.bottom <= metrics.dockBox.bottom + 0.5 &&
+      metrics.handOverlayBox.bottom <= metrics.innerH + 0.5,
+    `${label} @ ${viewportW}x${viewportH}: hand overlay (${JSON.stringify(metrics.handOverlayBox)}) must directly overlay keyboard (${JSON.stringify(metrics.keyboardBox)}) inside dock & viewport`,
   );
+
+  // Zero bottom clipping on palm strokes & L/R palm labels inside SVG viewBox, dock, and viewport
+  for (const [partName, box] of [
+    ['palm-left', metrics.palmLeftBox],
+    ['palm-right', metrics.palmRightBox],
+    ['palm-label-left', metrics.palmLabelLeftBox],
+    ['palm-label-right', metrics.palmLabelRightBox],
+  ]) {
+    assert.ok(
+      box.bottom <= metrics.handOverlayBox.bottom - 1 &&
+        box.bottom <= metrics.dockBox.bottom - 1 &&
+        box.bottom <= metrics.innerH - 1,
+      `${label} @ ${viewportW}x${viewportH}: ${partName} bottom (${box.bottom.toFixed(1)}) must stay strictly inside overlay (${metrics.handOverlayBox.bottom.toFixed(1)}), dock (${metrics.dockBox.bottom.toFixed(1)}), and viewport (${metrics.innerH})`,
+    );
+  }
 
   // Zero page scrollbars
   assert.ok(
@@ -398,6 +426,7 @@ async function run() {
     await assertFingertipOnKey(page, 'left-pinky', 'z', 'Wrong press Z reach');
     await assertFingertipOnKey(page, 'left-index', 'r', 'Expected R stays targeted during miss');
     assert.equal(await page.getByTestId('ka-key-r').getAttribute('data-key-state'), 'expected');
+    await assertDockedLayoutClean(page, 1280, 720, 'Adventure Downward Reach (Z)');
     await page.keyboard.up('z');
 
     // Correct key press ('r' -> left-index) advances target to 'p' (right-pinky reaches to P)!

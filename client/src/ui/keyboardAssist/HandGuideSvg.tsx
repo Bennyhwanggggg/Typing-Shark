@@ -26,19 +26,19 @@ interface FingerAnchor {
  * row `A S D F` + left Space and `J K L ;` + right Space.
  */
 const LEFT_HAND_ANCHORS: readonly FingerAnchor[] = [
-  { id: 'left-pinky', hand: 'left', knuckleX: 164, knuckleY: 214, baseHalfWidth: 13, tipHalfWidth: 10.5 },
-  { id: 'left-ring', hand: 'left', knuckleX: 218, knuckleY: 204, baseHalfWidth: 14.5, tipHalfWidth: 11.5 },
-  { id: 'left-middle', hand: 'left', knuckleX: 278, knuckleY: 200, baseHalfWidth: 15, tipHalfWidth: 12 },
-  { id: 'left-index', hand: 'left', knuckleX: 336, knuckleY: 206, baseHalfWidth: 15, tipHalfWidth: 12 },
-  { id: 'left-thumb', hand: 'left', knuckleX: 344, knuckleY: 238, baseHalfWidth: 15, tipHalfWidth: 12.5 },
+  { id: 'left-pinky', hand: 'left', knuckleX: 164, knuckleY: 208, baseHalfWidth: 12.5, tipHalfWidth: 10.5 },
+  { id: 'left-ring', hand: 'left', knuckleX: 218, knuckleY: 199, baseHalfWidth: 14, tipHalfWidth: 11.5 },
+  { id: 'left-middle', hand: 'left', knuckleX: 278, knuckleY: 195, baseHalfWidth: 14.5, tipHalfWidth: 12 },
+  { id: 'left-index', hand: 'left', knuckleX: 336, knuckleY: 201, baseHalfWidth: 14.5, tipHalfWidth: 12 },
+  { id: 'left-thumb', hand: 'left', knuckleX: 344, knuckleY: 230, baseHalfWidth: 14, tipHalfWidth: 12 },
 ];
 
 const RIGHT_HAND_ANCHORS: readonly FingerAnchor[] = [
-  { id: 'right-thumb', hand: 'right', knuckleX: 590, knuckleY: 238, baseHalfWidth: 15, tipHalfWidth: 12.5 },
-  { id: 'right-index', hand: 'right', knuckleX: 564, knuckleY: 206, baseHalfWidth: 15, tipHalfWidth: 12 },
-  { id: 'right-middle', hand: 'right', knuckleX: 623, knuckleY: 200, baseHalfWidth: 15, tipHalfWidth: 12 },
-  { id: 'right-ring', hand: 'right', knuckleX: 683, knuckleY: 204, baseHalfWidth: 14.5, tipHalfWidth: 11.5 },
-  { id: 'right-pinky', hand: 'right', knuckleX: 737, knuckleY: 214, baseHalfWidth: 13, tipHalfWidth: 10.5 },
+  { id: 'right-thumb', hand: 'right', knuckleX: 590, knuckleY: 230, baseHalfWidth: 14, tipHalfWidth: 12 },
+  { id: 'right-index', hand: 'right', knuckleX: 564, knuckleY: 201, baseHalfWidth: 14.5, tipHalfWidth: 12 },
+  { id: 'right-middle', hand: 'right', knuckleX: 623, knuckleY: 195, baseHalfWidth: 14.5, tipHalfWidth: 12 },
+  { id: 'right-ring', hand: 'right', knuckleX: 683, knuckleY: 199, baseHalfWidth: 14, tipHalfWidth: 11.5 },
+  { id: 'right-pinky', hand: 'right', knuckleX: 737, knuckleY: 208, baseHalfWidth: 12.5, tipHalfWidth: 10.5 },
 ];
 
 function clamp(val: number, min: number, max: number): number {
@@ -70,14 +70,15 @@ function computePalmShift(
   if (activeCount === 0) return { dx: 0, dy: 0 };
 
   return {
-    dx: clamp((sumDx / activeCount) * 0.2, -24, 24),
-    dy: clamp((sumDy / activeCount) * 0.14, -12, 8),
+    dx: clamp((sumDx / activeCount) * 0.2, -22, 22),
+    dy: clamp((sumDy / activeCount) * 0.12, -10, 4),
   };
 }
 
 /**
  * Builds a smooth tapered anatomical finger capsule from `(kx, ky)` to `(tx, ty)`
- * with a semicircular rounded fingertip centered directly on `(tx, ty)`.
+ * with full semicircular rounded caps at both the fingertip and knuckle base so
+ * active fingers join the palm smoothly without flat edges.
  */
 function buildFingerPath(
   kx: number,
@@ -121,7 +122,7 @@ function buildFingerPath(
     `Q ${mLx.toFixed(1)} ${mLy.toFixed(1)} ${tLx.toFixed(1)} ${tLy.toFixed(1)}`,
     `A ${tipHalfWidth.toFixed(1)} ${tipHalfWidth.toFixed(1)} 0 1 0 ${tRx.toFixed(1)} ${tRy.toFixed(1)}`,
     `Q ${mRx.toFixed(1)} ${mRy.toFixed(1)} ${bRx.toFixed(1)} ${bRy.toFixed(1)}`,
-    `Q ${kx.toFixed(1)} ${(ky + 5).toFixed(1)} ${bLx.toFixed(1)} ${bLy.toFixed(1)}`,
+    `A ${baseHalfWidth.toFixed(1)} ${baseHalfWidth.toFixed(1)} 0 1 0 ${bLx.toFixed(1)} ${bLy.toFixed(1)}`,
     'Z',
   ].join(' ');
 
@@ -242,12 +243,13 @@ export function HandOverlaySvg({ fingerPoses }: HandOverlaySvgProps) {
         className={`ka-overlay-hand ka-overlay-hand--${side}`}
         aria-label={`${side === 'left' ? 'Left' : 'Right'} translucent hand guide`}
       >
-        {/* Translucent ergonomic palm/wrist silhouette resting along the lower edge */}
+        {/* Translucent ergonomic palm/wrist silhouette resting with bottom breathing room inside viewBox */}
         <g
           className="ka-overlay-palm"
           transform={`translate(${shift.dx.toFixed(1)} ${shift.dy.toFixed(1)})`}
         >
           <path
+            data-testid={`palm-${side}`}
             d={palmPath}
             fill="url(#ka-overlay-palm-grad)"
             stroke="rgba(125, 211, 252, 0.52)"
@@ -262,11 +264,12 @@ export function HandOverlaySvg({ fingerPoses }: HandOverlaySvgProps) {
             strokeLinecap="round"
           />
           <text
+            data-testid={`palm-label-${side}`}
             x={labelX}
-            y={257}
+            y={249.5}
             textAnchor="middle"
-            fill="rgba(186, 230, 253, 0.68)"
-            fontSize="12"
+            fill="rgba(224, 242, 254, 0.85)"
+            fontSize="13"
             fontWeight="800"
             fontFamily="Inter, system-ui, sans-serif"
             letterSpacing="0.1em"
@@ -399,15 +402,15 @@ export function HandOverlaySvg({ fingerPoses }: HandOverlaySvgProps) {
     );
   };
 
-  // Sculpted left palm seamlessly meeting A-S-D-F knuckles and left thumb base
+  // Sculpted left palm sitting comfortably inside viewBox (y <= 255 -> >= 13 units of bottom margin)
   const leftPalmPath =
-    'M 148 218 C 154 200, 214 193, 278 193 C 324 193, 354 204, 362 224 C 367 238, 364 256, 350 266 L 176 266 C 156 260, 143 240, 148 218 Z';
-  const leftKnuckleArc = 'M 170 220 Q 252 204 334 214';
+    'M 148 212 C 154 196, 214 189, 278 189 C 324 189, 354 199, 361 218 C 366 232, 362 248, 348 255 L 176 255 C 156 249, 143 232, 148 212 Z';
+  const leftKnuckleArc = 'M 170 213 Q 252 198 334 208';
 
-  // Sculpted right palm seamlessly meeting J-K-L-; knuckles and right thumb base
+  // Sculpted right palm sitting comfortably inside viewBox (y <= 255 -> >= 13 units of bottom margin)
   const rightPalmPath =
-    'M 538 224 C 546 204, 576 193, 623 193 C 687 193, 747 200, 753 218 C 758 240, 745 260, 725 266 L 550 266 C 536 256, 533 238, 538 224 Z';
-  const rightKnuckleArc = 'M 566 214 Q 648 204 730 220';
+    'M 539 218 C 546 199, 576 189, 623 189 C 687 189, 747 196, 753 212 C 758 232, 745 249, 725 255 L 552 255 C 538 248, 534 232, 539 218 Z';
+  const rightKnuckleArc = 'M 566 208 Q 648 198 730 213';
 
   return (
     <svg
