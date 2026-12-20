@@ -24,10 +24,13 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
     window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
   });
 
-  it('renders 5 QWERTY rows, F/J homing markers, and both SVG hands with 10 addressable fingers', () => {
+  it('renders 5 QWERTY rows, F/J homing markers, and a single translucent hand overlay SVG with 10 addressable fingers', () => {
     render(<KeyboardAssistDock />);
 
     expect(screen.getByTestId('keyboard-assist-dock')).toBeInTheDocument();
+    expect(screen.getByTestId('ka-keyboard-stage')).toBeInTheDocument();
+    expect(screen.getByTestId('ka-keyboard')).toBeInTheDocument();
+    expect(screen.getByTestId('ka-hand-overlay')).toBeInTheDocument();
     expect(screen.getByTestId('ka-row-0')).toBeInTheDocument();
     expect(screen.getByTestId('ka-row-1')).toBeInTheDocument();
     expect(screen.getByTestId('ka-row-2')).toBeInTheDocument();
@@ -39,15 +42,17 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
 
     expect(screen.getByTestId('hand-left')).toBeInTheDocument();
     expect(screen.getByTestId('hand-right')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-left-pinky')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-left-index')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-left-thumb')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-right-thumb')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-right-index')).toBeInTheDocument();
-    expect(screen.getByTestId('finger-right-pinky')).toBeInTheDocument();
+    expect(screen.getByTestId('finger-left-pinky')).toHaveAttribute('data-target-key', 'a');
+    expect(screen.getByTestId('finger-left-index')).toHaveAttribute('data-target-key', 'f');
+    expect(screen.getByTestId('finger-left-thumb')).toHaveAttribute('data-target-key', 'space');
+    expect(screen.getByTestId('finger-right-thumb')).toHaveAttribute('data-target-key', 'space');
+    expect(screen.getByTestId('finger-right-index')).toHaveAttribute('data-target-key', 'j');
+    expect(screen.getByTestId('finger-right-pinky')).toHaveAttribute('data-target-key', 'semicolon');
+    expect(screen.getByTestId('fingertip-left-index')).toBeInTheDocument();
+    expect(screen.getByTestId('fingertip-right-index')).toBeInTheDocument();
   });
 
-  it('highlights the next expected key and finger, plus live correct vs wrong physical key presses', () => {
+  it('highlights the next expected key and reaches its assigned finger, plus live correct vs wrong presses', () => {
     useKeyboardAssistStore.getState().setCue({
       targetWord: 'shark',
       typedPrefix: 'sh',
@@ -63,6 +68,7 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
       'data-finger-state',
       'expected',
     );
+    expect(screen.getByTestId('finger-left-pinky')).toHaveAttribute('data-target-key', 'a');
     expect(screen.getByTestId('ka-finger-prompt')).toHaveTextContent('Next: A · Left Pinky');
 
     // Wrong physical key press ('k' -> right-middle)
@@ -80,6 +86,7 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
       'data-finger-state',
       'pressed-wrong',
     );
+    expect(screen.getByTestId('finger-right-middle')).toHaveAttribute('data-target-key', 'k');
     // Expected key 'a' remains clearly highlighted
     expect(screen.getByTestId('ka-key-a')).toHaveAttribute('data-key-state', 'expected');
 
@@ -87,7 +94,7 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
       fireEvent.keyUp(window, { key: 'k', code: 'KeyK' });
     });
 
-    // Correct physical key press ('a' -> left-pinky) advances cue to 'r' (left-index)
+    // Correct physical key press ('a' -> left-pinky) advances cue to 'r' (left-index reaches off home row)
     act(() => {
       fireEvent.keyDown(window, { key: 'a', code: 'KeyA' });
       useKeyboardAssistStore.getState().setFeedback({
@@ -116,6 +123,8 @@ describe('<KeyboardAssistDock /> — QWERTY keys, SVG hand guides, live highligh
       'data-finger-state',
       'expected',
     );
+    expect(screen.getByTestId('finger-left-index')).toHaveAttribute('data-target-key', 'r');
+    expect(screen.getByTestId('finger-left-index')).toHaveAttribute('data-reaching', 'true');
   });
 
   it('toggles cleanly from Dock Hide, HUD button, and PauseOverlay without retaining keyboard focus', async () => {

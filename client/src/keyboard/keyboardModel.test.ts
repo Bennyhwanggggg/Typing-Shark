@@ -3,11 +3,17 @@ import {
   ALL_FINGER_IDS,
   ALL_KEYS,
   FINGER_META,
+  KEYBOARD_LAYOUT_METRICS,
+  KEY_LAYOUT_BY_ID,
   KEY_SPEC_BY_ID,
   QWERTY_ROWS,
+  RESTING_FINGER_KEY,
   deriveKeyboardAssistState,
   getFingerForKey,
+  getFingerRestingPosition,
   getFingersForKey,
+  getKeyCenter,
+  getThumbTargetOnSpace,
   normalizeKeyboardEventToKeyId,
   resolveTargetChar,
   type FingerId,
@@ -280,6 +286,149 @@ describe('deriveKeyboardAssistState — live expected, correct, wrong & modifier
       paused: true,
     });
     expect(pausedState.activePromptText).toContain('Paused');
+  });
+});
+
+describe('keyboardModel — key center geometry & dynamic finger reach poses', () => {
+  it('computes non-overlapping key rectangles within the canonical SVG coordinate space for all 5 rows', () => {
+    expect(Object.keys(KEY_LAYOUT_BY_ID)).toHaveLength(ALL_KEYS.length);
+
+    for (let rowIdx = 0; rowIdx < QWERTY_ROWS.length; rowIdx++) {
+      const row = QWERTY_ROWS[rowIdx];
+      let prevRight = -1;
+      for (const spec of row) {
+        const rect = KEY_LAYOUT_BY_ID[spec.id];
+        expect(rect.row).toBe(rowIdx);
+        expect(rect.width).toBeGreaterThan(0);
+        expect(rect.height).toBeGreaterThan(0);
+        expect(rect.x).toBeGreaterThanOrEqual(0);
+        expect(rect.x + rect.width).toBeLessThanOrEqual(
+          KEYBOARD_LAYOUT_METRICS.width + 0.01,
+        );
+        expect(rect.y).toBeGreaterThanOrEqual(0);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(
+          KEYBOARD_LAYOUT_METRICS.keysHeight + 0.01,
+        );
+        expect(rect.cx).toBeCloseTo(rect.x + rect.width / 2, 5);
+        expect(rect.cy).toBeCloseTo(rect.y + rect.height / 2, 5);
+        if (prevRight >= 0) {
+          expect(rect.x).toBeGreaterThan(prevRight);
+        }
+        prevRight = rect.x + rect.width;
+      }
+    }
+  });
+
+  it('anchors resting fingers to A S D F, J K L ;, and left/right halves of Spacebar', () => {
+    expect(RESTING_FINGER_KEY['left-pinky']).toBe('a');
+    expect(RESTING_FINGER_KEY['left-ring']).toBe('s');
+    expect(RESTING_FINGER_KEY['left-middle']).toBe('d');
+    expect(RESTING_FINGER_KEY['left-index']).toBe('f');
+    expect(RESTING_FINGER_KEY['right-index']).toBe('j');
+    expect(RESTING_FINGER_KEY['right-middle']).toBe('k');
+    expect(RESTING_FINGER_KEY['right-ring']).toBe('l');
+    expect(RESTING_FINGER_KEY['right-pinky']).toBe('semicolon');
+
+    for (const fId of [
+      'left-pinky',
+      'left-ring',
+      'left-middle',
+      'left-index',
+      'right-index',
+      'right-middle',
+      'right-ring',
+      'right-pinky',
+    ] as const) {
+      expect(getFingerRestingPosition(fId)).toEqual(
+        getKeyCenter(RESTING_FINGER_KEY[fId]),
+      );
+    }
+
+    const space = KEY_LAYOUT_BY_ID.space;
+    const leftThumb = getThumbTargetOnSpace('left');
+    const rightThumb = getThumbTargetOnSpace('right');
+    expect(leftThumb.x).toBeGreaterThan(space.x);
+    expect(leftThumb.x).toBeLessThan(space.cx);
+    expect(rightThumb.x).toBeGreaterThan(space.cx);
+    expect(rightThumb.x).toBeLessThan(space.x + space.width);
+    expect(leftThumb.y).toBe(space.cy);
+    expect(rightThumb.y).toBe(space.cy);
+  });
+
+  it('reaches the assigned finger to target, wrong-press, Shift, and Space key centers while keeping idle fingers on home row', () => {
+    // Next key 'r' (left-index) + wrong press 'z' (left-pinky)
+    const active = deriveKeyboardAssistState({
+      cue: {
+        targetWord: 'harpoon',
+        typedPrefix: 'ha',
+        nextKey: 'r',
+        mode: 'locked',
+      },
+      pressedKeys: new Set<KeyId>(['z']),
+      feedback: { keyId: 'z', outcome: 'wrong' },
+    });
+
+    const leftIndex = active.fingerPoses['left-index'];
+    expect(leftIndex.state).toBe('expected');
+    expect(leftIndex.targetKeyId).toBe('r');
+    expect(leftIndex.isReaching).toBe(true);
+    expect(leftIndex.tipX).toBeCloseTo(KEY_LAYOUT_BY_ID.r.cx, 5);
+    expect(leftIndex.tipY).toBeCloseTo(KEY_LAYOUT_BY_ID.r.cy, 5);
+
+    const leftPinky = active.fingerPoses['left-pinky'];
+    expect(leftPinky.state).toBe('pressed-wrong');
+    expect(leftPinky.targetKeyId).toBe('z');
+    expect(leftPinky.isReaching).toBe(true);
+    expect(leftPinky.tipX).toBeCloseTo(KEY_LAYOUT_BY_ID.z.cx, 5);
+    expect(leftPinky.tipY).toBeCloseTo(KEY_LAYOUT_BY_ID.z.cy, 5);
+
+    // Idle fingers remain anchored on home row
+    const rightIndex = active.fingerPoses['right-index'];
+    expect(rightIndex.state).toBe('idle');
+    expect(rightIndex.targetKeyId).toBe('j');
+    expect(rightIndex.isReaching).toBe(false);
+    expect(rightIndex.tipX).toBeCloseTo(KEY_LAYOUT_BY_ID.j.cx, 5);
+    expect(rightIndex.tipY).toBeCloseTo(KEY_LAYOUT_BY_ID.j.cy, 5);
+
+    // Uppercase 'R' -> left-index reaches 'r' AND opposite right-pinky reaches 'shift-right'
+    const upper = deriveKeyboardAssistState({
+      cue: {
+        targetWord: 'Reef',
+        typedPrefix: '',
+        nextKey: 'R',
+        mode: 'suggested',
+      },
+      pressedKeys: new Set(),
+      feedback: null,
+    });
+    expect(upper.fingerPoses['left-index'].targetKeyId).toBe('r');
+    expect(upper.fingerPoses['right-pinky'].targetKeyId).toBe('shift-right');
+    expect(upper.fingerPoses['right-pinky'].isReaching).toBe(true);
+    expect(upper.fingerPoses['right-pinky'].tipX).toBeCloseTo(
+      KEY_LAYOUT_BY_ID['shift-right'].cx,
+      5,
+    );
+    expect(upper.fingerPoses['right-pinky'].tipY).toBeCloseTo(
+      KEY_LAYOUT_BY_ID['shift-right'].cy,
+      5,
+    );
+
+    // Spacebar -> both thumbs stay cleanly on left/right halves of Space
+    const space = deriveKeyboardAssistState({
+      cue: {
+        targetWord: 'SKIP',
+        typedPrefix: '',
+        nextKey: ' ',
+        mode: 'suggested',
+      },
+      pressedKeys: new Set(),
+      feedback: null,
+    });
+    expect(space.fingerPoses['left-thumb'].state).toBe('expected');
+    expect(space.fingerPoses['right-thumb'].state).toBe('expected');
+    expect(space.fingerPoses['left-thumb'].tipX).toBeLessThan(
+      space.fingerPoses['right-thumb'].tipX,
+    );
   });
 });
 

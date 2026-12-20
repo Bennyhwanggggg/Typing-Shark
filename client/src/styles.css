@@ -968,79 +968,35 @@ button:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   width: 100%;
-  max-width: 1320px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 
-.ka-hand {
-  flex: 0 0 148px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-
-.ka-hand__svg {
-  width: 136px;
-  height: 128px;
-  display: block;
-  overflow: visible;
-}
-
-.ka-hand__caption {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: #94a3b8;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(7, 22, 43, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  white-space: nowrap;
-}
-
-.ka-hand__caption.is-active {
-  color: #e0f2fe;
-  border-color: rgba(103, 232, 249, 0.65);
-}
-
-.ka-hand__caption.is-correct {
-  color: #a7f3d0;
-  border-color: rgba(52, 211, 153, 0.8);
-}
-
-.ka-hand__caption.is-wrong {
-  color: #fecdd3;
-  border-color: rgba(251, 113, 133, 0.82);
+.ka-keyboard-stage {
+  position: relative;
+  width: min(100%, 660px);
+  aspect-ratio: 1000 / 268;
+  flex: 0 0 auto;
 }
 
 .ka-keyboard {
-  flex: 1 1 auto;
-  max-width: 760px;
-  min-width: 560px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ka-row {
-  display: flex;
-  gap: 4px;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
 }
 
-.ka-row--4 {
-  justify-content: center;
-  padding: 0 16%;
+.ka-row {
+  position: absolute;
+  left: 0;
+  right: 0;
 }
 
 .ka-key {
-  position: relative;
-  flex-basis: 0;
-  height: 30px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
   border-radius: 6px;
   background: linear-gradient(
     180deg,
@@ -1049,18 +1005,18 @@ button:hover {
   );
   border: 1.5px solid color-mix(in srgb, var(--ka-zone-color) 48%, rgba(148, 163, 184, 0.35));
   box-shadow: 0 2px 0 rgba(2, 8, 18, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #e2f1ff;
+  color: #f0f7ff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.78rem;
   font-weight: 700;
+  text-shadow: 0 1px 2px rgba(2, 8, 18, 0.9);
   transition: transform 60ms ease, background 90ms ease, border-color 90ms ease, box-shadow 90ms ease;
 }
 
 .ka-row--4 .ka-key {
-  height: 25px;
   font-size: 0.72rem;
   letter-spacing: 0.06em;
 }
@@ -1071,28 +1027,30 @@ button:hover {
 
 .ka-key__shift {
   position: absolute;
-  top: 2px;
-  left: 4px;
-  font-size: 0.54rem;
+  top: 1px;
+  left: 3px;
+  font-size: 0.52rem;
   font-weight: 600;
-  color: rgba(186, 230, 253, 0.62);
+  color: rgba(186, 230, 253, 0.65);
   line-height: 1;
 }
 
 .ka-key__label {
+  position: relative;
+  z-index: 1;
   line-height: 1;
   white-space: nowrap;
 }
 
 .ka-key__homing-bar {
   position: absolute;
-  bottom: 3px;
+  bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
   width: 11px;
   height: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.85);
   box-shadow: 0 0 4px rgba(125, 211, 252, 0.7);
 }
 
@@ -1104,6 +1062,7 @@ button:hover {
   );
   border-color: #ffffff;
   color: #041226;
+  text-shadow: none;
   box-shadow:
     0 0 14px var(--ka-zone-glow),
     0 0 0 1.5px rgba(255, 255, 255, 0.85),
@@ -1124,6 +1083,7 @@ button:hover {
   background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
   border-color: #ecfdf5;
   color: #022c22;
+  text-shadow: none;
   box-shadow: 0 0 16px rgba(52, 211, 153, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.55);
   transform: translateY(1px);
   z-index: 3;
@@ -1133,6 +1093,7 @@ button:hover {
   background: linear-gradient(180deg, #fda4af 0%, #f43f5e 100%);
   border-color: #fff1f2;
   color: #3f0716;
+  text-shadow: none;
   box-shadow: 0 0 16px rgba(244, 63, 94, 0.9), inset 0 1px 2px rgba(255, 255, 255, 0.5);
   transform: translateY(1px);
   z-index: 4;
@@ -1142,6 +1103,7 @@ button:hover {
   background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
   border-color: #f0f9ff;
   color: #041226;
+  text-shadow: none;
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
   transform: translateY(1px);
   z-index: 3;
@@ -1153,18 +1115,28 @@ button:hover {
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
 }
 
+.ka-hand-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+
+.ka-overlay-palm {
+  transition: transform 110ms ease-out;
+}
+
 @media (max-width: 1120px) {
-  .ka-hand {
-    flex: 0 0 118px;
+  .ka-keyboard-stage {
+    width: min(100%, 600px);
   }
 
-  .ka-hand__svg {
-    width: 110px;
-    height: 112px;
-  }
-
-  .ka-keyboard {
-    min-width: 480px;
+  .ka-key {
+    font-size: 0.74rem;
   }
 
   .ka-dock__legend {
@@ -1174,35 +1146,19 @@ button:hover {
 
 @media (min-height: 820px) {
   .ka-dock {
-    padding: 7px 16px 9px;
-    gap: 6px;
-  }
-
-  .ka-hand {
-    flex: 0 0 168px;
-  }
-
-  .ka-hand__svg {
-    width: 154px;
-    height: 146px;
-  }
-
-  .ka-keyboard {
-    max-width: 840px;
+    padding: 6px 16px 8px;
     gap: 5px;
   }
 
-  .ka-row {
-    gap: 5px;
+  .ka-keyboard-stage {
+    width: min(100%, 760px);
   }
 
   .ka-key {
-    height: 35px;
-    font-size: 0.85rem;
+    font-size: 0.86rem;
   }
 
   .ka-row--4 .ka-key {
-    height: 29px;
     font-size: 0.78rem;
   }
 }
