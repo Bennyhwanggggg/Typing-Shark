@@ -10,6 +10,7 @@
 One line per `change_log/` entry, newest first. Read the linked
 `change_summary.md` (≤300 words each) for the what/why/testing.
 
+- [`0053-keyboard-hand-overlay`](../change_log/0053-keyboard-hand-overlay/change_summary.md) — 0053 — Overlaid Translucent Hands on Keyboard Assist Mode
 - [`0052-keyboard-assist-mode`](../change_log/0052-keyboard-assist-mode/change_summary.md) — 0052 — Keyboard Assist Mode
 - [`0051-complete-tech-stack-documentation`](../change_log/0051-complete-tech-stack-documentation/) — _(no change_summary.md)_
 - [`0050-dive-transition-e2e-stability`](../change_log/0050-dive-transition-e2e-stability/) — _(no change_summary.md)_
@@ -29,7 +30,6 @@ One line per `change_log/` entry, newest first. Read the linked
 - [`0039-github-pages-automatic-cicd`](../change_log/0039-github-pages-automatic-cicd/change_summary.md) — 0039 — Automatic GitHub Actions CI & GitHub Pages CD Pipeline
 - [`0038-visual-scale-and-legibility`](../change_log/0038-visual-scale-and-legibility/change_summary.md) — 0038 — Visual Scale & Legibility Upgrade (`TSG-9`)
 - [`0036-wave-director-and-star-mastery`](../change_log/0036-wave-director-and-star-mastery/change_summary.md) — 0036 — 6-Zone WaveDirector, Zero-Softlock Wave-Clear Rule & 1–3 Star Mastery
-- [`0036-natural-diver-swim-animation`](../change_log/0036-natural-diver-swim-animation/change_summary.md) — 0036 — Anatomically Connected ~1.4x Scuba Diver & Natural Swimming Animation
 
 ## Git commits (last 20)
 
@@ -37,6 +37,12 @@ Raw commit stream, newest first. Descriptive commits are the agent's
 session-to-session memory — read these to see what the previous session did.
 
 ```
+9b5602c  2026-12-21  Merge pull request #50 from Bennyhwanggggg/cursor/keyboard-hand-overlay-a686
+17f88cd  2026-12-21  ci(pages): align E2E step timeout to 18m with 2-worker runner concurrency
+8ee5bcd  2026-12-20  ci(e2e): allocate 2 vCPUs per SwiftShader worker to prevent CI click-timeout flakes
+c6efb69  2026-12-20  fix(keyboard-assist): prevent bottom palm clipping and round reaching finger knuckle base
+01622db  2026-12-20  Overlay translucent animated hands directly onto Keyboard Assist QWERTY keyboard
+46264c6  2026-12-19  chore(docs): regenerate recent-changes digest [skip ci]
 619a4eb  2026-12-19  Speed up CI E2E runner scheduling (LJF + 3 workers on 4-vCPU runners)
 4c697b2  2026-12-19  chore(docs): regenerate recent-changes digest [skip ci]
 97c6d33  2026-12-19  Merge pull request #49 from Bennyhwanggggg/cursor/keyboard-assist-mode-a686
@@ -51,10 +57,4 @@ be31bd1  2026-12-05  Merge pull request #46 from Bennyhwanggggg/cursor/stricter-
 b9d21f0  2026-12-05  perf(e2e): use Phaser headlessStep on intermediate ticks in leveling-waves E2E
 ae1fedb  2026-12-05  feat(mastery): tighten dual accuracy and clear-time 1-3 star rating formula
 230ed95  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
-ec9d0dd  2026-12-05  Merge pull request #43 from Bennyhwanggggg/cursor/pause-button-shortcut-indicator
-b9f8ad5  2026-12-05  fix(ui,e2e): resolve B1 CI E2E races, B2 PauseButton focus forwarding & B3 1024px Boss HUD layout
-fde2f94  2026-12-05  feat(ui): add Enter shortcut keycap badge to HUD Pause button and overlay
-3ea022b  2026-12-05  chore(docs): regenerate recent-changes digest [skip ci]
-ed9c81b  2026-12-05  Merge pull request #44 from Bennyhwanggggg/cursor/local-progress-persistence
-4f86662  2026-12-05  test(e2e): schedule user-journeys first and avoid CI SwiftShader contention timeouts
 ```
