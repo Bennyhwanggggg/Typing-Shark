@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   FINGER_META,
+  KEYBOARD_LAYOUT_METRICS,
+  KEY_LAYOUT_BY_ID,
   KEY_SPEC_BY_ID,
   QWERTY_ROWS,
   deriveKeyboardAssistState,
@@ -11,7 +13,7 @@ import {
 import { useKeyboardAssistStore } from '../../state/keyboardAssistStore';
 import { useMatchStore } from '../../state/matchStore';
 import { useSettingsStore } from '../../state/settingsStore';
-import { HandGuideSvg } from './HandGuideSvg';
+import { HandOverlaySvg } from './HandGuideSvg';
 
 const FEEDBACK_FLASH_MS = 280;
 
@@ -199,66 +201,79 @@ export function KeyboardAssistDock() {
       </div>
 
       <div className="ka-dock__body">
-        <HandGuideSvg side="left" fingerStates={derived.fingerStates} />
+        <div className="ka-keyboard-stage" data-testid="ka-keyboard-stage">
+          <div
+            className="ka-keyboard"
+            data-testid="ka-keyboard"
+            aria-label="On-screen QWERTY keyboard"
+            style={{
+              height: `${(KEYBOARD_LAYOUT_METRICS.keysHeight / KEYBOARD_LAYOUT_METRICS.overlayHeight) * 100}%`,
+            }}
+          >
+            {QWERTY_ROWS.map((row, rowIdx) => {
+              const firstRect = KEY_LAYOUT_BY_ID[row[0].id];
+              return (
+                <div
+                  key={rowIdx}
+                  className={`ka-row ka-row--${rowIdx}`}
+                  data-testid={`ka-row-${rowIdx}`}
+                  style={{
+                    top: `${(firstRect.y / KEYBOARD_LAYOUT_METRICS.keysHeight) * 100}%`,
+                    height: `${(firstRect.height / KEYBOARD_LAYOUT_METRICS.keysHeight) * 100}%`,
+                  }}
+                >
+                  {row.map((spec) => {
+                    const rect = KEY_LAYOUT_BY_ID[spec.id];
+                    const state = derived.keyStates[spec.id];
+                    const fingerMeta = FINGER_META[spec.finger];
+                    const isSpaceZapperReady =
+                      spec.id === 'space' && zapperReady && !paused;
 
-        <div
-          className="ka-keyboard"
-          data-testid="ka-keyboard"
-          aria-label="On-screen QWERTY keyboard"
-        >
-          {QWERTY_ROWS.map((row, rowIdx) => (
-            <div
-              key={rowIdx}
-              className={`ka-row ka-row--${rowIdx}`}
-              data-testid={`ka-row-${rowIdx}`}
-            >
-              {row.map((spec) => {
-                const state = derived.keyStates[spec.id];
-                const fingerMeta = FINGER_META[spec.finger];
-                const isSpaceZapperReady = spec.id === 'space' && zapperReady && !paused;
+                    return (
+                      <div
+                        key={spec.id}
+                        data-testid={`ka-key-${spec.id}`}
+                        data-key-id={spec.id}
+                        data-key-state={state}
+                        data-finger={spec.finger}
+                        className={`ka-key ka-key--${state}${spec.homeRow ? ' is-home-row' : ''}${
+                          spec.homeMarker ? ' is-home-marker' : ''
+                        }${isSpaceZapperReady ? ' is-zapper-ready' : ''}`}
+                        style={
+                          {
+                            left: `${(rect.x / KEYBOARD_LAYOUT_METRICS.width) * 100}%`,
+                            width: `${(rect.width / KEYBOARD_LAYOUT_METRICS.width) * 100}%`,
+                            '--ka-zone-color': fingerMeta.color,
+                            '--ka-zone-glow': fingerMeta.glow,
+                          } as React.CSSProperties
+                        }
+                        title={`${KEY_SPEC_BY_ID[spec.id].label} — ${
+                          spec.id === 'space' ? 'Thumbs' : fingerMeta.label
+                        }`}
+                      >
+                        {spec.shiftLabel && (
+                          <span className="ka-key__shift">{spec.shiftLabel}</span>
+                        )}
+                        <span className="ka-key__label">
+                          {isSpaceZapperReady ? '⚡ SPACE (LASER)' : spec.label}
+                        </span>
+                        {spec.homeMarker && (
+                          <span
+                            className="ka-key__homing-bar"
+                            data-testid={`ka-home-marker-${spec.id}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
 
-                return (
-                  <div
-                    key={spec.id}
-                    data-testid={`ka-key-${spec.id}`}
-                    data-key-id={spec.id}
-                    data-key-state={state}
-                    data-finger={spec.finger}
-                    className={`ka-key ka-key--${state}${spec.homeRow ? ' is-home-row' : ''}${
-                      spec.homeMarker ? ' is-home-marker' : ''
-                    }${isSpaceZapperReady ? ' is-zapper-ready' : ''}`}
-                    style={
-                      {
-                        flexGrow: spec.widthUnits,
-                        '--ka-zone-color': fingerMeta.color,
-                        '--ka-zone-glow': fingerMeta.glow,
-                      } as React.CSSProperties
-                    }
-                    title={`${KEY_SPEC_BY_ID[spec.id].label} — ${
-                      spec.id === 'space' ? 'Thumbs' : fingerMeta.label
-                    }`}
-                  >
-                    {spec.shiftLabel && (
-                      <span className="ka-key__shift">{spec.shiftLabel}</span>
-                    )}
-                    <span className="ka-key__label">
-                      {isSpaceZapperReady ? '⚡ SPACE (LASER)' : spec.label}
-                    </span>
-                    {spec.homeMarker && (
-                      <span
-                        className="ka-key__homing-bar"
-                        data-testid={`ka-home-marker-${spec.id}`}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+          <HandOverlaySvg fingerPoses={derived.fingerPoses} />
         </div>
-
-        <HandGuideSvg side="right" fingerStates={derived.fingerStates} />
       </div>
     </aside>
   );

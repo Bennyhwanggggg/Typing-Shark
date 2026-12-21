@@ -67,6 +67,12 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
     const canvas = document.querySelector('canvas');
     const viewport = document.querySelector('[data-testid="gameplay-viewport"]');
     const dock = document.querySelector('[data-testid="keyboard-assist-dock"]');
+    const keyboard = document.querySelector('[data-testid="ka-keyboard"]');
+    const handOverlay = document.querySelector('[data-testid="ka-hand-overlay"]');
+    const palmLeft = document.querySelector('[data-testid="palm-left"]');
+    const palmRight = document.querySelector('[data-testid="palm-right"]');
+    const palmLabelLeft = document.querySelector('[data-testid="palm-label-left"]');
+    const palmLabelRight = document.querySelector('[data-testid="palm-label-right"]');
     const bossHp = document.querySelector('[data-testid="boss-hp-hud"]');
     const g = window.__phaserGame;
     return {
@@ -78,6 +84,15 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
       canvasBox: canvas?.getBoundingClientRect().toJSON() ?? null,
       viewportBox: viewport?.getBoundingClientRect().toJSON() ?? null,
       dockBox: dock?.getBoundingClientRect().toJSON() ?? null,
+      keyboardBox: keyboard?.getBoundingClientRect().toJSON() ?? null,
+      handOverlayBox: handOverlay?.getBoundingClientRect().toJSON() ?? null,
+      palmLeftBox: palmLeft?.getBoundingClientRect().toJSON() ?? null,
+      palmRightBox: palmRight?.getBoundingClientRect().toJSON() ?? null,
+      palmLabelLeftBox: palmLabelLeft?.getBoundingClientRect().toJSON() ?? null,
+      palmLabelRightBox: palmLabelRight?.getBoundingClientRect().toJSON() ?? null,
+      handOverlayPointerEvents: handOverlay
+        ? getComputedStyle(handOverlay).pointerEvents
+        : null,
       bossHpBox: bossHp?.getBoundingClientRect().toJSON() ?? null,
       phaserScaleW: g?.scale?.width ?? 0,
       phaserScaleH: g?.scale?.height ?? 0,
@@ -87,6 +102,42 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
   assert.ok(metrics.dockBox && metrics.dockBox.height > 120, `${label}: dock must be visible`);
   assert.ok(metrics.canvasBox && metrics.canvasBox.height > 300, `${label}: canvas must be visible`);
   assert.ok(metrics.hudBox && metrics.hudBox.height > 20, `${label}: HUD must be visible`);
+  assert.ok(metrics.keyboardBox && metrics.handOverlayBox, `${label}: keyboard and hand overlay must exist`);
+  assert.ok(
+    metrics.palmLeftBox && metrics.palmRightBox && metrics.palmLabelLeftBox && metrics.palmLabelRightBox,
+    `${label}: palm silhouettes and L/R labels must render`,
+  );
+
+  // Hand overlay SVG must sit directly on top of the QWERTY keyboard with pointer-events: none
+  assert.equal(
+    metrics.handOverlayPointerEvents,
+    'none',
+    `${label}: hand overlay SVG must have pointer-events: none`,
+  );
+  assert.ok(
+    Math.abs(metrics.handOverlayBox.left - metrics.keyboardBox.left) <= 2 &&
+      Math.abs(metrics.handOverlayBox.right - metrics.keyboardBox.right) <= 2 &&
+      Math.abs(metrics.handOverlayBox.top - metrics.keyboardBox.top) <= 2 &&
+      metrics.handOverlayBox.bottom >= metrics.keyboardBox.bottom - 2 &&
+      metrics.handOverlayBox.bottom <= metrics.dockBox.bottom + 0.5 &&
+      metrics.handOverlayBox.bottom <= metrics.innerH + 0.5,
+    `${label} @ ${viewportW}x${viewportH}: hand overlay (${JSON.stringify(metrics.handOverlayBox)}) must directly overlay keyboard (${JSON.stringify(metrics.keyboardBox)}) inside dock & viewport`,
+  );
+
+  // Zero bottom clipping on palm strokes & L/R palm labels inside SVG viewBox, dock, and viewport
+  for (const [partName, box] of [
+    ['palm-left', metrics.palmLeftBox],
+    ['palm-right', metrics.palmRightBox],
+    ['palm-label-left', metrics.palmLabelLeftBox],
+    ['palm-label-right', metrics.palmLabelRightBox],
+  ]) {
+    assert.ok(
+      box.bottom <= metrics.handOverlayBox.bottom - 1 &&
+        box.bottom <= metrics.dockBox.bottom - 1 &&
+        box.bottom <= metrics.innerH - 1,
+      `${label} @ ${viewportW}x${viewportH}: ${partName} bottom (${box.bottom.toFixed(1)}) must stay strictly inside overlay (${metrics.handOverlayBox.bottom.toFixed(1)}), dock (${metrics.dockBox.bottom.toFixed(1)}), and viewport (${metrics.innerH})`,
+    );
+  }
 
   // Zero page scrollbars
   assert.ok(
@@ -143,6 +194,34 @@ async function assertDockedLayoutClean(page, viewportW, viewportH, label) {
   }
 
   return metrics;
+}
+
+async function assertFingertipOnKey(page, fingerId, keyId, label) {
+  const pos = await page.evaluate(
+    ({ fId, kId }) => {
+      const tip = document.querySelector(`[data-testid="fingertip-${fId}"]`);
+      const key = document.querySelector(`[data-testid="ka-key-${kId}"]`);
+      const finger = document.querySelector(`[data-testid="finger-${fId}"]`);
+      if (!tip || !key || !finger) return null;
+      const tr = tip.getBoundingClientRect();
+      const kr = key.getBoundingClientRect();
+      return {
+        targetKeyAttr: finger.getAttribute('data-target-key'),
+        tipCx: tr.left + tr.width / 2,
+        tipCy: tr.top + tr.height / 2,
+        keyCx: kr.left + kr.width / 2,
+        keyCy: kr.top + kr.height / 2,
+      };
+    },
+    { fId: fingerId, kId: keyId },
+  );
+  assert.ok(pos, `${label}: missing fingertip-${fingerId} or ka-key-${keyId}`);
+  assert.equal(pos.targetKeyAttr, keyId, `${label}: finger ${fingerId} should target key ${keyId}`);
+  const dist = Math.hypot(pos.tipCx - pos.keyCx, pos.tipCy - pos.keyCy);
+  assert.ok(
+    dist <= 5,
+    `${label}: fingertip-${fingerId} (${pos.tipCx.toFixed(1)}, ${pos.tipCy.toFixed(1)}) must land directly on ka-key-${keyId} (${pos.keyCx.toFixed(1)}, ${pos.keyCy.toFixed(1)}), dist=${dist.toFixed(2)}px`,
+  );
 }
 
 async function run() {
@@ -230,6 +309,7 @@ async function run() {
     });
 
     await assertDockedLayoutClean(page, 1440, 900, 'Adventure');
+    await assertDockedLayoutClean(page, 1024, 768, 'Adventure');
     const advMetrics1280 = await assertDockedLayoutClean(page, 1280, 720, 'Adventure');
 
     // Verify every active creature & WordPill is strictly inside the resized canvas above the dock
@@ -304,14 +384,16 @@ async function run() {
     });
     await stepPhaserFrames(page, 6, 16);
 
-    // Closest enemy is "harpoon" -> 'h' (right-index) must be expected
+    // Closest enemy is "harpoon" -> 'h' (right-index) must be expected and fingertip lands on 'h'
     assert.equal(await page.getByTestId('ka-key-h').getAttribute('data-key-state'), 'expected');
     assert.equal(
       await page.getByTestId('finger-right-index').getAttribute('data-finger-state'),
       'expected',
     );
+    await assertFingertipOnKey(page, 'right-index', 'h', 'Initial cue H');
+    await assertFingertipOnKey(page, 'left-index', 'f', 'Resting Left Index on F');
 
-    // Type 'h' -> 'a' -> locks onto "harpoon", next expected key becomes 'r' (left-index)!
+    // Type 'h' -> 'a' -> locks onto "harpoon", next expected key becomes 'r' (left-index reaches to R)!
     await page.keyboard.press('h');
     await page.keyboard.press('a');
     await stepPhaserFrames(page, 3, 16);
@@ -321,28 +403,33 @@ async function run() {
       await page.getByTestId('finger-left-index').getAttribute('data-finger-state'),
       'expected',
     );
+    await assertFingertipOnKey(page, 'left-index', 'r', 'Locked target R reach');
+    await assertFingertipOnKey(page, 'right-index', 'j', 'Resting Right Index returns to J');
     assert.ok(
       (await page.getByTestId('ka-target-word').innerText()).toLowerCase().includes('harpoon'),
     );
     assert.ok((await page.getByTestId('ka-finger-prompt').innerText()).includes('Next: R'));
 
-    // Capture clean visual evidence screenshot right here (mid-word locked, active sharks, R + Left Index highlighted!)
+    // Capture clean visual evidence screenshot right here (mid-word locked, active sharks, R + Left Index reaching onto R!)
     if (screenshotOut) {
       await page.waitForTimeout(420); // Let 'a' flash + CSS fade settle so 'r' expected glow is crystal clear
       await page.screenshot({ path: screenshotOut });
     }
 
-    // Wrong key press ('z' -> left-pinky) must show pressed-wrong while 'r' stays expected!
+    // Wrong key press ('z' -> left-pinky) must reach to 'z' as pressed-wrong while 'r' stays expected!
     await page.keyboard.down('z');
     assert.equal(await page.getByTestId('ka-key-z').getAttribute('data-key-state'), 'pressed-wrong');
     assert.equal(
       await page.getByTestId('finger-left-pinky').getAttribute('data-finger-state'),
       'pressed-wrong',
     );
+    await assertFingertipOnKey(page, 'left-pinky', 'z', 'Wrong press Z reach');
+    await assertFingertipOnKey(page, 'left-index', 'r', 'Expected R stays targeted during miss');
     assert.equal(await page.getByTestId('ka-key-r').getAttribute('data-key-state'), 'expected');
+    await assertDockedLayoutClean(page, 1280, 720, 'Adventure Downward Reach (Z)');
     await page.keyboard.up('z');
 
-    // Correct key press ('r' -> left-index) advances target to 'p' (right-pinky) and flashes 'r' pressed-correct!
+    // Correct key press ('r' -> left-index) advances target to 'p' (right-pinky reaches to P)!
     await page.keyboard.down('r');
     assert.equal(await page.getByTestId('ka-key-r').getAttribute('data-key-state'), 'pressed-correct');
     assert.equal(
@@ -354,6 +441,7 @@ async function run() {
       await page.getByTestId('finger-right-pinky').getAttribute('data-finger-state'),
       'expected',
     );
+    await assertFingertipOnKey(page, 'right-pinky', 'p', 'Next target P reach');
     await page.keyboard.up('r');
 
     // ── 3. Toggle OFF & ON Mid-Game and During Pause Without Resetting Run ───
@@ -406,15 +494,19 @@ async function run() {
     );
     await page.keyboard.press('Space');
     await stepPhaserFrames(page, 25, 30);
+    await assertDockedLayoutClean(page, 1024, 768, 'Boss Battle');
+    await assertDockedLayoutClean(page, 1440, 900, 'Boss Battle');
     await assertDockedLayoutClean(page, 1280, 720, 'Boss Battle');
 
-    // Clam & Pearl Bonus Stage at 1280x720 with Keyboard Assist enabled
+    // Clam & Pearl Bonus Stage at 1024x768, 1440x900 & 1280x720 with Keyboard Assist enabled
     await page.goto(`${baseUrl}/?bonusZone=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => Boolean(window.__phaserGame?.scene?.isActive('BonusScene')),
       { timeout: 25000 },
     );
     await stepPhaserFrames(page, 6, 20);
+    await assertDockedLayoutClean(page, 1024, 768, 'Clam Bonus');
+    await assertDockedLayoutClean(page, 1440, 900, 'Clam Bonus');
     const bonusMetrics = await assertDockedLayoutClean(page, 1280, 720, 'Clam Bonus');
 
     // Verify all 24 clam shells & pills fit cleanly inside the resized bonus canvas above the dock
@@ -443,7 +535,7 @@ async function run() {
 
     await context.close();
     console.log(
-      'PASS e2e/keyboard-assist-mode.e2e.mjs — default OFF, reload persistence, zero-overlap docked layout (1280x720 & 1440x900 across Adventure/Boss/Clam Bonus), live key/finger highlights (expected/correct/wrong), and non-resetting mid-game & pause toggles verified',
+      'PASS e2e/keyboard-assist-mode.e2e.mjs — default OFF, reload persistence, translucent hand overlay aligned on keyboard (pointer-events: none), dynamic fingertip-to-key reach, zero-overlap docked layout (1024x768, 1280x720 & 1440x900 across Adventure/Boss/Clam Bonus), and non-resetting mid-game & pause toggles verified',
     );
   } finally {
     await browser.close();

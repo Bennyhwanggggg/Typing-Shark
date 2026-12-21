@@ -300,6 +300,152 @@ export const KEY_SPEC_BY_ID: Readonly<Record<KeyId, KeySpec>> = Object.freeze(
   ),
 );
 
+/**
+ * Shared canonical coordinate space for both the DOM QWERTY key layout and the
+ * translucent SVG hand overlay. Using a single source of truth guarantees exact
+ * fingertip-to-key alignment across every desktop viewport width.
+ */
+export const KEYBOARD_LAYOUT_METRICS = Object.freeze({
+  width: 1000,
+  keysHeight: 240,
+  /** Includes a subtle 28-unit ergonomic palm/wrist apron beneath Spacebar. */
+  overlayHeight: 268,
+  keyGapX: 5,
+  rowGapY: 6,
+  rowHeight: 44,
+  spaceRowHeight: 40,
+  spaceStartX: 240,
+  spaceWidth: 520,
+});
+
+export interface KeyLayoutRect {
+  readonly id: KeyId;
+  readonly row: 0 | 1 | 2 | 3 | 4;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly cx: number;
+  readonly cy: number;
+}
+
+export interface Point2D {
+  readonly x: number;
+  readonly y: number;
+}
+
+function buildKeyLayoutMap(): Readonly<Record<KeyId, KeyLayoutRect>> {
+  const {
+    width: totalW,
+    keyGapX,
+    rowGapY,
+    rowHeight,
+    spaceRowHeight,
+    spaceStartX,
+    spaceWidth,
+  } = KEYBOARD_LAYOUT_METRICS;
+
+  const rects = {} as Record<KeyId, KeyLayoutRect>;
+
+  for (let rowIdx = 0; rowIdx < QWERTY_ROWS.length; rowIdx++) {
+    const row = QWERTY_ROWS[rowIdx];
+    const y = rowIdx * (rowHeight + rowGapY);
+    const height = rowIdx === 4 ? spaceRowHeight : rowHeight;
+
+    if (rowIdx === 4) {
+      const spaceSpec = row[0];
+      rects[spaceSpec.id] = Object.freeze({
+        id: spaceSpec.id,
+        row: 4,
+        x: spaceStartX,
+        y,
+        width: spaceWidth,
+        height,
+        cx: spaceStartX + spaceWidth / 2,
+        cy: y + height / 2,
+      });
+      continue;
+    }
+
+    const totalUnits = row.reduce((sum, spec) => sum + spec.widthUnits, 0);
+    const totalGapX = (row.length - 1) * keyGapX;
+    const usableW = totalW - totalGapX;
+    let cursorX = 0;
+
+    for (const spec of row) {
+      const keyW = (spec.widthUnits / totalUnits) * usableW;
+      rects[spec.id] = Object.freeze({
+        id: spec.id,
+        row: spec.row,
+        x: cursorX,
+        y,
+        width: keyW,
+        height,
+        cx: cursorX + keyW / 2,
+        cy: y + height / 2,
+      });
+      cursorX += keyW + keyGapX;
+    }
+  }
+
+  return Object.freeze(rects);
+}
+
+export const KEY_LAYOUT_BY_ID: Readonly<Record<KeyId, KeyLayoutRect>> =
+  buildKeyLayoutMap();
+
+/** Canonical touch-typing resting key for each of the 10 fingers. */
+export const RESTING_FINGER_KEY: Readonly<Record<FingerId, KeyId>> =
+  Object.freeze({
+    'left-pinky': 'a',
+    'left-ring': 's',
+    'left-middle': 'd',
+    'left-index': 'f',
+    'left-thumb': 'space',
+    'right-thumb': 'space',
+    'right-index': 'j',
+    'right-middle': 'k',
+    'right-ring': 'l',
+    'right-pinky': 'semicolon',
+  });
+
+/** Returns the exact key center in `KEYBOARD_LAYOUT_METRICS` space. */
+export function getKeyCenter(keyId: KeyId): Point2D {
+  const rect = KEY_LAYOUT_BY_ID[keyId];
+  return { x: rect.cx, y: rect.cy };
+}
+
+/**
+ * Returns the left-half or right-half resting/press target on the Spacebar so
+ * both thumbs sit naturally inward from their palms without overlapping.
+ */
+export function getThumbTargetOnSpace(hand: HandSide): Point2D {
+  const space = KEY_LAYOUT_BY_ID.space;
+  return {
+    x: hand === 'left' ? space.cx - space.width * 0.175 : space.cx + space.width * 0.065,
+    y: space.cy,
+  };
+}
+
+/** Returns the canonical resting fingertip coordinate for any finger. */
+export function getFingerRestingPosition(fingerId: FingerId): Point2D {
+  if (fingerId === 'left-thumb') return getThumbTargetOnSpace('left');
+  if (fingerId === 'right-thumb') return getThumbTargetOnSpace('right');
+  return getKeyCenter(RESTING_FINGER_KEY[fingerId]);
+}
+
+/** Returns the fingertip target coordinate when a specific finger targets `keyId`. */
+export function getFingerTargetPosition(
+  fingerId: FingerId,
+  keyId: KeyId,
+): Point2D {
+  if (keyId === 'space') {
+    if (fingerId === 'left-thumb') return getThumbTargetOnSpace('left');
+    if (fingerId === 'right-thumb') return getThumbTargetOnSpace('right');
+  }
+  return getKeyCenter(keyId);
+}
+
 const CODE_TO_KEY_ID: Readonly<Record<string, KeyId>> = Object.freeze({
   Backquote: 'backquote',
   Digit1: '1',
@@ -554,6 +700,17 @@ export interface DeriveAssistStateInput {
   readonly paused?: boolean;
 }
 
+export interface FingerPose {
+  readonly fingerId: FingerId;
+  readonly state: FingerVisualState;
+  readonly targetKeyId: KeyId;
+  readonly isReaching: boolean;
+  readonly restX: number;
+  readonly restY: number;
+  readonly tipX: number;
+  readonly tipY: number;
+}
+
 export interface DerivedKeyboardAssistState {
   readonly expectedKeyId: KeyId | null;
   readonly expectedShiftKeyId: KeyId | null;
@@ -561,6 +718,7 @@ export interface DerivedKeyboardAssistState {
   readonly expectedShiftFinger: FingerId | null;
   readonly keyStates: Readonly<Record<KeyId, KeyVisualState>>;
   readonly fingerStates: Readonly<Record<FingerId, FingerVisualState>>;
+  readonly fingerPoses: Readonly<Record<FingerId, FingerPose>>;
   readonly activePromptText: string;
   readonly feedbackTone: 'idle' | 'correct' | 'wrong' | 'action';
 }
@@ -583,9 +741,9 @@ function upgradeState(
 }
 
 /**
- * Pure state machine deriving every keycap's visual state and every finger's
- * visual state from the live scene cue, currently held physical keys, and the
- * most recent keystroke outcome.
+ * Pure state machine deriving every keycap's visual state, every finger's
+ * visual state, and every finger's exact overlaid reach pose from the live
+ * scene cue, currently held physical keys, and the most recent keystroke outcome.
  */
 export function deriveKeyboardAssistState(
   input: DeriveAssistStateInput,
@@ -596,9 +754,23 @@ export function deriveKeyboardAssistState(
   }
 
   const fingerStates = {} as Record<FingerId, FingerVisualState>;
+  const fingerTargetKeys = {} as Record<FingerId, KeyId>;
   for (const fId of ALL_FINGER_IDS) {
     fingerStates[fId] = 'idle';
+    fingerTargetKeys[fId] = RESTING_FINGER_KEY[fId];
   }
+
+  const applyFingerCandidate = (
+    fId: FingerId,
+    keyId: KeyId,
+    candidate: FingerVisualState,
+  ) => {
+    const current = fingerStates[fId];
+    if (STATE_PRIORITY[candidate] > STATE_PRIORITY[current]) {
+      fingerStates[fId] = candidate;
+      fingerTargetKeys[fId] = keyId;
+    }
+  };
 
   const resolvedExpected = resolveTargetChar(input.cue.nextKey);
   const expectedKeyId = resolvedExpected?.keyId ?? null;
@@ -609,7 +781,7 @@ export function deriveKeyboardAssistState(
   if (expectedKeyId) {
     keyStates[expectedKeyId] = 'expected';
     for (const fId of getFingersForKey(expectedKeyId)) {
-      fingerStates[fId] = upgradeState(fingerStates[fId], 'expected');
+      applyFingerCandidate(fId, expectedKeyId, 'expected');
     }
   }
   if (expectedShiftKeyId && expectedShiftFinger) {
@@ -617,16 +789,13 @@ export function deriveKeyboardAssistState(
       keyStates[expectedShiftKeyId],
       'expected',
     );
-    fingerStates[expectedShiftFinger] = upgradeState(
-      fingerStates[expectedShiftFinger],
-      'expected',
-    );
+    applyFingerCandidate(expectedShiftFinger, expectedShiftKeyId, 'expected');
   }
 
   const applyKeyOutcome = (keyId: KeyId, visual: KeyVisualState) => {
     keyStates[keyId] = upgradeState(keyStates[keyId], visual);
     for (const fId of getFingersForKey(keyId)) {
-      fingerStates[fId] = upgradeState(fingerStates[fId], visual);
+      applyFingerCandidate(fId, keyId, visual);
     }
   };
 
@@ -665,6 +834,24 @@ export function deriveKeyboardAssistState(
     applyKeyOutcome(pressedId, visual);
   }
 
+  const fingerPoses = {} as Record<FingerId, FingerPose>;
+  for (const fId of ALL_FINGER_IDS) {
+    const restKey = RESTING_FINGER_KEY[fId];
+    const targetKeyId = fingerTargetKeys[fId];
+    const rest = getFingerRestingPosition(fId);
+    const tip = getFingerTargetPosition(fId, targetKeyId);
+    fingerPoses[fId] = {
+      fingerId: fId,
+      state: fingerStates[fId],
+      targetKeyId,
+      isReaching: targetKeyId !== restKey,
+      restX: rest.x,
+      restY: rest.y,
+      tipX: tip.x,
+      tipY: tip.y,
+    };
+  }
+
   let activePromptText = 'Place fingers on A S D F  ·  J K L ;';
   if (input.paused) {
     activePromptText = 'Paused — press Enter to resume';
@@ -695,6 +882,7 @@ export function deriveKeyboardAssistState(
     expectedShiftFinger,
     keyStates,
     fingerStates,
+    fingerPoses,
     activePromptText,
     feedbackTone,
   };

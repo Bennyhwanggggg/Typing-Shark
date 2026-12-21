@@ -37,10 +37,10 @@ const SUITES = [
 ];
 
 const cpuCount = os.availableParallelism?.() ?? os.cpus().length;
-// Run 1 suite at a time on 2-vCPU VMs to prevent SwiftShader starvation, 3 on
-// 4-vCPU GitHub Actions runners so all 18 suites finish well inside the 12m cap,
-// and up to 4 on larger hosts.
-const defaultConcurrency = cpuCount <= 2 ? 1 : Math.min(4, Math.ceil(cpuCount * 0.75));
+// Allocate ~2 vCPUs per headless Chromium SwiftShader + Vite worker so software
+// WebGL rasterization never starves Playwright click/actionability timers:
+// 1 on 2-vCPU VMs, 2 on 4-vCPU GitHub Actions runners, up to 4 on 8+ vCPU hosts.
+const defaultConcurrency = Math.max(1, Math.min(4, Math.floor(cpuCount / 2)));
 const concurrency = Math.max(
   1,
   Number.parseInt(process.env.E2E_CONCURRENCY ?? String(defaultConcurrency), 10) || defaultConcurrency,
