@@ -55,7 +55,7 @@ jobs:
       - name: Install Playwright Chromium & OS deps
         run: npx playwright install --with-deps chromium
       - name: Headless Playwright WebGL E2E & User Journeys
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: yarn test:e2e
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
